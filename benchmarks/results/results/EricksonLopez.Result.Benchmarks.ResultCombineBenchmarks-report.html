@@ -2,7 +2,7 @@
 <html lang='en'>
 <head>
 <meta charset='utf-8' />
-<title>EricksonLopez.Result.Benchmarks.ResultCombineBenchmarks-20261122-095848</title>
+<title>EricksonLopez.Result.Benchmarks.ResultCombineBenchmarks-20261129-102742</title>
 
 <style type="text/css">
 	table { border-collapse: collapse; display: block; width: 100%; overflow: auto; }
@@ -14,7 +14,7 @@
 <body>
 <pre><code>
 BenchmarkDotNet v0.15.8, Linux Ubuntu 26.04.1 LTS (Resolute Raccoon)
-AMD EPYC 9V74 3.68GHz, 1 CPU, 4 logical and 2 physical cores
+AMD EPYC 9V74 3.66GHz, 1 CPU, 4 logical and 2 physical cores
 .NET SDK 10.0.404
   [Host]    : .NET 10.0.15 (10.0.15, 10.0.1526.53008), X64 RyuJIT x86-64-v4
   .NET 9.0  : .NET 9.0.23 (9.0.23, 9.0.2326.52216), X64 RyuJIT x86-64-v4
@@ -24,44 +24,44 @@ AMD EPYC 9V74 3.68GHz, 1 CPU, 4 logical and 2 physical cores
 <pre><code></code></pre>
 
 <table>
-<thead><tr><th>Method        </th><th>Job</th><th>Runtime</th><th>Count</th><th>Mean</th><th>Median</th><th>Ratio</th><th>Gen0</th><th>Allocated</th><th>Alloc Ratio</th>
+<thead><tr><th>Method        </th><th>Job</th><th>Runtime</th><th>Count</th><th>Mean</th><th>Ratio</th><th>Gen0</th><th>Allocated</th><th>Alloc Ratio</th>
 </tr>
-</thead><tbody><tr><td>Combine_AllSuccess</td><td>.NET 9.0</td><td>.NET 9.0</td><td>4</td><td>4.866 ns</td><td>4.854 ns</td><td>0.83</td><td>-</td><td>-</td><td>NA</td>
-</tr><tr><td>Combine_OneFailure</td><td>.NET 9.0</td><td>.NET 9.0</td><td>4</td><td>5.448 ns</td><td>5.440 ns</td><td>0.93</td><td>-</td><td>-</td><td>NA</td>
-</tr><tr><td>Combine_AllSuccess</td><td>.NET 8.0</td><td>.NET 8.0</td><td>4</td><td>5.830 ns</td><td>5.833 ns</td><td>1.00</td><td>-</td><td>-</td><td>NA</td>
-</tr><tr><td>Combine_OneFailure</td><td>.NET 8.0</td><td>.NET 8.0</td><td>4</td><td>5.866 ns</td><td>5.857 ns</td><td>1.01</td><td>-</td><td>-</td><td>NA</td>
-</tr><tr><td>Combine_AllSuccess</td><td>.NET 10.0</td><td>.NET 10.0</td><td>4</td><td>8.786 ns</td><td>8.797 ns</td><td>1.51</td><td>-</td><td>-</td><td>NA</td>
-</tr><tr><td>Combine_OneFailure</td><td>.NET 10.0</td><td>.NET 10.0</td><td>4</td><td>9.250 ns</td><td>9.270 ns</td><td>1.59</td><td>-</td><td>-</td><td>NA</td>
-</tr><tr><td>Combine_HalfFailures</td><td>.NET 10.0</td><td>.NET 10.0</td><td>4</td><td>85.284 ns</td><td>85.337 ns</td><td>14.63</td><td>0.0143</td><td>240 B</td><td>NA</td>
-</tr><tr><td>Combine_AllFailures</td><td>.NET 10.0</td><td>.NET 10.0</td><td>4</td><td>93.514 ns</td><td>93.355 ns</td><td>16.04</td><td>0.0162</td><td>272 B</td><td>NA</td>
-</tr><tr><td>Combine_HalfFailures</td><td>.NET 9.0</td><td>.NET 9.0</td><td>4</td><td>118.228 ns</td><td>118.040 ns</td><td>20.28</td><td>0.0143</td><td>240 B</td><td>NA</td>
-</tr><tr><td>Combine_AllFailures</td><td>.NET 9.0</td><td>.NET 9.0</td><td>4</td><td>133.041 ns</td><td>133.063 ns</td><td>22.82</td><td>0.0162</td><td>272 B</td><td>NA</td>
-</tr><tr><td>Combine_AllFailures</td><td>.NET 8.0</td><td>.NET 8.0</td><td>4</td><td>159.993 ns</td><td>160.382 ns</td><td>27.44</td><td>0.0162</td><td>272 B</td><td>NA</td>
-</tr><tr><td>Combine_HalfFailures</td><td>.NET 8.0</td><td>.NET 8.0</td><td>4</td><td>161.150 ns</td><td>161.202 ns</td><td>27.64</td><td>0.0143</td><td>240 B</td><td>NA</td>
-</tr><tr><td>Combine_AllSuccess</td><td>.NET 9.0</td><td>.NET 9.0</td><td>16</td><td>10.501 ns</td><td>10.464 ns</td><td>0.93</td><td>-</td><td>-</td><td>NA</td>
-</tr><tr><td>Combine_AllSuccess</td><td>.NET 8.0</td><td>.NET 8.0</td><td>16</td><td>11.304 ns</td><td>11.311 ns</td><td>1.00</td><td>-</td><td>-</td><td>NA</td>
-</tr><tr><td>Combine_OneFailure</td><td>.NET 9.0</td><td>.NET 9.0</td><td>16</td><td>11.478 ns</td><td>11.477 ns</td><td>1.02</td><td>-</td><td>-</td><td>NA</td>
-</tr><tr><td>Combine_OneFailure</td><td>.NET 8.0</td><td>.NET 8.0</td><td>16</td><td>11.536 ns</td><td>11.517 ns</td><td>1.02</td><td>-</td><td>-</td><td>NA</td>
-</tr><tr><td>Combine_OneFailure</td><td>.NET 10.0</td><td>.NET 10.0</td><td>16</td><td>15.129 ns</td><td>15.110 ns</td><td>1.34</td><td>-</td><td>-</td><td>NA</td>
-</tr><tr><td>Combine_AllSuccess</td><td>.NET 10.0</td><td>.NET 10.0</td><td>16</td><td>18.463 ns</td><td>18.412 ns</td><td>1.63</td><td>-</td><td>-</td><td>NA</td>
-</tr><tr><td>Combine_HalfFailures</td><td>.NET 10.0</td><td>.NET 10.0</td><td>16</td><td>125.210 ns</td><td>125.548 ns</td><td>11.08</td><td>0.0200</td><td>336 B</td><td>NA</td>
-</tr><tr><td>Combine_AllFailures</td><td>.NET 10.0</td><td>.NET 10.0</td><td>16</td><td>143.744 ns</td><td>143.994 ns</td><td>12.72</td><td>0.0281</td><td>472 B</td><td>NA</td>
-</tr><tr><td>Combine_HalfFailures</td><td>.NET 9.0</td><td>.NET 9.0</td><td>16</td><td>155.521 ns</td><td>155.375 ns</td><td>13.76</td><td>0.0200</td><td>336 B</td><td>NA</td>
-</tr><tr><td>Combine_HalfFailures</td><td>.NET 8.0</td><td>.NET 8.0</td><td>16</td><td>186.216 ns</td><td>186.551 ns</td><td>16.47</td><td>0.0200</td><td>336 B</td><td>NA</td>
-</tr><tr><td>Combine_AllFailures</td><td>.NET 9.0</td><td>.NET 9.0</td><td>16</td><td>191.707 ns</td><td>191.335 ns</td><td>16.96</td><td>0.0281</td><td>472 B</td><td>NA</td>
-</tr><tr><td>Combine_AllFailures</td><td>.NET 8.0</td><td>.NET 8.0</td><td>16</td><td>212.695 ns</td><td>212.737 ns</td><td>18.82</td><td>0.0281</td><td>472 B</td><td>NA</td>
-</tr><tr><td>Combine_AllSuccess</td><td>.NET 9.0</td><td>.NET 9.0</td><td>64</td><td>37.815 ns</td><td>37.677 ns</td><td>0.91</td><td>-</td><td>-</td><td>NA</td>
-</tr><tr><td>Combine_OneFailure</td><td>.NET 8.0</td><td>.NET 8.0</td><td>64</td><td>38.179 ns</td><td>38.093 ns</td><td>0.92</td><td>-</td><td>-</td><td>NA</td>
-</tr><tr><td>Combine_OneFailure</td><td>.NET 9.0</td><td>.NET 9.0</td><td>64</td><td>38.499 ns</td><td>38.436 ns</td><td>0.92</td><td>-</td><td>-</td><td>NA</td>
-</tr><tr><td>Combine_AllSuccess</td><td>.NET 8.0</td><td>.NET 8.0</td><td>64</td><td>41.790 ns</td><td>42.736 ns</td><td>1.00</td><td>-</td><td>-</td><td>NA</td>
-</tr><tr><td>Combine_AllSuccess</td><td>.NET 10.0</td><td>.NET 10.0</td><td>64</td><td>55.385 ns</td><td>55.413 ns</td><td>1.33</td><td>-</td><td>-</td><td>NA</td>
-</tr><tr><td>Combine_OneFailure</td><td>.NET 10.0</td><td>.NET 10.0</td><td>64</td><td>56.744 ns</td><td>56.388 ns</td><td>1.36</td><td>-</td><td>-</td><td>NA</td>
-</tr><tr><td>Combine_HalfFailures</td><td>.NET 10.0</td><td>.NET 10.0</td><td>64</td><td>240.488 ns</td><td>240.421 ns</td><td>5.77</td><td>0.0434</td><td>728 B</td><td>NA</td>
-</tr><tr><td>Combine_HalfFailures</td><td>.NET 9.0</td><td>.NET 9.0</td><td>64</td><td>275.836 ns</td><td>275.573 ns</td><td>6.62</td><td>0.0434</td><td>728 B</td><td>NA</td>
-</tr><tr><td>Combine_HalfFailures</td><td>.NET 8.0</td><td>.NET 8.0</td><td>64</td><td>341.420 ns</td><td>339.494 ns</td><td>8.19</td><td>0.0434</td><td>728 B</td><td>NA</td>
-</tr><tr><td>Combine_AllFailures</td><td>.NET 10.0</td><td>.NET 10.0</td><td>64</td><td>349.590 ns</td><td>348.126 ns</td><td>8.39</td><td>0.0739</td><td>1240 B</td><td>NA</td>
-</tr><tr><td>Combine_AllFailures</td><td>.NET 9.0</td><td>.NET 9.0</td><td>64</td><td>408.783 ns</td><td>408.225 ns</td><td>9.80</td><td>0.0739</td><td>1240 B</td><td>NA</td>
-</tr><tr><td>Combine_AllFailures</td><td>.NET 8.0</td><td>.NET 8.0</td><td>64</td><td>443.075 ns</td><td>441.173 ns</td><td>10.63</td><td>0.0739</td><td>1240 B</td><td>NA</td>
+</thead><tbody><tr><td>Combine_AllSuccess</td><td>.NET 9.0</td><td>.NET 9.0</td><td>4</td><td>4.849 ns</td><td>0.82</td><td>-</td><td>-</td><td>NA</td>
+</tr><tr><td>Combine_OneFailure</td><td>.NET 9.0</td><td>.NET 9.0</td><td>4</td><td>5.413 ns</td><td>0.91</td><td>-</td><td>-</td><td>NA</td>
+</tr><tr><td>Combine_OneFailure</td><td>.NET 8.0</td><td>.NET 8.0</td><td>4</td><td>5.883 ns</td><td>0.99</td><td>-</td><td>-</td><td>NA</td>
+</tr><tr><td>Combine_AllSuccess</td><td>.NET 8.0</td><td>.NET 8.0</td><td>4</td><td>5.949 ns</td><td>1.00</td><td>-</td><td>-</td><td>NA</td>
+</tr><tr><td>Combine_AllSuccess</td><td>.NET 10.0</td><td>.NET 10.0</td><td>4</td><td>8.792 ns</td><td>1.48</td><td>-</td><td>-</td><td>NA</td>
+</tr><tr><td>Combine_OneFailure</td><td>.NET 10.0</td><td>.NET 10.0</td><td>4</td><td>11.656 ns</td><td>1.96</td><td>-</td><td>-</td><td>NA</td>
+</tr><tr><td>Combine_AllFailures</td><td>.NET 10.0</td><td>.NET 10.0</td><td>4</td><td>91.508 ns</td><td>15.38</td><td>0.0162</td><td>272 B</td><td>NA</td>
+</tr><tr><td>Combine_HalfFailures</td><td>.NET 10.0</td><td>.NET 10.0</td><td>4</td><td>101.240 ns</td><td>17.02</td><td>0.0143</td><td>240 B</td><td>NA</td>
+</tr><tr><td>Combine_AllFailures</td><td>.NET 9.0</td><td>.NET 9.0</td><td>4</td><td>117.814 ns</td><td>19.81</td><td>0.0162</td><td>272 B</td><td>NA</td>
+</tr><tr><td>Combine_HalfFailures</td><td>.NET 9.0</td><td>.NET 9.0</td><td>4</td><td>124.199 ns</td><td>20.88</td><td>0.0143</td><td>240 B</td><td>NA</td>
+</tr><tr><td>Combine_HalfFailures</td><td>.NET 8.0</td><td>.NET 8.0</td><td>4</td><td>152.057 ns</td><td>25.56</td><td>0.0143</td><td>240 B</td><td>NA</td>
+</tr><tr><td>Combine_AllFailures</td><td>.NET 8.0</td><td>.NET 8.0</td><td>4</td><td>158.239 ns</td><td>26.60</td><td>0.0162</td><td>272 B</td><td>NA</td>
+</tr><tr><td>Combine_AllSuccess</td><td>.NET 9.0</td><td>.NET 9.0</td><td>16</td><td>10.504 ns</td><td>0.93</td><td>-</td><td>-</td><td>NA</td>
+</tr><tr><td>Combine_AllSuccess</td><td>.NET 8.0</td><td>.NET 8.0</td><td>16</td><td>11.280 ns</td><td>1.00</td><td>-</td><td>-</td><td>NA</td>
+</tr><tr><td>Combine_OneFailure</td><td>.NET 8.0</td><td>.NET 8.0</td><td>16</td><td>11.461 ns</td><td>1.02</td><td>-</td><td>-</td><td>NA</td>
+</tr><tr><td>Combine_OneFailure</td><td>.NET 9.0</td><td>.NET 9.0</td><td>16</td><td>11.505 ns</td><td>1.02</td><td>-</td><td>-</td><td>NA</td>
+</tr><tr><td>Combine_OneFailure</td><td>.NET 10.0</td><td>.NET 10.0</td><td>16</td><td>15.796 ns</td><td>1.40</td><td>-</td><td>-</td><td>NA</td>
+</tr><tr><td>Combine_AllSuccess</td><td>.NET 10.0</td><td>.NET 10.0</td><td>16</td><td>16.060 ns</td><td>1.42</td><td>-</td><td>-</td><td>NA</td>
+</tr><tr><td>Combine_HalfFailures</td><td>.NET 10.0</td><td>.NET 10.0</td><td>16</td><td>127.214 ns</td><td>11.28</td><td>0.0200</td><td>336 B</td><td>NA</td>
+</tr><tr><td>Combine_AllFailures</td><td>.NET 10.0</td><td>.NET 10.0</td><td>16</td><td>146.302 ns</td><td>12.97</td><td>0.0281</td><td>472 B</td><td>NA</td>
+</tr><tr><td>Combine_HalfFailures</td><td>.NET 9.0</td><td>.NET 9.0</td><td>16</td><td>156.990 ns</td><td>13.92</td><td>0.0200</td><td>336 B</td><td>NA</td>
+</tr><tr><td>Combine_AllFailures</td><td>.NET 9.0</td><td>.NET 9.0</td><td>16</td><td>174.871 ns</td><td>15.50</td><td>0.0281</td><td>472 B</td><td>NA</td>
+</tr><tr><td>Combine_HalfFailures</td><td>.NET 8.0</td><td>.NET 8.0</td><td>16</td><td>181.419 ns</td><td>16.08</td><td>0.0200</td><td>336 B</td><td>NA</td>
+</tr><tr><td>Combine_AllFailures</td><td>.NET 8.0</td><td>.NET 8.0</td><td>16</td><td>217.463 ns</td><td>19.28</td><td>0.0281</td><td>472 B</td><td>NA</td>
+</tr><tr><td>Combine_OneFailure</td><td>.NET 8.0</td><td>.NET 8.0</td><td>64</td><td>37.803 ns</td><td>0.90</td><td>-</td><td>-</td><td>NA</td>
+</tr><tr><td>Combine_OneFailure</td><td>.NET 9.0</td><td>.NET 9.0</td><td>64</td><td>38.019 ns</td><td>0.91</td><td>-</td><td>-</td><td>NA</td>
+</tr><tr><td>Combine_AllSuccess</td><td>.NET 9.0</td><td>.NET 9.0</td><td>64</td><td>38.022 ns</td><td>0.91</td><td>-</td><td>-</td><td>NA</td>
+</tr><tr><td>Combine_AllSuccess</td><td>.NET 8.0</td><td>.NET 8.0</td><td>64</td><td>42.002 ns</td><td>1.00</td><td>-</td><td>-</td><td>NA</td>
+</tr><tr><td>Combine_AllSuccess</td><td>.NET 10.0</td><td>.NET 10.0</td><td>64</td><td>54.922 ns</td><td>1.31</td><td>-</td><td>-</td><td>NA</td>
+</tr><tr><td>Combine_OneFailure</td><td>.NET 10.0</td><td>.NET 10.0</td><td>64</td><td>55.925 ns</td><td>1.33</td><td>-</td><td>-</td><td>NA</td>
+</tr><tr><td>Combine_HalfFailures</td><td>.NET 10.0</td><td>.NET 10.0</td><td>64</td><td>237.431 ns</td><td>5.66</td><td>0.0434</td><td>728 B</td><td>NA</td>
+</tr><tr><td>Combine_HalfFailures</td><td>.NET 9.0</td><td>.NET 9.0</td><td>64</td><td>273.264 ns</td><td>6.51</td><td>0.0434</td><td>728 B</td><td>NA</td>
+</tr><tr><td>Combine_HalfFailures</td><td>.NET 8.0</td><td>.NET 8.0</td><td>64</td><td>333.357 ns</td><td>7.95</td><td>0.0434</td><td>728 B</td><td>NA</td>
+</tr><tr><td>Combine_AllFailures</td><td>.NET 10.0</td><td>.NET 10.0</td><td>64</td><td>359.121 ns</td><td>8.56</td><td>0.0739</td><td>1240 B</td><td>NA</td>
+</tr><tr><td>Combine_AllFailures</td><td>.NET 9.0</td><td>.NET 9.0</td><td>64</td><td>389.249 ns</td><td>9.28</td><td>0.0739</td><td>1240 B</td><td>NA</td>
+</tr><tr><td>Combine_AllFailures</td><td>.NET 8.0</td><td>.NET 8.0</td><td>64</td><td>443.599 ns</td><td>10.57</td><td>0.0739</td><td>1240 B</td><td>NA</td>
 </tr></tbody></table>
 </body>
 </html>
