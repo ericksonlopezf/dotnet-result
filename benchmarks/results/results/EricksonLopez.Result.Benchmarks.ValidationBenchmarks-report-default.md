@@ -10,22 +10,22 @@ AMD EPYC 9V74 3.66GHz, 1 CPU, 4 logical and 2 physical cores
 
  Method                       | Job       | Runtime   | FieldCount | Mean       | Ratio | Gen0   | Allocated | Alloc Ratio |
 ----------------------------- |---------- |---------- |----------- |-----------:|------:|-------:|----------:|------------:|
- ValidateAll_AllSuccess       | .NET 9.0  | .NET 9.0  | 4          |   7.070 ns |  0.62 |      - |         - |          NA |
- ValidateAll_AllSuccess       | .NET 10.0 | .NET 10.0 | 4          |  10.877 ns |  0.95 |      - |         - |          NA |
- ValidateAll_AllSuccess       | .NET 8.0  | .NET 8.0  | 4          |  11.434 ns |  1.00 |      - |         - |          NA |
- ValidateAll_OneFailure       | .NET 9.0  | .NET 9.0  | 4          |  52.043 ns |  4.55 | 0.0086 |     144 B |          NA |
- ValidateAll_OneFailure       | .NET 10.0 | .NET 10.0 | 4          |  61.061 ns |  5.34 | 0.0086 |     144 B |          NA |
- ValidateAll_OneFailure       | .NET 8.0  | .NET 8.0  | 4          |  82.478 ns |  7.21 | 0.0086 |     144 B |          NA |
- ValidateAll_MultipleFailures | .NET 9.0  | .NET 9.0  | 4          | 227.662 ns | 19.91 | 0.0329 |     552 B |          NA |
- ValidateAll_MultipleFailures | .NET 10.0 | .NET 10.0 | 4          | 252.004 ns | 22.04 | 0.0329 |     552 B |          NA |
- ValidateAll_MultipleFailures | .NET 8.0  | .NET 8.0  | 4          | 309.565 ns | 27.08 | 0.0329 |     552 B |          NA |
+ ValidateAll_AllSuccess       | .NET 9.0  | .NET 9.0  | 4          |   7.086 ns |  0.62 |      - |         - |          NA |
+ ValidateAll_AllSuccess       | .NET 10.0 | .NET 10.0 | 4          |  10.841 ns |  0.95 |      - |         - |          NA |
+ ValidateAll_AllSuccess       | .NET 8.0  | .NET 8.0  | 4          |  11.384 ns |  1.00 |      - |         - |          NA |
+ ValidateAll_OneFailure       | .NET 9.0  | .NET 9.0  | 4          |  51.549 ns |  4.53 | 0.0086 |     144 B |          NA |
+ ValidateAll_OneFailure       | .NET 10.0 | .NET 10.0 | 4          |  86.347 ns |  7.59 | 0.0086 |     144 B |          NA |
+ ValidateAll_OneFailure       | .NET 8.0  | .NET 8.0  | 4          |  93.899 ns |  8.25 | 0.0086 |     144 B |          NA |
+ ValidateAll_MultipleFailures | .NET 9.0  | .NET 9.0  | 4          | 220.437 ns | 19.36 | 0.0329 |     552 B |          NA |
+ ValidateAll_MultipleFailures | .NET 10.0 | .NET 10.0 | 4          | 238.262 ns | 20.93 | 0.0329 |     552 B |          NA |
+ ValidateAll_MultipleFailures | .NET 8.0  | .NET 8.0  | 4          | 309.206 ns | 27.16 | 0.0329 |     552 B |          NA |
                               |           |           |            |            |       |        |           |             |
- ValidateAll_AllSuccess       | .NET 9.0  | .NET 9.0  | 10         |  11.147 ns |  0.75 |      - |         - |          NA |
- ValidateAll_AllSuccess       | .NET 8.0  | .NET 8.0  | 10         |  14.952 ns |  1.00 |      - |         - |          NA |
- ValidateAll_AllSuccess       | .NET 10.0 | .NET 10.0 | 10         |  16.052 ns |  1.07 |      - |         - |          NA |
- ValidateAll_OneFailure       | .NET 9.0  | .NET 9.0  | 10         |  57.933 ns |  3.87 | 0.0086 |     144 B |          NA |
- ValidateAll_OneFailure       | .NET 10.0 | .NET 10.0 | 10         |  66.334 ns |  4.44 | 0.0086 |     144 B |          NA |
- ValidateAll_OneFailure       | .NET 8.0  | .NET 8.0  | 10         |  93.565 ns |  6.26 | 0.0086 |     144 B |          NA |
- ValidateAll_MultipleFailures | .NET 9.0  | .NET 9.0  | 10         | 382.788 ns | 25.60 | 0.0615 |    1032 B |          NA |
- ValidateAll_MultipleFailures | .NET 10.0 | .NET 10.0 | 10         | 405.366 ns | 27.11 | 0.0615 |    1032 B |          NA |
- ValidateAll_MultipleFailures | .NET 8.0  | .NET 8.0  | 10         | 549.986 ns | 36.78 | 0.0610 |    1032 B |          NA |
+ ValidateAll_AllSuccess       | .NET 9.0  | .NET 9.0  | 10         |  10.944 ns |  0.74 |      - |         - |          NA |
+ ValidateAll_AllSuccess       | .NET 8.0  | .NET 8.0  | 10         |  14.847 ns |  1.00 |      - |         - |          NA |
+ ValidateAll_AllSuccess       | .NET 10.0 | .NET 10.0 | 10         |  16.808 ns |  1.13 |      - |         - |          NA |
+ ValidateAll_OneFailure       | .NET 9.0  | .NET 9.0  | 10         |  62.471 ns |  4.21 | 0.0086 |     144 B |          NA |
+ ValidateAll_OneFailure       | .NET 10.0 | .NET 10.0 | 10         |  66.940 ns |  4.51 | 0.0086 |     144 B |          NA |
+ ValidateAll_OneFailure       | .NET 8.0  | .NET 8.0  | 10         |  89.619 ns |  6.04 | 0.0086 |     144 B |          NA |
+ ValidateAll_MultipleFailures | .NET 9.0  | .NET 9.0  | 10         | 386.412 ns | 26.03 | 0.0615 |    1032 B |          NA |
+ ValidateAll_MultipleFailures | .NET 10.0 | .NET 10.0 | 10         | 404.109 ns | 27.22 | 0.0615 |    1032 B |          NA |
+ ValidateAll_MultipleFailures | .NET 8.0  | .NET 8.0  | 10         | 561.609 ns | 37.83 | 0.0610 |    1032 B |          NA |
