@@ -2,7 +2,7 @@
 <html lang='en'>
 <head>
 <meta charset='utf-8' />
-<title>EricksonLopez.Result.Benchmarks.ValidationBenchmarks-20261206-112749</title>
+<title>EricksonLopez.Result.Benchmarks.ValidationBenchmarks-20261213-170915</title>
 
 <style type="text/css">
 	table { border-collapse: collapse; display: block; width: 100%; overflow: auto; }
@@ -14,11 +14,11 @@
 <body>
 <pre><code>
 BenchmarkDotNet v0.15.8, Linux Ubuntu 26.04.1 LTS (Resolute Raccoon)
-AMD EPYC 9V74 3.66GHz, 1 CPU, 4 logical and 2 physical cores
-.NET SDK 10.0.404
-  [Host]    : .NET 10.0.15 (10.0.15, 10.0.1526.53008), X64 RyuJIT x86-64-v4
+AMD EPYC 9V74 3.31GHz, 1 CPU, 4 logical and 2 physical cores
+.NET SDK 10.0.405
+  [Host]    : .NET 10.0.16 (10.0.16, 10.0.1626.57010), X64 RyuJIT x86-64-v4
   .NET 9.0  : .NET 9.0.23 (9.0.23, 9.0.2326.52216), X64 RyuJIT x86-64-v4
-  .NET 10.0 : .NET 10.0.15 (10.0.15, 10.0.1526.53008), X64 RyuJIT x86-64-v4
+  .NET 10.0 : .NET 10.0.16 (10.0.16, 10.0.1626.57010), X64 RyuJIT x86-64-v4
   .NET 8.0  : .NET 8.0.34 (8.0.34, 8.0.3426.52217), X64 RyuJIT x86-64-v4
 </code></pre>
 <pre><code></code></pre>
@@ -26,24 +26,24 @@ AMD EPYC 9V74 3.66GHz, 1 CPU, 4 logical and 2 physical cores
 <table>
 <thead><tr><th>Method                </th><th>Job</th><th>Runtime</th><th>FieldCount</th><th>Mean</th><th>Ratio</th><th>Gen0</th><th>Allocated</th><th>Alloc Ratio</th>
 </tr>
-</thead><tbody><tr><td>ValidateAll_AllSuccess</td><td>.NET 9.0</td><td>.NET 9.0</td><td>4</td><td>7.086 ns</td><td>0.62</td><td>-</td><td>-</td><td>NA</td>
-</tr><tr><td>ValidateAll_AllSuccess</td><td>.NET 10.0</td><td>.NET 10.0</td><td>4</td><td>10.841 ns</td><td>0.95</td><td>-</td><td>-</td><td>NA</td>
-</tr><tr><td>ValidateAll_AllSuccess</td><td>.NET 8.0</td><td>.NET 8.0</td><td>4</td><td>11.384 ns</td><td>1.00</td><td>-</td><td>-</td><td>NA</td>
-</tr><tr><td>ValidateAll_OneFailure</td><td>.NET 9.0</td><td>.NET 9.0</td><td>4</td><td>51.549 ns</td><td>4.53</td><td>0.0086</td><td>144 B</td><td>NA</td>
-</tr><tr><td>ValidateAll_OneFailure</td><td>.NET 10.0</td><td>.NET 10.0</td><td>4</td><td>86.347 ns</td><td>7.59</td><td>0.0086</td><td>144 B</td><td>NA</td>
-</tr><tr><td>ValidateAll_OneFailure</td><td>.NET 8.0</td><td>.NET 8.0</td><td>4</td><td>93.899 ns</td><td>8.25</td><td>0.0086</td><td>144 B</td><td>NA</td>
-</tr><tr><td>ValidateAll_MultipleFailures</td><td>.NET 9.0</td><td>.NET 9.0</td><td>4</td><td>220.437 ns</td><td>19.36</td><td>0.0329</td><td>552 B</td><td>NA</td>
-</tr><tr><td>ValidateAll_MultipleFailures</td><td>.NET 10.0</td><td>.NET 10.0</td><td>4</td><td>238.262 ns</td><td>20.93</td><td>0.0329</td><td>552 B</td><td>NA</td>
-</tr><tr><td>ValidateAll_MultipleFailures</td><td>.NET 8.0</td><td>.NET 8.0</td><td>4</td><td>309.206 ns</td><td>27.16</td><td>0.0329</td><td>552 B</td><td>NA</td>
-</tr><tr><td>ValidateAll_AllSuccess</td><td>.NET 9.0</td><td>.NET 9.0</td><td>10</td><td>10.944 ns</td><td>0.74</td><td>-</td><td>-</td><td>NA</td>
-</tr><tr><td>ValidateAll_AllSuccess</td><td>.NET 8.0</td><td>.NET 8.0</td><td>10</td><td>14.847 ns</td><td>1.00</td><td>-</td><td>-</td><td>NA</td>
-</tr><tr><td>ValidateAll_AllSuccess</td><td>.NET 10.0</td><td>.NET 10.0</td><td>10</td><td>16.808 ns</td><td>1.13</td><td>-</td><td>-</td><td>NA</td>
-</tr><tr><td>ValidateAll_OneFailure</td><td>.NET 9.0</td><td>.NET 9.0</td><td>10</td><td>62.471 ns</td><td>4.21</td><td>0.0086</td><td>144 B</td><td>NA</td>
-</tr><tr><td>ValidateAll_OneFailure</td><td>.NET 10.0</td><td>.NET 10.0</td><td>10</td><td>66.940 ns</td><td>4.51</td><td>0.0086</td><td>144 B</td><td>NA</td>
-</tr><tr><td>ValidateAll_OneFailure</td><td>.NET 8.0</td><td>.NET 8.0</td><td>10</td><td>89.619 ns</td><td>6.04</td><td>0.0086</td><td>144 B</td><td>NA</td>
-</tr><tr><td>ValidateAll_MultipleFailures</td><td>.NET 9.0</td><td>.NET 9.0</td><td>10</td><td>386.412 ns</td><td>26.03</td><td>0.0615</td><td>1032 B</td><td>NA</td>
-</tr><tr><td>ValidateAll_MultipleFailures</td><td>.NET 10.0</td><td>.NET 10.0</td><td>10</td><td>404.109 ns</td><td>27.22</td><td>0.0615</td><td>1032 B</td><td>NA</td>
-</tr><tr><td>ValidateAll_MultipleFailures</td><td>.NET 8.0</td><td>.NET 8.0</td><td>10</td><td>561.609 ns</td><td>37.83</td><td>0.0610</td><td>1032 B</td><td>NA</td>
+</thead><tbody><tr><td>ValidateAll_AllSuccess</td><td>.NET 9.0</td><td>.NET 9.0</td><td>4</td><td>7.058 ns</td><td>0.62</td><td>-</td><td>-</td><td>NA</td>
+</tr><tr><td>ValidateAll_AllSuccess</td><td>.NET 10.0</td><td>.NET 10.0</td><td>4</td><td>9.342 ns</td><td>0.82</td><td>-</td><td>-</td><td>NA</td>
+</tr><tr><td>ValidateAll_AllSuccess</td><td>.NET 8.0</td><td>.NET 8.0</td><td>4</td><td>11.404 ns</td><td>1.00</td><td>-</td><td>-</td><td>NA</td>
+</tr><tr><td>ValidateAll_OneFailure</td><td>.NET 9.0</td><td>.NET 9.0</td><td>4</td><td>51.993 ns</td><td>4.56</td><td>0.0086</td><td>144 B</td><td>NA</td>
+</tr><tr><td>ValidateAll_OneFailure</td><td>.NET 10.0</td><td>.NET 10.0</td><td>4</td><td>59.076 ns</td><td>5.18</td><td>0.0086</td><td>144 B</td><td>NA</td>
+</tr><tr><td>ValidateAll_OneFailure</td><td>.NET 8.0</td><td>.NET 8.0</td><td>4</td><td>82.314 ns</td><td>7.22</td><td>0.0086</td><td>144 B</td><td>NA</td>
+</tr><tr><td>ValidateAll_MultipleFailures</td><td>.NET 9.0</td><td>.NET 9.0</td><td>4</td><td>213.363 ns</td><td>18.71</td><td>0.0329</td><td>552 B</td><td>NA</td>
+</tr><tr><td>ValidateAll_MultipleFailures</td><td>.NET 10.0</td><td>.NET 10.0</td><td>4</td><td>237.313 ns</td><td>20.81</td><td>0.0329</td><td>552 B</td><td>NA</td>
+</tr><tr><td>ValidateAll_MultipleFailures</td><td>.NET 8.0</td><td>.NET 8.0</td><td>4</td><td>305.396 ns</td><td>26.78</td><td>0.0329</td><td>552 B</td><td>NA</td>
+</tr><tr><td>ValidateAll_AllSuccess</td><td>.NET 9.0</td><td>.NET 9.0</td><td>10</td><td>10.978 ns</td><td>0.74</td><td>-</td><td>-</td><td>NA</td>
+</tr><tr><td>ValidateAll_AllSuccess</td><td>.NET 8.0</td><td>.NET 8.0</td><td>10</td><td>14.922 ns</td><td>1.00</td><td>-</td><td>-</td><td>NA</td>
+</tr><tr><td>ValidateAll_AllSuccess</td><td>.NET 10.0</td><td>.NET 10.0</td><td>10</td><td>17.846 ns</td><td>1.20</td><td>-</td><td>-</td><td>NA</td>
+</tr><tr><td>ValidateAll_OneFailure</td><td>.NET 9.0</td><td>.NET 9.0</td><td>10</td><td>57.652 ns</td><td>3.86</td><td>0.0086</td><td>144 B</td><td>NA</td>
+</tr><tr><td>ValidateAll_OneFailure</td><td>.NET 10.0</td><td>.NET 10.0</td><td>10</td><td>66.808 ns</td><td>4.48</td><td>0.0086</td><td>144 B</td><td>NA</td>
+</tr><tr><td>ValidateAll_OneFailure</td><td>.NET 8.0</td><td>.NET 8.0</td><td>10</td><td>95.014 ns</td><td>6.37</td><td>0.0086</td><td>144 B</td><td>NA</td>
+</tr><tr><td>ValidateAll_MultipleFailures</td><td>.NET 9.0</td><td>.NET 9.0</td><td>10</td><td>370.159 ns</td><td>24.81</td><td>0.0615</td><td>1032 B</td><td>NA</td>
+</tr><tr><td>ValidateAll_MultipleFailures</td><td>.NET 10.0</td><td>.NET 10.0</td><td>10</td><td>394.630 ns</td><td>26.45</td><td>0.0615</td><td>1032 B</td><td>NA</td>
+</tr><tr><td>ValidateAll_MultipleFailures</td><td>.NET 8.0</td><td>.NET 8.0</td><td>10</td><td>543.072 ns</td><td>36.39</td><td>0.0610</td><td>1032 B</td><td>NA</td>
 </tr></tbody></table>
 </body>
 </html>

@@ -2,7 +2,7 @@
 <html lang='en'>
 <head>
 <meta charset='utf-8' />
-<title>EricksonLopez.Result.Benchmarks.ResultAsyncBenchmarks-20261206-102306</title>
+<title>EricksonLopez.Result.Benchmarks.ResultAsyncBenchmarks-20261213-160256</title>
 
 <style type="text/css">
 	table { border-collapse: collapse; display: block; width: 100%; overflow: auto; }
@@ -14,11 +14,11 @@
 <body>
 <pre><code>
 BenchmarkDotNet v0.15.8, Linux Ubuntu 26.04.1 LTS (Resolute Raccoon)
-AMD EPYC 9V74 3.66GHz, 1 CPU, 4 logical and 2 physical cores
-.NET SDK 10.0.404
-  [Host]    : .NET 10.0.15 (10.0.15, 10.0.1526.53008), X64 RyuJIT x86-64-v4
-  .NET 10.0 : .NET 10.0.15 (10.0.15, 10.0.1526.53008), X64 RyuJIT x86-64-v4
+AMD EPYC 9V74 3.31GHz, 1 CPU, 4 logical and 2 physical cores
+.NET SDK 10.0.405
+  [Host]    : .NET 10.0.16 (10.0.16, 10.0.1626.57010), X64 RyuJIT x86-64-v4
   .NET 9.0  : .NET 9.0.23 (9.0.23, 9.0.2326.52216), X64 RyuJIT x86-64-v4
+  .NET 10.0 : .NET 10.0.16 (10.0.16, 10.0.1626.57010), X64 RyuJIT x86-64-v4
   .NET 8.0  : .NET 8.0.34 (8.0.34, 8.0.3426.52217), X64 RyuJIT x86-64-v4
 </code></pre>
 <pre><code></code></pre>
@@ -26,33 +26,33 @@ AMD EPYC 9V74 3.66GHz, 1 CPU, 4 logical and 2 physical cores
 <table>
 <thead><tr><th>Method               </th><th>Job</th><th>Runtime</th><th>Mean</th><th>Ratio</th><th>Gen0</th><th>Allocated</th><th>Alloc Ratio</th>
 </tr>
-</thead><tbody><tr><td>Map_SyncCompleted</td><td>.NET 10.0</td><td>.NET 10.0</td><td>15.22 ns</td><td>0.92</td><td>0.0095</td><td>160 B</td><td>1.00</td>
-</tr><tr><td>Map_SyncCompleted_TState</td><td>.NET 10.0</td><td>.NET 10.0</td><td>15.28 ns</td><td>0.92</td><td>0.0095</td><td>160 B</td><td>1.00</td>
-</tr><tr><td>Ensure_SyncCompleted_Passes</td><td>.NET 10.0</td><td>.NET 10.0</td><td>15.63 ns</td><td>0.94</td><td>0.0095</td><td>160 B</td><td>1.00</td>
-</tr><tr><td>Ensure_SyncCompleted_Fails</td><td>.NET 10.0</td><td>.NET 10.0</td><td>15.63 ns</td><td>0.95</td><td>0.0095</td><td>160 B</td><td>1.00</td>
-</tr><tr><td>Map_SyncCompleted</td><td>.NET 9.0</td><td>.NET 9.0</td><td>15.96 ns</td><td>0.96</td><td>0.0095</td><td>160 B</td><td>1.00</td>
-</tr><tr><td>Map_SyncCompleted_TState</td><td>.NET 9.0</td><td>.NET 9.0</td><td>16.11 ns</td><td>0.97</td><td>0.0095</td><td>160 B</td><td>1.00</td>
-</tr><tr><td>Ensure_SyncCompleted_Fails</td><td>.NET 9.0</td><td>.NET 9.0</td><td>16.25 ns</td><td>0.98</td><td>0.0095</td><td>160 B</td><td>1.00</td>
-</tr><tr><td>Ensure_SyncCompleted_Passes</td><td>.NET 9.0</td><td>.NET 9.0</td><td>16.27 ns</td><td>0.98</td><td>0.0095</td><td>160 B</td><td>1.00</td>
-</tr><tr><td>Map_SyncCompleted_TState</td><td>.NET 8.0</td><td>.NET 8.0</td><td>16.35 ns</td><td>0.99</td><td>0.0095</td><td>160 B</td><td>1.00</td>
-</tr><tr><td>Bind_SyncCompleted</td><td>.NET 10.0</td><td>.NET 10.0</td><td>16.42 ns</td><td>0.99</td><td>0.0100</td><td>168 B</td><td>1.05</td>
-</tr><tr><td>Ensure_SyncCompleted_Fails</td><td>.NET 8.0</td><td>.NET 8.0</td><td>16.46 ns</td><td>1.00</td><td>0.0095</td><td>160 B</td><td>1.00</td>
-</tr><tr><td>Ensure_SyncCompleted_Passes</td><td>.NET 8.0</td><td>.NET 8.0</td><td>16.50 ns</td><td>1.00</td><td>0.0095</td><td>160 B</td><td>1.00</td>
-</tr><tr><td>Map_SyncCompleted</td><td>.NET 8.0</td><td>.NET 8.0</td><td>16.54 ns</td><td>1.00</td><td>0.0095</td><td>160 B</td><td>1.00</td>
-</tr><tr><td>Failure_Map_SyncCompleted</td><td>.NET 8.0</td><td>.NET 8.0</td><td>16.90 ns</td><td>1.02</td><td>0.0095</td><td>160 B</td><td>1.00</td>
-</tr><tr><td>Failure_Map_SyncCompleted</td><td>.NET 10.0</td><td>.NET 10.0</td><td>17.27 ns</td><td>1.04</td><td>0.0095</td><td>160 B</td><td>1.00</td>
-</tr><tr><td>Failure_Map_SyncCompleted</td><td>.NET 9.0</td><td>.NET 9.0</td><td>18.76 ns</td><td>1.13</td><td>0.0095</td><td>160 B</td><td>1.00</td>
-</tr><tr><td>Bind_SyncCompleted</td><td>.NET 8.0</td><td>.NET 8.0</td><td>19.58 ns</td><td>1.18</td><td>0.0100</td><td>168 B</td><td>1.05</td>
-</tr><tr><td>Bind_SyncCompleted</td><td>.NET 9.0</td><td>.NET 9.0</td><td>20.36 ns</td><td>1.23</td><td>0.0100</td><td>168 B</td><td>1.05</td>
-</tr><tr><td>Tap_SyncCompleted</td><td>.NET 10.0</td><td>.NET 10.0</td><td>22.46 ns</td><td>1.36</td><td>0.0148</td><td>248 B</td><td>1.55</td>
-</tr><tr><td>Tap_SyncCompleted</td><td>.NET 8.0</td><td>.NET 8.0</td><td>24.61 ns</td><td>1.49</td><td>0.0148</td><td>248 B</td><td>1.55</td>
-</tr><tr><td>Tap_SyncCompleted</td><td>.NET 9.0</td><td>.NET 9.0</td><td>27.03 ns</td><td>1.63</td><td>0.0148</td><td>248 B</td><td>1.55</td>
-</tr><tr><td>Map_AsyncCompleted</td><td>.NET 10.0</td><td>.NET 10.0</td><td>734.31 ns</td><td>44.39</td><td>0.0143</td><td>239 B</td><td>1.49</td>
-</tr><tr><td>Failure_Map_AsyncCompleted</td><td>.NET 10.0</td><td>.NET 10.0</td><td>734.88 ns</td><td>44.43</td><td>0.0143</td><td>240 B</td><td>1.50</td>
-</tr><tr><td>Failure_Map_AsyncCompleted</td><td>.NET 9.0</td><td>.NET 9.0</td><td>742.82 ns</td><td>44.91</td><td>0.0143</td><td>240 B</td><td>1.50</td>
-</tr><tr><td>Map_AsyncCompleted</td><td>.NET 9.0</td><td>.NET 9.0</td><td>743.66 ns</td><td>44.96</td><td>0.0143</td><td>239 B</td><td>1.49</td>
-</tr><tr><td>Map_AsyncCompleted</td><td>.NET 8.0</td><td>.NET 8.0</td><td>763.81 ns</td><td>46.18</td><td>0.0143</td><td>240 B</td><td>1.50</td>
-</tr><tr><td>Failure_Map_AsyncCompleted</td><td>.NET 8.0</td><td>.NET 8.0</td><td>765.79 ns</td><td>46.30</td><td>0.0143</td><td>240 B</td><td>1.50</td>
+</thead><tbody><tr><td>Map_SyncCompleted</td><td>.NET 9.0</td><td>.NET 9.0</td><td>16.61 ns</td><td>0.93</td><td>0.0095</td><td>160 B</td><td>1.00</td>
+</tr><tr><td>Map_SyncCompleted_TState</td><td>.NET 9.0</td><td>.NET 9.0</td><td>16.66 ns</td><td>0.93</td><td>0.0095</td><td>160 B</td><td>1.00</td>
+</tr><tr><td>Ensure_SyncCompleted_Fails</td><td>.NET 10.0</td><td>.NET 10.0</td><td>16.77 ns</td><td>0.94</td><td>0.0095</td><td>160 B</td><td>1.00</td>
+</tr><tr><td>Ensure_SyncCompleted_Passes</td><td>.NET 10.0</td><td>.NET 10.0</td><td>17.00 ns</td><td>0.95</td><td>0.0095</td><td>160 B</td><td>1.00</td>
+</tr><tr><td>Ensure_SyncCompleted_Passes</td><td>.NET 9.0</td><td>.NET 9.0</td><td>17.31 ns</td><td>0.97</td><td>0.0095</td><td>160 B</td><td>1.00</td>
+</tr><tr><td>Ensure_SyncCompleted_Fails</td><td>.NET 9.0</td><td>.NET 9.0</td><td>17.61 ns</td><td>0.98</td><td>0.0095</td><td>160 B</td><td>1.00</td>
+</tr><tr><td>Map_SyncCompleted_TState</td><td>.NET 10.0</td><td>.NET 10.0</td><td>17.73 ns</td><td>0.99</td><td>0.0095</td><td>160 B</td><td>1.00</td>
+</tr><tr><td>Map_SyncCompleted</td><td>.NET 10.0</td><td>.NET 10.0</td><td>17.80 ns</td><td>0.99</td><td>0.0095</td><td>160 B</td><td>1.00</td>
+</tr><tr><td>Map_SyncCompleted</td><td>.NET 8.0</td><td>.NET 8.0</td><td>17.91 ns</td><td>1.00</td><td>0.0095</td><td>160 B</td><td>1.00</td>
+</tr><tr><td>Failure_Map_SyncCompleted</td><td>.NET 9.0</td><td>.NET 9.0</td><td>18.00 ns</td><td>1.01</td><td>0.0095</td><td>160 B</td><td>1.00</td>
+</tr><tr><td>Failure_Map_SyncCompleted</td><td>.NET 10.0</td><td>.NET 10.0</td><td>18.23 ns</td><td>1.02</td><td>0.0095</td><td>160 B</td><td>1.00</td>
+</tr><tr><td>Ensure_SyncCompleted_Passes</td><td>.NET 8.0</td><td>.NET 8.0</td><td>18.53 ns</td><td>1.04</td><td>0.0095</td><td>160 B</td><td>1.00</td>
+</tr><tr><td>Failure_Map_SyncCompleted</td><td>.NET 8.0</td><td>.NET 8.0</td><td>18.59 ns</td><td>1.04</td><td>0.0095</td><td>160 B</td><td>1.00</td>
+</tr><tr><td>Ensure_SyncCompleted_Fails</td><td>.NET 8.0</td><td>.NET 8.0</td><td>18.60 ns</td><td>1.04</td><td>0.0095</td><td>160 B</td><td>1.00</td>
+</tr><tr><td>Bind_SyncCompleted</td><td>.NET 10.0</td><td>.NET 10.0</td><td>18.72 ns</td><td>1.05</td><td>0.0100</td><td>168 B</td><td>1.05</td>
+</tr><tr><td>Map_SyncCompleted_TState</td><td>.NET 8.0</td><td>.NET 8.0</td><td>18.77 ns</td><td>1.05</td><td>0.0095</td><td>160 B</td><td>1.00</td>
+</tr><tr><td>Bind_SyncCompleted</td><td>.NET 9.0</td><td>.NET 9.0</td><td>20.27 ns</td><td>1.13</td><td>0.0100</td><td>168 B</td><td>1.05</td>
+</tr><tr><td>Bind_SyncCompleted</td><td>.NET 8.0</td><td>.NET 8.0</td><td>22.15 ns</td><td>1.24</td><td>0.0100</td><td>168 B</td><td>1.05</td>
+</tr><tr><td>Tap_SyncCompleted</td><td>.NET 10.0</td><td>.NET 10.0</td><td>24.49 ns</td><td>1.37</td><td>0.0148</td><td>248 B</td><td>1.55</td>
+</tr><tr><td>Tap_SyncCompleted</td><td>.NET 8.0</td><td>.NET 8.0</td><td>27.44 ns</td><td>1.53</td><td>0.0148</td><td>248 B</td><td>1.55</td>
+</tr><tr><td>Tap_SyncCompleted</td><td>.NET 9.0</td><td>.NET 9.0</td><td>29.41 ns</td><td>1.64</td><td>0.0148</td><td>248 B</td><td>1.55</td>
+</tr><tr><td>Map_AsyncCompleted</td><td>.NET 10.0</td><td>.NET 10.0</td><td>747.61 ns</td><td>41.75</td><td>0.0134</td><td>239 B</td><td>1.49</td>
+</tr><tr><td>Map_AsyncCompleted</td><td>.NET 9.0</td><td>.NET 9.0</td><td>762.44 ns</td><td>42.58</td><td>0.0143</td><td>239 B</td><td>1.49</td>
+</tr><tr><td>Map_AsyncCompleted</td><td>.NET 8.0</td><td>.NET 8.0</td><td>763.84 ns</td><td>42.66</td><td>0.0143</td><td>240 B</td><td>1.50</td>
+</tr><tr><td>Failure_Map_AsyncCompleted</td><td>.NET 9.0</td><td>.NET 9.0</td><td>774.73 ns</td><td>43.27</td><td>0.0143</td><td>239 B</td><td>1.49</td>
+</tr><tr><td>Failure_Map_AsyncCompleted</td><td>.NET 8.0</td><td>.NET 8.0</td><td>779.27 ns</td><td>43.52</td><td>0.0143</td><td>240 B</td><td>1.50</td>
+</tr><tr><td>Failure_Map_AsyncCompleted</td><td>.NET 10.0</td><td>.NET 10.0</td><td>784.61 ns</td><td>43.82</td><td>0.0143</td><td>239 B</td><td>1.49</td>
 </tr></tbody></table>
 </body>
 </html>

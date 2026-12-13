@@ -2,7 +2,7 @@
 <html lang='en'>
 <head>
 <meta charset='utf-8' />
-<title>EricksonLopez.Result.Benchmarks.ResultConstructionBenchmarks-20261206-104502</title>
+<title>EricksonLopez.Result.Benchmarks.ResultConstructionBenchmarks-20261213-162617</title>
 
 <style type="text/css">
 	table { border-collapse: collapse; display: block; width: 100%; overflow: auto; }
@@ -14,11 +14,11 @@
 <body>
 <pre><code>
 BenchmarkDotNet v0.15.8, Linux Ubuntu 26.04.1 LTS (Resolute Raccoon)
-AMD EPYC 9V74 3.66GHz, 1 CPU, 4 logical and 2 physical cores
-.NET SDK 10.0.404
-  [Host]    : .NET 10.0.15 (10.0.15, 10.0.1526.53008), X64 RyuJIT x86-64-v4
+AMD EPYC 9V74 3.31GHz, 1 CPU, 4 logical and 2 physical cores
+.NET SDK 10.0.405
+  [Host]    : .NET 10.0.16 (10.0.16, 10.0.1626.57010), X64 RyuJIT x86-64-v4
   .NET 9.0  : .NET 9.0.23 (9.0.23, 9.0.2326.52216), X64 RyuJIT x86-64-v4
-  .NET 10.0 : .NET 10.0.15 (10.0.15, 10.0.1526.53008), X64 RyuJIT x86-64-v4
+  .NET 10.0 : .NET 10.0.16 (10.0.16, 10.0.1626.57010), X64 RyuJIT x86-64-v4
   .NET 8.0  : .NET 8.0.34 (8.0.34, 8.0.3426.52217), X64 RyuJIT x86-64-v4
 </code></pre>
 <pre><code></code></pre>
@@ -28,28 +28,28 @@ AMD EPYC 9V74 3.66GHz, 1 CPU, 4 logical and 2 physical cores
 </tr>
 </thead><tbody><tr><td>Success_NonGeneric</td><td>.NET 9.0</td><td>.NET 9.0</td><td>0.0000 ns</td><td>0.0000 ns</td><td>0.000</td><td>-</td><td>NA</td>
 </tr><tr><td>Failure_NonGeneric</td><td>.NET 9.0</td><td>.NET 9.0</td><td>0.0000 ns</td><td>0.0000 ns</td><td>0.000</td><td>-</td><td>NA</td>
-</tr><tr><td>Success_NonGeneric</td><td>.NET 10.0</td><td>.NET 10.0</td><td>0.0004 ns</td><td>0.0000 ns</td><td>0.026</td><td>-</td><td>NA</td>
-</tr><tr><td>Success_String</td><td>.NET 10.0</td><td>.NET 10.0</td><td>0.0009 ns</td><td>0.0005 ns</td><td>0.053</td><td>-</td><td>NA</td>
-</tr><tr><td>Failure_NonGeneric</td><td>.NET 10.0</td><td>.NET 10.0</td><td>0.0009 ns</td><td>0.0009 ns</td><td>0.054</td><td>-</td><td>NA</td>
-</tr><tr><td>Failure_NonGeneric</td><td>.NET 8.0</td><td>.NET 8.0</td><td>0.0010 ns</td><td>0.0008 ns</td><td>0.062</td><td>-</td><td>NA</td>
-</tr><tr><td>Success_String</td><td>.NET 8.0</td><td>.NET 8.0</td><td>0.0164 ns</td><td>0.0162 ns</td><td>0.986</td><td>-</td><td>NA</td>
-</tr><tr><td>ImplicitConversion_Value</td><td>.NET 10.0</td><td>.NET 10.0</td><td>0.0166 ns</td><td>0.0166 ns</td><td>0.999</td><td>-</td><td>NA</td>
-</tr><tr><td>Success_Int</td><td>.NET 10.0</td><td>.NET 10.0</td><td>0.0167 ns</td><td>0.0166 ns</td><td>1.002</td><td>-</td><td>NA</td>
-</tr><tr><td>Success_NonGeneric</td><td>.NET 8.0</td><td>.NET 8.0</td><td>0.0167 ns</td><td>0.0170 ns</td><td>1.004</td><td>-</td><td>NA</td>
-</tr><tr><td>Success_String</td><td>.NET 9.0</td><td>.NET 9.0</td><td>0.0192 ns</td><td>0.0196 ns</td><td>1.156</td><td>-</td><td>NA</td>
-</tr><tr><td>ImplicitConversion_Error</td><td>.NET 10.0</td><td>.NET 10.0</td><td>0.2575 ns</td><td>0.2577 ns</td><td>15.473</td><td>-</td><td>NA</td>
-</tr><tr><td>Failure_Int</td><td>.NET 10.0</td><td>.NET 10.0</td><td>0.2581 ns</td><td>0.2582 ns</td><td>15.509</td><td>-</td><td>NA</td>
-</tr><tr><td>Success_Int</td><td>.NET 8.0</td><td>.NET 8.0</td><td>4.5683 ns</td><td>4.5684 ns</td><td>274.520</td><td>-</td><td>NA</td>
-</tr><tr><td>ImplicitConversion_Value</td><td>.NET 8.0</td><td>.NET 8.0</td><td>4.5684 ns</td><td>4.5684 ns</td><td>274.524</td><td>-</td><td>NA</td>
-</tr><tr><td>ImplicitConversion_Error</td><td>.NET 8.0</td><td>.NET 8.0</td><td>4.5690 ns</td><td>4.5695 ns</td><td>274.559</td><td>-</td><td>NA</td>
-</tr><tr><td>Success_Int</td><td>.NET 9.0</td><td>.NET 9.0</td><td>4.5691 ns</td><td>4.5688 ns</td><td>274.564</td><td>-</td><td>NA</td>
-</tr><tr><td>ImplicitConversion_Value</td><td>.NET 9.0</td><td>.NET 9.0</td><td>4.5694 ns</td><td>4.5695 ns</td><td>274.582</td><td>-</td><td>NA</td>
-</tr><tr><td>Failure_Int</td><td>.NET 8.0</td><td>.NET 8.0</td><td>4.5703 ns</td><td>4.5701 ns</td><td>274.638</td><td>-</td><td>NA</td>
-</tr><tr><td>Failure_Int</td><td>.NET 9.0</td><td>.NET 9.0</td><td>4.5855 ns</td><td>4.5856 ns</td><td>275.550</td><td>-</td><td>NA</td>
-</tr><tr><td>ImplicitConversion_Error</td><td>.NET 9.0</td><td>.NET 9.0</td><td>4.5870 ns</td><td>4.5881 ns</td><td>275.640</td><td>-</td><td>NA</td>
-</tr><tr><td>Success_Guid</td><td>.NET 10.0</td><td>.NET 10.0</td><td>711.9831 ns</td><td>711.9689 ns</td><td>42,784.317</td><td>-</td><td>NA</td>
-</tr><tr><td>Success_Guid</td><td>.NET 9.0</td><td>.NET 9.0</td><td>815.3769 ns</td><td>815.3460 ns</td><td>48,997.436</td><td>-</td><td>NA</td>
-</tr><tr><td>Success_Guid</td><td>.NET 8.0</td><td>.NET 8.0</td><td>819.4278 ns</td><td>819.2680 ns</td><td>49,240.858</td><td>-</td><td>NA</td>
+</tr><tr><td>Failure_NonGeneric</td><td>.NET 10.0</td><td>.NET 10.0</td><td>0.0006 ns</td><td>0.0000 ns</td><td>0.039</td><td>-</td><td>NA</td>
+</tr><tr><td>Success_String</td><td>.NET 10.0</td><td>.NET 10.0</td><td>0.0023 ns</td><td>0.0000 ns</td><td>0.141</td><td>-</td><td>NA</td>
+</tr><tr><td>Failure_NonGeneric</td><td>.NET 8.0</td><td>.NET 8.0</td><td>0.0037 ns</td><td>0.0038 ns</td><td>0.221</td><td>-</td><td>NA</td>
+</tr><tr><td>Success_NonGeneric</td><td>.NET 8.0</td><td>.NET 8.0</td><td>0.0167 ns</td><td>0.0165 ns</td><td>1.001</td><td>-</td><td>NA</td>
+</tr><tr><td>ImplicitConversion_Value</td><td>.NET 10.0</td><td>.NET 10.0</td><td>0.0172 ns</td><td>0.0175 ns</td><td>1.029</td><td>-</td><td>NA</td>
+</tr><tr><td>Success_String</td><td>.NET 9.0</td><td>.NET 9.0</td><td>0.0181 ns</td><td>0.0175 ns</td><td>1.084</td><td>-</td><td>NA</td>
+</tr><tr><td>Success_String</td><td>.NET 8.0</td><td>.NET 8.0</td><td>0.0187 ns</td><td>0.0191 ns</td><td>1.123</td><td>-</td><td>NA</td>
+</tr><tr><td>Success_Int</td><td>.NET 10.0</td><td>.NET 10.0</td><td>0.0198 ns</td><td>0.0178 ns</td><td>1.186</td><td>-</td><td>NA</td>
+</tr><tr><td>Success_NonGeneric</td><td>.NET 10.0</td><td>.NET 10.0</td><td>0.0688 ns</td><td>0.0651 ns</td><td>4.129</td><td>-</td><td>NA</td>
+</tr><tr><td>Failure_Int</td><td>.NET 10.0</td><td>.NET 10.0</td><td>0.2542 ns</td><td>0.2536 ns</td><td>15.245</td><td>-</td><td>NA</td>
+</tr><tr><td>ImplicitConversion_Error</td><td>.NET 10.0</td><td>.NET 10.0</td><td>0.2568 ns</td><td>0.2567 ns</td><td>15.401</td><td>-</td><td>NA</td>
+</tr><tr><td>Failure_Int</td><td>.NET 8.0</td><td>.NET 8.0</td><td>4.5688 ns</td><td>4.5683 ns</td><td>274.011</td><td>-</td><td>NA</td>
+</tr><tr><td>ImplicitConversion_Error</td><td>.NET 8.0</td><td>.NET 8.0</td><td>4.5729 ns</td><td>4.5722 ns</td><td>274.257</td><td>-</td><td>NA</td>
+</tr><tr><td>ImplicitConversion_Value</td><td>.NET 9.0</td><td>.NET 9.0</td><td>4.5744 ns</td><td>4.5721 ns</td><td>274.343</td><td>-</td><td>NA</td>
+</tr><tr><td>Success_Int</td><td>.NET 9.0</td><td>.NET 9.0</td><td>4.5767 ns</td><td>4.5763 ns</td><td>274.486</td><td>-</td><td>NA</td>
+</tr><tr><td>Failure_Int</td><td>.NET 9.0</td><td>.NET 9.0</td><td>4.5859 ns</td><td>4.5859 ns</td><td>275.033</td><td>-</td><td>NA</td>
+</tr><tr><td>ImplicitConversion_Error</td><td>.NET 9.0</td><td>.NET 9.0</td><td>4.5898 ns</td><td>4.5889 ns</td><td>275.269</td><td>-</td><td>NA</td>
+</tr><tr><td>Success_Int</td><td>.NET 8.0</td><td>.NET 8.0</td><td>4.5903 ns</td><td>4.5816 ns</td><td>275.300</td><td>-</td><td>NA</td>
+</tr><tr><td>ImplicitConversion_Value</td><td>.NET 8.0</td><td>.NET 8.0</td><td>4.5958 ns</td><td>4.5864 ns</td><td>275.628</td><td>-</td><td>NA</td>
+</tr><tr><td>Success_Guid</td><td>.NET 10.0</td><td>.NET 10.0</td><td>712.1211 ns</td><td>712.2155 ns</td><td>42,708.842</td><td>-</td><td>NA</td>
+</tr><tr><td>Success_Guid</td><td>.NET 9.0</td><td>.NET 9.0</td><td>814.5356 ns</td><td>814.4541 ns</td><td>48,851.066</td><td>-</td><td>NA</td>
+</tr><tr><td>Success_Guid</td><td>.NET 8.0</td><td>.NET 8.0</td><td>819.4740 ns</td><td>819.4296 ns</td><td>49,147.238</td><td>-</td><td>NA</td>
 </tr></tbody></table>
 </body>
 </html>
