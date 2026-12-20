@@ -2,7 +2,7 @@
 <html lang='en'>
 <head>
 <meta charset='utf-8' />
-<title>EricksonLopez.Result.Benchmarks.SerializationBenchmarks-20261213-165932</title>
+<title>EricksonLopez.Result.Benchmarks.SerializationBenchmarks-20261220-090036</title>
 
 <style type="text/css">
 	table { border-collapse: collapse; display: block; width: 100%; overflow: auto; }
@@ -14,7 +14,7 @@
 <body>
 <pre><code>
 BenchmarkDotNet v0.15.8, Linux Ubuntu 26.04.1 LTS (Resolute Raccoon)
-AMD EPYC 9V74 3.31GHz, 1 CPU, 4 logical and 2 physical cores
+AMD EPYC 9V45 4.50GHz, 1 CPU, 4 logical and 2 physical cores
 .NET SDK 10.0.405
   [Host]    : .NET 10.0.16 (10.0.16, 10.0.1626.57010), X64 RyuJIT x86-64-v4
   .NET 10.0 : .NET 10.0.16 (10.0.16, 10.0.1626.57010), X64 RyuJIT x86-64-v4
@@ -26,36 +26,36 @@ AMD EPYC 9V74 3.31GHz, 1 CPU, 4 logical and 2 physical cores
 <table>
 <thead><tr><th>Method                   </th><th>Job</th><th>Runtime</th><th>Mean </th><th>Ratio</th><th>Gen0</th><th>Allocated</th><th>Alloc Ratio</th>
 </tr>
-</thead><tbody><tr><td>Serialize_Result_Success</td><td>.NET 10.0</td><td>.NET 10.0</td><td>98.45 ns</td><td>0.37</td><td>0.0038</td><td>64 B</td><td>0.42</td>
-</tr><tr><td>Serialize_Result_Success</td><td>.NET 9.0</td><td>.NET 9.0</td><td>115.00 ns</td><td>0.43</td><td>0.0038</td><td>64 B</td><td>0.42</td>
-</tr><tr><td>Serialize_Result_Success</td><td>.NET 8.0</td><td>.NET 8.0</td><td>121.86 ns</td><td>0.45</td><td>0.0038</td><td>64 B</td><td>0.42</td>
-</tr><tr><td>Serialize_ResultOfT_Success</td><td>.NET 10.0</td><td>.NET 10.0</td><td>155.00 ns</td><td>0.58</td><td>0.0043</td><td>72 B</td><td>0.47</td>
-</tr><tr><td>Serialize_ResultOfT_Success</td><td>.NET 8.0</td><td>.NET 8.0</td><td>198.79 ns</td><td>0.74</td><td>0.0043</td><td>72 B</td><td>0.47</td>
-</tr><tr><td>Serialize_ResultOfT_Success</td><td>.NET 9.0</td><td>.NET 9.0</td><td>203.08 ns</td><td>0.76</td><td>0.0043</td><td>72 B</td><td>0.47</td>
-</tr><tr><td>Serialize_Error_NoMetadata</td><td>.NET 10.0</td><td>.NET 10.0</td><td>203.57 ns</td><td>0.76</td><td>0.0091</td><td>152 B</td><td>1.00</td>
-</tr><tr><td>Serialize_Error_NoMetadata</td><td>.NET 9.0</td><td>.NET 9.0</td><td>254.47 ns</td><td>0.95</td><td>0.0091</td><td>152 B</td><td>1.00</td>
-</tr><tr><td>Serialize_Error_NoMetadata</td><td>.NET 8.0</td><td>.NET 8.0</td><td>268.38 ns</td><td>1.00</td><td>0.0091</td><td>152 B</td><td>1.00</td>
-</tr><tr><td>Serialize_Error_StringMetadata</td><td>.NET 10.0</td><td>.NET 10.0</td><td>432.05 ns</td><td>1.61</td><td>0.0224</td><td>376 B</td><td>2.47</td>
-</tr><tr><td>Serialize_Error_InnerErrors</td><td>.NET 10.0</td><td>.NET 10.0</td><td>510.36 ns</td><td>1.90</td><td>0.0238</td><td>408 B</td><td>2.68</td>
-</tr><tr><td>Serialize_Error_StringMetadata</td><td>.NET 9.0</td><td>.NET 9.0</td><td>524.74 ns</td><td>1.96</td><td>0.0219</td><td>376 B</td><td>2.47</td>
-</tr><tr><td>Serialize_Error_StringMetadata</td><td>.NET 8.0</td><td>.NET 8.0</td><td>568.55 ns</td><td>2.12</td><td>0.0219</td><td>376 B</td><td>2.47</td>
-</tr><tr><td>Serialize_Error_MixedMetadata</td><td>.NET 10.0</td><td>.NET 10.0</td><td>615.68 ns</td><td>2.29</td><td>0.0305</td><td>512 B</td><td>3.37</td>
-</tr><tr><td>Serialize_ResultOfT_Failure</td><td>.NET 10.0</td><td>.NET 10.0</td><td>665.06 ns</td><td>2.48</td><td>0.0334</td><td>560 B</td><td>3.68</td>
-</tr><tr><td>Serialize_Error_InnerErrors</td><td>.NET 9.0</td><td>.NET 9.0</td><td>678.16 ns</td><td>2.53</td><td>0.0238</td><td>408 B</td><td>2.68</td>
-</tr><tr><td>Serialize_Error_InnerErrors</td><td>.NET 8.0</td><td>.NET 8.0</td><td>692.67 ns</td><td>2.58</td><td>0.0238</td><td>408 B</td><td>2.68</td>
-</tr><tr><td>Serialize_Result_Failure</td><td>.NET 10.0</td><td>.NET 10.0</td><td>724.43 ns</td><td>2.70</td><td>0.0334</td><td>560 B</td><td>3.68</td>
-</tr><tr><td>Serialize_Error_MixedMetadata</td><td>.NET 9.0</td><td>.NET 9.0</td><td>724.69 ns</td><td>2.70</td><td>0.0305</td><td>512 B</td><td>3.37</td>
-</tr><tr><td>Serialize_Error_MixedMetadata</td><td>.NET 8.0</td><td>.NET 8.0</td><td>773.05 ns</td><td>2.88</td><td>0.0305</td><td>512 B</td><td>3.37</td>
-</tr><tr><td>Serialize_Result_Failure</td><td>.NET 9.0</td><td>.NET 9.0</td><td>804.05 ns</td><td>3.00</td><td>0.0334</td><td>560 B</td><td>3.68</td>
-</tr><tr><td>Serialize_ResultOfT_Failure</td><td>.NET 9.0</td><td>.NET 9.0</td><td>833.58 ns</td><td>3.11</td><td>0.0334</td><td>560 B</td><td>3.68</td>
-</tr><tr><td>Serialize_ResultOfT_Failure</td><td>.NET 8.0</td><td>.NET 8.0</td><td>849.82 ns</td><td>3.17</td><td>0.0334</td><td>560 B</td><td>3.68</td>
-</tr><tr><td>Serialize_Result_Failure</td><td>.NET 8.0</td><td>.NET 8.0</td><td>863.81 ns</td><td>3.22</td><td>0.0334</td><td>560 B</td><td>3.68</td>
-</tr><tr><td>Deserialize_Error_MixedMetadata</td><td>.NET 10.0</td><td>.NET 10.0</td><td>1,067.13 ns</td><td>3.98</td><td>0.1087</td><td>1832 B</td><td>12.05</td>
-</tr><tr><td>Deserialize_Error_MixedMetadata</td><td>.NET 9.0</td><td>.NET 9.0</td><td>1,390.73 ns</td><td>5.18</td><td>0.1087</td><td>1832 B</td><td>12.05</td>
-</tr><tr><td>Deserialize_Error_MixedMetadata</td><td>.NET 8.0</td><td>.NET 8.0</td><td>1,480.64 ns</td><td>5.52</td><td>0.1087</td><td>1832 B</td><td>12.05</td>
-</tr><tr><td>RoundTrip_Result</td><td>.NET 10.0</td><td>.NET 10.0</td><td>1,997.87 ns</td><td>7.44</td><td>0.1488</td><td>2504 B</td><td>16.47</td>
-</tr><tr><td>RoundTrip_Result</td><td>.NET 9.0</td><td>.NET 9.0</td><td>2,555.23 ns</td><td>9.52</td><td>0.1488</td><td>2504 B</td><td>16.47</td>
-</tr><tr><td>RoundTrip_Result</td><td>.NET 8.0</td><td>.NET 8.0</td><td>2,679.19 ns</td><td>9.98</td><td>0.1488</td><td>2504 B</td><td>16.47</td>
+</thead><tbody><tr><td>Serialize_Result_Success</td><td>.NET 10.0</td><td>.NET 10.0</td><td>62.47 ns</td><td>0.36</td><td>0.0038</td><td>64 B</td><td>0.42</td>
+</tr><tr><td>Serialize_Result_Success</td><td>.NET 9.0</td><td>.NET 9.0</td><td>72.36 ns</td><td>0.41</td><td>0.0038</td><td>64 B</td><td>0.42</td>
+</tr><tr><td>Serialize_Result_Success</td><td>.NET 8.0</td><td>.NET 8.0</td><td>80.92 ns</td><td>0.46</td><td>0.0038</td><td>64 B</td><td>0.42</td>
+</tr><tr><td>Serialize_ResultOfT_Success</td><td>.NET 10.0</td><td>.NET 10.0</td><td>96.71 ns</td><td>0.55</td><td>0.0043</td><td>72 B</td><td>0.47</td>
+</tr><tr><td>Serialize_Error_NoMetadata</td><td>.NET 10.0</td><td>.NET 10.0</td><td>129.26 ns</td><td>0.74</td><td>0.0091</td><td>152 B</td><td>1.00</td>
+</tr><tr><td>Serialize_ResultOfT_Success</td><td>.NET 9.0</td><td>.NET 9.0</td><td>130.25 ns</td><td>0.74</td><td>0.0043</td><td>72 B</td><td>0.47</td>
+</tr><tr><td>Serialize_ResultOfT_Success</td><td>.NET 8.0</td><td>.NET 8.0</td><td>133.87 ns</td><td>0.76</td><td>0.0043</td><td>72 B</td><td>0.47</td>
+</tr><tr><td>Serialize_Error_NoMetadata</td><td>.NET 9.0</td><td>.NET 9.0</td><td>169.59 ns</td><td>0.97</td><td>0.0091</td><td>152 B</td><td>1.00</td>
+</tr><tr><td>Serialize_Error_NoMetadata</td><td>.NET 8.0</td><td>.NET 8.0</td><td>175.70 ns</td><td>1.00</td><td>0.0091</td><td>152 B</td><td>1.00</td>
+</tr><tr><td>Serialize_Error_StringMetadata</td><td>.NET 10.0</td><td>.NET 10.0</td><td>303.63 ns</td><td>1.73</td><td>0.0224</td><td>376 B</td><td>2.47</td>
+</tr><tr><td>Serialize_Error_InnerErrors</td><td>.NET 10.0</td><td>.NET 10.0</td><td>334.70 ns</td><td>1.91</td><td>0.0243</td><td>408 B</td><td>2.68</td>
+</tr><tr><td>Serialize_Error_StringMetadata</td><td>.NET 9.0</td><td>.NET 9.0</td><td>356.63 ns</td><td>2.03</td><td>0.0224</td><td>376 B</td><td>2.47</td>
+</tr><tr><td>Serialize_Error_StringMetadata</td><td>.NET 8.0</td><td>.NET 8.0</td><td>376.36 ns</td><td>2.14</td><td>0.0224</td><td>376 B</td><td>2.47</td>
+</tr><tr><td>Serialize_Error_InnerErrors</td><td>.NET 8.0</td><td>.NET 8.0</td><td>447.60 ns</td><td>2.55</td><td>0.0243</td><td>408 B</td><td>2.68</td>
+</tr><tr><td>Serialize_Error_MixedMetadata</td><td>.NET 10.0</td><td>.NET 10.0</td><td>452.71 ns</td><td>2.58</td><td>0.0305</td><td>512 B</td><td>3.37</td>
+</tr><tr><td>Serialize_Error_InnerErrors</td><td>.NET 9.0</td><td>.NET 9.0</td><td>460.05 ns</td><td>2.62</td><td>0.0243</td><td>408 B</td><td>2.68</td>
+</tr><tr><td>Serialize_ResultOfT_Failure</td><td>.NET 10.0</td><td>.NET 10.0</td><td>491.66 ns</td><td>2.80</td><td>0.0334</td><td>560 B</td><td>3.68</td>
+</tr><tr><td>Serialize_Result_Failure</td><td>.NET 10.0</td><td>.NET 10.0</td><td>493.08 ns</td><td>2.81</td><td>0.0334</td><td>560 B</td><td>3.68</td>
+</tr><tr><td>Serialize_Error_MixedMetadata</td><td>.NET 9.0</td><td>.NET 9.0</td><td>521.21 ns</td><td>2.97</td><td>0.0305</td><td>512 B</td><td>3.37</td>
+</tr><tr><td>Serialize_Error_MixedMetadata</td><td>.NET 8.0</td><td>.NET 8.0</td><td>533.80 ns</td><td>3.04</td><td>0.0305</td><td>512 B</td><td>3.37</td>
+</tr><tr><td>Serialize_Result_Failure</td><td>.NET 9.0</td><td>.NET 9.0</td><td>592.51 ns</td><td>3.37</td><td>0.0334</td><td>560 B</td><td>3.68</td>
+</tr><tr><td>Serialize_ResultOfT_Failure</td><td>.NET 9.0</td><td>.NET 9.0</td><td>607.08 ns</td><td>3.46</td><td>0.0334</td><td>560 B</td><td>3.68</td>
+</tr><tr><td>Serialize_Result_Failure</td><td>.NET 8.0</td><td>.NET 8.0</td><td>632.20 ns</td><td>3.60</td><td>0.0334</td><td>560 B</td><td>3.68</td>
+</tr><tr><td>Serialize_ResultOfT_Failure</td><td>.NET 8.0</td><td>.NET 8.0</td><td>654.10 ns</td><td>3.72</td><td>0.0334</td><td>560 B</td><td>3.68</td>
+</tr><tr><td>Deserialize_Error_MixedMetadata</td><td>.NET 10.0</td><td>.NET 10.0</td><td>791.11 ns</td><td>4.50</td><td>0.1087</td><td>1832 B</td><td>12.05</td>
+</tr><tr><td>Deserialize_Error_MixedMetadata</td><td>.NET 9.0</td><td>.NET 9.0</td><td>995.86 ns</td><td>5.67</td><td>0.1087</td><td>1832 B</td><td>12.05</td>
+</tr><tr><td>Deserialize_Error_MixedMetadata</td><td>.NET 8.0</td><td>.NET 8.0</td><td>1,072.96 ns</td><td>6.11</td><td>0.1087</td><td>1832 B</td><td>12.05</td>
+</tr><tr><td>RoundTrip_Result</td><td>.NET 10.0</td><td>.NET 10.0</td><td>1,540.31 ns</td><td>8.77</td><td>0.1488</td><td>2504 B</td><td>16.47</td>
+</tr><tr><td>RoundTrip_Result</td><td>.NET 9.0</td><td>.NET 9.0</td><td>1,904.72 ns</td><td>10.84</td><td>0.1488</td><td>2504 B</td><td>16.47</td>
+</tr><tr><td>RoundTrip_Result</td><td>.NET 8.0</td><td>.NET 8.0</td><td>2,063.86 ns</td><td>11.75</td><td>0.1488</td><td>2504 B</td><td>16.47</td>
 </tr></tbody></table>
 </body>
 </html>

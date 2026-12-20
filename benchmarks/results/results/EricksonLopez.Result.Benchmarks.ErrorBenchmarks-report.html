@@ -2,7 +2,7 @@
 <html lang='en'>
 <head>
 <meta charset='utf-8' />
-<title>EricksonLopez.Result.Benchmarks.ErrorBenchmarks-20261213-154724</title>
+<title>EricksonLopez.Result.Benchmarks.ErrorBenchmarks-20261220-074832</title>
 
 <style type="text/css">
 	table { border-collapse: collapse; display: block; width: 100%; overflow: auto; }
@@ -14,54 +14,54 @@
 <body>
 <pre><code>
 BenchmarkDotNet v0.15.8, Linux Ubuntu 26.04.1 LTS (Resolute Raccoon)
-AMD EPYC 9V74 3.31GHz, 1 CPU, 4 logical and 2 physical cores
+AMD EPYC 9V45 4.50GHz, 1 CPU, 4 logical and 2 physical cores
 .NET SDK 10.0.405
   [Host]    : .NET 10.0.16 (10.0.16, 10.0.1626.57010), X64 RyuJIT x86-64-v4
   .NET 10.0 : .NET 10.0.16 (10.0.16, 10.0.1626.57010), X64 RyuJIT x86-64-v4
-  .NET 8.0  : .NET 8.0.34 (8.0.34, 8.0.3426.52217), X64 RyuJIT x86-64-v4
   .NET 9.0  : .NET 9.0.23 (9.0.23, 9.0.2326.52216), X64 RyuJIT x86-64-v4
+  .NET 8.0  : .NET 8.0.34 (8.0.34, 8.0.3426.52217), X64 RyuJIT x86-64-v4
 </code></pre>
 <pre><code></code></pre>
 
 <table>
 <thead><tr><th>Method           </th><th>Job</th><th>Runtime</th><th>Mean</th><th>Ratio</th><th>Gen0</th><th>Allocated</th><th>Alloc Ratio</th>
 </tr>
-</thead><tbody><tr><td>Builder_Simple</td><td>.NET 10.0</td><td>.NET 10.0</td><td>18.07 ns</td><td>0.82</td><td>0.0062</td><td>104 B</td><td>1.00</td>
-</tr><tr><td>Factory_Failure</td><td>.NET 10.0</td><td>.NET 10.0</td><td>18.62 ns</td><td>0.85</td><td>0.0062</td><td>104 B</td><td>1.00</td>
-</tr><tr><td>Factory_Validation</td><td>.NET 10.0</td><td>.NET 10.0</td><td>18.96 ns</td><td>0.86</td><td>0.0062</td><td>104 B</td><td>1.00</td>
-</tr><tr><td>Factory_Failure</td><td>.NET 8.0</td><td>.NET 8.0</td><td>21.95 ns</td><td>1.00</td><td>0.0062</td><td>104 B</td><td>1.00</td>
-</tr><tr><td>Factory_Validation</td><td>.NET 8.0</td><td>.NET 8.0</td><td>22.18 ns</td><td>1.01</td><td>0.0062</td><td>104 B</td><td>1.00</td>
-</tr><tr><td>Factory_Failure</td><td>.NET 9.0</td><td>.NET 9.0</td><td>22.74 ns</td><td>1.04</td><td>0.0062</td><td>104 B</td><td>1.00</td>
-</tr><tr><td>Factory_Validation</td><td>.NET 9.0</td><td>.NET 9.0</td><td>23.37 ns</td><td>1.07</td><td>0.0062</td><td>104 B</td><td>1.00</td>
-</tr><tr><td>Builder_Simple</td><td>.NET 8.0</td><td>.NET 8.0</td><td>27.39 ns</td><td>1.25</td><td>0.0062</td><td>104 B</td><td>1.00</td>
-</tr><tr><td>Builder_Simple</td><td>.NET 9.0</td><td>.NET 9.0</td><td>31.97 ns</td><td>1.46</td><td>0.0062</td><td>104 B</td><td>1.00</td>
-</tr><tr><td>Error_Equality</td><td>.NET 10.0</td><td>.NET 10.0</td><td>36.70 ns</td><td>1.67</td><td>0.0124</td><td>208 B</td><td>2.00</td>
-</tr><tr><td>Error_GetHashCode</td><td>.NET 10.0</td><td>.NET 10.0</td><td>40.71 ns</td><td>1.86</td><td>0.0062</td><td>104 B</td><td>1.00</td>
-</tr><tr><td>Error_GetHashCode</td><td>.NET 9.0</td><td>.NET 9.0</td><td>40.72 ns</td><td>1.86</td><td>0.0062</td><td>104 B</td><td>1.00</td>
-</tr><tr><td>Error_GetHashCode</td><td>.NET 8.0</td><td>.NET 8.0</td><td>41.15 ns</td><td>1.88</td><td>0.0062</td><td>104 B</td><td>1.00</td>
-</tr><tr><td>Error_Equality</td><td>.NET 8.0</td><td>.NET 8.0</td><td>46.35 ns</td><td>2.11</td><td>0.0124</td><td>208 B</td><td>2.00</td>
-</tr><tr><td>Error_Equality</td><td>.NET 9.0</td><td>.NET 9.0</td><td>46.49 ns</td><td>2.12</td><td>0.0124</td><td>208 B</td><td>2.00</td>
-</tr><tr><td>Builder_Chain_5</td><td>.NET 10.0</td><td>.NET 10.0</td><td>48.90 ns</td><td>2.23</td><td>0.0124</td><td>208 B</td><td>2.00</td>
-</tr><tr><td>Builder_Chain_5</td><td>.NET 9.0</td><td>.NET 9.0</td><td>95.52 ns</td><td>4.36</td><td>0.0124</td><td>208 B</td><td>2.00</td>
-</tr><tr><td>Builder_Chain_7</td><td>.NET 10.0</td><td>.NET 10.0</td><td>108.55 ns</td><td>4.95</td><td>0.0224</td><td>376 B</td><td>3.62</td>
-</tr><tr><td>Builder_Full</td><td>.NET 10.0</td><td>.NET 10.0</td><td>113.43 ns</td><td>5.17</td><td>0.0224</td><td>376 B</td><td>3.62</td>
-</tr><tr><td>Builder_Chain_5</td><td>.NET 8.0</td><td>.NET 8.0</td><td>122.04 ns</td><td>5.56</td><td>0.0124</td><td>208 B</td><td>2.00</td>
-</tr><tr><td>Builder_Chain_7</td><td>.NET 9.0</td><td>.NET 9.0</td><td>183.56 ns</td><td>8.37</td><td>0.0224</td><td>376 B</td><td>3.62</td>
-</tr><tr><td>Builder_Full</td><td>.NET 9.0</td><td>.NET 9.0</td><td>192.58 ns</td><td>8.78</td><td>0.0224</td><td>376 B</td><td>3.62</td>
-</tr><tr><td>Builder_WithMetadata_3</td><td>.NET 10.0</td><td>.NET 10.0</td><td>216.30 ns</td><td>9.86</td><td>0.0324</td><td>544 B</td><td>5.23</td>
-</tr><tr><td>Builder_Full</td><td>.NET 8.0</td><td>.NET 8.0</td><td>242.63 ns</td><td>11.06</td><td>0.0224</td><td>376 B</td><td>3.62</td>
-</tr><tr><td>Builder_Chain_7</td><td>.NET 8.0</td><td>.NET 8.0</td><td>243.67 ns</td><td>11.11</td><td>0.0224</td><td>376 B</td><td>3.62</td>
-</tr><tr><td>WithMetadata_Chain_3</td><td>.NET 10.0</td><td>.NET 10.0</td><td>261.94 ns</td><td>11.94</td><td>0.0520</td><td>872 B</td><td>8.38</td>
-</tr><tr><td>Builder_WithMetadata_3</td><td>.NET 9.0</td><td>.NET 9.0</td><td>266.31 ns</td><td>12.14</td><td>0.0324</td><td>544 B</td><td>5.23</td>
-</tr><tr><td>Builder_BatchMetadata_5</td><td>.NET 10.0</td><td>.NET 10.0</td><td>321.92 ns</td><td>14.68</td><td>0.0310</td><td>520 B</td><td>5.00</td>
-</tr><tr><td>WithMetadata_Chain_3</td><td>.NET 9.0</td><td>.NET 9.0</td><td>363.28 ns</td><td>16.57</td><td>0.0548</td><td>920 B</td><td>8.85</td>
-</tr><tr><td>Builder_BatchMetadata_5</td><td>.NET 9.0</td><td>.NET 9.0</td><td>402.63 ns</td><td>18.36</td><td>0.0310</td><td>520 B</td><td>5.00</td>
-</tr><tr><td>Builder_WithMetadata_3</td><td>.NET 8.0</td><td>.NET 8.0</td><td>413.42 ns</td><td>18.85</td><td>0.0362</td><td>608 B</td><td>5.85</td>
-</tr><tr><td>WithMetadata_Chain_3</td><td>.NET 8.0</td><td>.NET 8.0</td><td>435.59 ns</td><td>19.86</td><td>0.0648</td><td>1088 B</td><td>10.46</td>
-</tr><tr><td>Builder_BatchMetadata_5</td><td>.NET 8.0</td><td>.NET 8.0</td><td>474.71 ns</td><td>21.65</td><td>0.0305</td><td>520 B</td><td>5.00</td>
-</tr><tr><td>Builder_Chain_10</td><td>.NET 9.0</td><td>.NET 9.0</td><td>509.60 ns</td><td>23.24</td><td>0.0601</td><td>1008 B</td><td>9.69</td>
-</tr><tr><td>Builder_Chain_10</td><td>.NET 10.0</td><td>.NET 10.0</td><td>513.77 ns</td><td>23.43</td><td>0.0677</td><td>1136 B</td><td>10.92</td>
-</tr><tr><td>Builder_Chain_10</td><td>.NET 8.0</td><td>.NET 8.0</td><td>852.63 ns</td><td>38.88</td><td>0.0677</td><td>1136 B</td><td>10.92</td>
+</thead><tbody><tr><td>Factory_Failure</td><td>.NET 10.0</td><td>.NET 10.0</td><td>13.24 ns</td><td>0.94</td><td>0.0062</td><td>104 B</td><td>1.00</td>
+</tr><tr><td>Factory_Validation</td><td>.NET 9.0</td><td>.NET 9.0</td><td>13.31 ns</td><td>0.94</td><td>0.0062</td><td>104 B</td><td>1.00</td>
+</tr><tr><td>Factory_Failure</td><td>.NET 9.0</td><td>.NET 9.0</td><td>13.41 ns</td><td>0.95</td><td>0.0062</td><td>104 B</td><td>1.00</td>
+</tr><tr><td>Factory_Validation</td><td>.NET 10.0</td><td>.NET 10.0</td><td>13.41 ns</td><td>0.95</td><td>0.0062</td><td>104 B</td><td>1.00</td>
+</tr><tr><td>Builder_Simple</td><td>.NET 10.0</td><td>.NET 10.0</td><td>13.43 ns</td><td>0.95</td><td>0.0062</td><td>104 B</td><td>1.00</td>
+</tr><tr><td>Factory_Validation</td><td>.NET 8.0</td><td>.NET 8.0</td><td>13.45 ns</td><td>0.95</td><td>0.0062</td><td>104 B</td><td>1.00</td>
+</tr><tr><td>Factory_Failure</td><td>.NET 8.0</td><td>.NET 8.0</td><td>14.16 ns</td><td>1.00</td><td>0.0062</td><td>104 B</td><td>1.00</td>
+</tr><tr><td>Builder_Simple</td><td>.NET 8.0</td><td>.NET 8.0</td><td>18.32 ns</td><td>1.29</td><td>0.0062</td><td>104 B</td><td>1.00</td>
+</tr><tr><td>Builder_Simple</td><td>.NET 9.0</td><td>.NET 9.0</td><td>19.11 ns</td><td>1.35</td><td>0.0062</td><td>104 B</td><td>1.00</td>
+</tr><tr><td>Error_Equality</td><td>.NET 10.0</td><td>.NET 10.0</td><td>25.53 ns</td><td>1.80</td><td>0.0124</td><td>208 B</td><td>2.00</td>
+</tr><tr><td>Error_GetHashCode</td><td>.NET 8.0</td><td>.NET 8.0</td><td>25.57 ns</td><td>1.81</td><td>0.0062</td><td>104 B</td><td>1.00</td>
+</tr><tr><td>Error_GetHashCode</td><td>.NET 10.0</td><td>.NET 10.0</td><td>25.68 ns</td><td>1.81</td><td>0.0062</td><td>104 B</td><td>1.00</td>
+</tr><tr><td>Error_Equality</td><td>.NET 9.0</td><td>.NET 9.0</td><td>25.69 ns</td><td>1.81</td><td>0.0124</td><td>208 B</td><td>2.00</td>
+</tr><tr><td>Error_GetHashCode</td><td>.NET 9.0</td><td>.NET 9.0</td><td>26.04 ns</td><td>1.84</td><td>0.0062</td><td>104 B</td><td>1.00</td>
+</tr><tr><td>Error_Equality</td><td>.NET 8.0</td><td>.NET 8.0</td><td>26.48 ns</td><td>1.87</td><td>0.0124</td><td>208 B</td><td>2.00</td>
+</tr><tr><td>Builder_Chain_5</td><td>.NET 10.0</td><td>.NET 10.0</td><td>35.60 ns</td><td>2.51</td><td>0.0124</td><td>208 B</td><td>2.00</td>
+</tr><tr><td>Builder_Chain_5</td><td>.NET 9.0</td><td>.NET 9.0</td><td>61.60 ns</td><td>4.35</td><td>0.0124</td><td>208 B</td><td>2.00</td>
+</tr><tr><td>Builder_Chain_7</td><td>.NET 10.0</td><td>.NET 10.0</td><td>71.83 ns</td><td>5.07</td><td>0.0224</td><td>376 B</td><td>3.62</td>
+</tr><tr><td>Builder_Full</td><td>.NET 10.0</td><td>.NET 10.0</td><td>73.94 ns</td><td>5.22</td><td>0.0224</td><td>376 B</td><td>3.62</td>
+</tr><tr><td>Builder_Chain_5</td><td>.NET 8.0</td><td>.NET 8.0</td><td>74.22 ns</td><td>5.24</td><td>0.0124</td><td>208 B</td><td>2.00</td>
+</tr><tr><td>Builder_Full</td><td>.NET 9.0</td><td>.NET 9.0</td><td>110.63 ns</td><td>7.81</td><td>0.0224</td><td>376 B</td><td>3.62</td>
+</tr><tr><td>Builder_Chain_7</td><td>.NET 9.0</td><td>.NET 9.0</td><td>116.03 ns</td><td>8.20</td><td>0.0224</td><td>376 B</td><td>3.62</td>
+</tr><tr><td>Builder_Full</td><td>.NET 8.0</td><td>.NET 8.0</td><td>139.25 ns</td><td>9.84</td><td>0.0224</td><td>376 B</td><td>3.62</td>
+</tr><tr><td>Builder_Chain_7</td><td>.NET 8.0</td><td>.NET 8.0</td><td>143.08 ns</td><td>10.11</td><td>0.0224</td><td>376 B</td><td>3.62</td>
+</tr><tr><td>Builder_WithMetadata_3</td><td>.NET 10.0</td><td>.NET 10.0</td><td>143.71 ns</td><td>10.15</td><td>0.0324</td><td>544 B</td><td>5.23</td>
+</tr><tr><td>WithMetadata_Chain_3</td><td>.NET 10.0</td><td>.NET 10.0</td><td>156.08 ns</td><td>11.03</td><td>0.0482</td><td>808 B</td><td>7.77</td>
+</tr><tr><td>Builder_WithMetadata_3</td><td>.NET 9.0</td><td>.NET 9.0</td><td>163.79 ns</td><td>11.57</td><td>0.0324</td><td>544 B</td><td>5.23</td>
+</tr><tr><td>Builder_BatchMetadata_5</td><td>.NET 10.0</td><td>.NET 10.0</td><td>195.81 ns</td><td>13.83</td><td>0.0310</td><td>520 B</td><td>5.00</td>
+</tr><tr><td>WithMetadata_Chain_3</td><td>.NET 9.0</td><td>.NET 9.0</td><td>213.74 ns</td><td>15.10</td><td>0.0548</td><td>920 B</td><td>8.85</td>
+</tr><tr><td>Builder_BatchMetadata_5</td><td>.NET 9.0</td><td>.NET 9.0</td><td>214.92 ns</td><td>15.18</td><td>0.0310</td><td>520 B</td><td>5.00</td>
+</tr><tr><td>Builder_WithMetadata_3</td><td>.NET 8.0</td><td>.NET 8.0</td><td>233.89 ns</td><td>16.52</td><td>0.0362</td><td>608 B</td><td>5.85</td>
+</tr><tr><td>WithMetadata_Chain_3</td><td>.NET 8.0</td><td>.NET 8.0</td><td>248.61 ns</td><td>17.56</td><td>0.0648</td><td>1088 B</td><td>10.46</td>
+</tr><tr><td>Builder_BatchMetadata_5</td><td>.NET 8.0</td><td>.NET 8.0</td><td>283.20 ns</td><td>20.00</td><td>0.0310</td><td>520 B</td><td>5.00</td>
+</tr><tr><td>Builder_Chain_10</td><td>.NET 10.0</td><td>.NET 10.0</td><td>298.44 ns</td><td>21.08</td><td>0.0639</td><td>1072 B</td><td>10.31</td>
+</tr><tr><td>Builder_Chain_10</td><td>.NET 9.0</td><td>.NET 9.0</td><td>327.93 ns</td><td>23.16</td><td>0.0639</td><td>1072 B</td><td>10.31</td>
+</tr><tr><td>Builder_Chain_10</td><td>.NET 8.0</td><td>.NET 8.0</td><td>427.84 ns</td><td>30.22</td><td>0.0601</td><td>1008 B</td><td>9.69</td>
 </tr></tbody></table>
 </body>
 </html>
