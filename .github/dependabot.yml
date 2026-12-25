@@ -3,7 +3,7 @@
 # Automatically creates PRs for outdated NuGet packages and GitHub Actions.
 #
 # Strategy:
-#   - NuGet: weekly check on Mondays, targeting `develop` branch.
+#   - NuGet: weekly check on Mondays, targeting `main` branch.
 #     PRs are created per-ecosystem with a limit of 10 open PRs to avoid noise.
 #   - GitHub Actions: monthly check to keep action versions fresh.
 #     Actions are scoped to the .github/workflows directory only.
@@ -26,7 +26,7 @@ updates:
       day: "monday"
       time: "09:00"
       timezone: "America/New_York"
-    target-branch: "develop"
+    target-branch: "main"
     open-pull-requests-limit: 10
     labels:
       - "dependencies"
@@ -69,6 +69,20 @@ updates:
       roslyn:
         patterns:
           - "Microsoft.CodeAnalysis*"
+    ignore:
+      # Target .NET 10 LTS toolchain; block .NET 11 STS and Roslyn .NET 11 compiler packages
+      - dependency-name: "Microsoft.CodeAnalysis*"
+        versions: [">= 5.10.0"]
+      - dependency-name: "Microsoft.Extensions.*"
+        versions: [">= 11.0.0"]
+      - dependency-name: "Microsoft.EntityFrameworkCore*"
+        versions: [">= 11.0.0"]
+      - dependency-name: "Microsoft.AspNetCore.*"
+        versions: [">= 11.0.0"]
+      - dependency-name: "Microsoft.SourceLink.*"
+        versions: [">= 11.0.0"]
+      - dependency-name: "System.*"
+        versions: [">= 11.0.0"]
 
   # ─── GitHub Actions ──────────────────────────────────────────────────────────
   - package-ecosystem: "github-actions"
@@ -78,7 +92,7 @@ updates:
       day: "monday"
       time: "09:00"
       timezone: "America/New_York"
-    target-branch: "develop"
+    target-branch: "main"
     open-pull-requests-limit: 5
     labels:
       - "dependencies"

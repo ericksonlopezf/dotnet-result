@@ -2,7 +2,7 @@
   <!-- Copyright © Erickson Lopez. MIT License. -->
   <PropertyGroup>
     <TargetFramework>netstandard2.0</TargetFramework>
-    <LangVersion>latest</LangVersion>
+    <LangVersion>14.0</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
     <IsPackable>true</IsPackable>
@@ -15,10 +15,13 @@
     <PackageTags>$(CommonPackageTags);result;source-generator;roslyn;domain-errors;native-aot</PackageTags>
     <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
     <IsRoslynComponent>true</IsRoslynComponent>
+    <IsAotCompatible>false</IsAotCompatible>
+    <EnableTrimAnalyzer>false</EnableTrimAnalyzer>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);RS1036;RS2008;NU5128</NoWarn>
     <!-- Source generators must be packaged into analyzers/dotnet/cs instead of lib -->
-    <BuildOutputTargetFolder>analyzers/dotnet/cs</BuildOutputTargetFolder>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <IncludeSymbols>false</IncludeSymbols>
     <DevelopmentDependency>true</DevelopmentDependency>
     <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
   </PropertyGroup>
@@ -29,6 +32,22 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Include="$(OutputPath)\$(AssemblyName).dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+    <None Include="$(OutputPath)\$(AssemblyName).xml" Pack="true" PackagePath="analyzers/dotnet/cs" Condition="Exists('$(OutputPath)\$(AssemblyName).xml')" Visible="false" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="EricksonLopez.Result.DomainErrors.Generators.Tests" Key="$(PublicKey)" />
   </ItemGroup>
+
+  <!-- Prevent global PublishAot=true from failing the generator build -->
+  <Target Name="_ClearPublishAot" BeforeTargets="ProcessFrameworkReferences">
+    <PropertyGroup>
+      <PublishAot>false</PublishAot>
+      <IsAotCompatible>false</IsAotCompatible>
+      <PublishTrimmed>false</PublishTrimmed>
+      <IsTrimmable>false</IsTrimmable>
+      <EnableTrimAnalyzer>false</EnableTrimAnalyzer>
+    </PropertyGroup>
+  </Target>
 </Project>

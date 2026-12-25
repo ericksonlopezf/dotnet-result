@@ -18,7 +18,7 @@ namespace EricksonLopez.Result.Testing;
 /// some runners.
 /// </para>
 /// <para>
-/// <b>Framework integration:</b> To use xUnit-native exceptions (which show as "Failure" instead
+/// Framework integration: To use xUnit-native exceptions (which show as "Failure" instead
 /// of "Error" in xUnit output), install the <c>EricksonLopez.Result.Testing.XUnit</c> package
 /// and call <c>ResultXUnitAssertionConfig.UseXUnitExceptions()</c> in your test assembly setup.
 /// </para>
@@ -28,7 +28,6 @@ namespace EricksonLopez.Result.Testing;
 /// </remarks>
 public class ResultAssertionException : Exception
 {
-    // ─── Configurable exception factory ───────────────────────────────────────
     // This factory is used by all ResultAssertions methods to create assertion exceptions.
     // It can be replaced by test framework adapters (e.g., ResultXUnitAssertionConfig)
     // to produce framework-native assertion exceptions that display as "Failure" rather than
@@ -44,7 +43,7 @@ public class ResultAssertionException : Exception
     /// Override this to produce framework-native exceptions (e.g., xUnit's XunitException).
     /// Thread-safe: uses <see cref="Interlocked"/> for atomic access.
     /// </summary>
-    /// <exception cref="ArgumentNullException">The assigned value is <see langword="null"/></exception>
+    /// <exception cref="ArgumentNullException">The assigned value is <see langword="null"/>.</exception>
     /// <remarks>
     /// Do not call this directly. Use <c>ResultXUnitAssertionConfig.UseXUnitExceptions()</c> from
     /// the <c>EricksonLopez.Result.Testing.XUnit</c> package, or the equivalent for your test framework.
@@ -55,7 +54,6 @@ public class ResultAssertionException : Exception
         set
         {
             ArgumentNullException.ThrowIfNull(value);
-            // Stryker disable once all : Framework thread-safety implementation
             Interlocked.Exchange(ref _factory, value);
         }
     }
@@ -71,9 +69,9 @@ public class ResultAssertionException : Exception
     /// </remarks>
     /// <param name="message">The assertion failure message.</param>
     /// <returns>Never returns directly; always throws an assertion exception.</returns>
-    /// <exception cref="ResultAssertionException">The assertion failed, or the factory produced an assertion exception</exception>
+    /// <exception cref="ResultAssertionException">The assertion failed, or the factory produced an assertion exception.</exception>
     [System.Diagnostics.CodeAnalysis.DoesNotReturn]
-    internal static Exception Throw(string message) => throw _factory(message);
+    internal static Exception Throw(string message) => throw Volatile.Read(ref _factory)(message);
 
 
     /// <summary>

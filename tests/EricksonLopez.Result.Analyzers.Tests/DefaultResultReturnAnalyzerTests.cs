@@ -24,7 +24,7 @@ public class DefaultResultReturnAnalyzerTests
         Assert.True(rule.IsEnabledByDefault);
         Assert.Equal("Returning default produces an uninitialized Result state. Return Result.Success(...) or Result.Failure(...) instead.", rule.MessageFormat.ToString());
         Assert.Equal("An uninitialized Result struct evaluates to false and will throw InvalidOperationException when accessed by monadic operators. Always return an explicit Result.Success() or Result.Failure().", rule.Description.ToString());
-        Assert.Equal("https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/analyzers.md#RESULT012", rule.HelpLinkUri);
+        Assert.Equal("https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/analyzers.md#result012", rule.HelpLinkUri);
     }
 
     [Fact]
@@ -193,5 +193,29 @@ public class TestService
 }";
         var diagnostics = await AnalyzerTestHelper.GetDiagnosticsAsync<DefaultResultReturnAnalyzer>(source);
         Assert.DoesNotContain(diagnostics, d => d.Id == "RESULT012");
+    }
+
+    [Fact]
+    public async Task RESULT012_Triggers_On_ParameterlessNew_Ternary_Switch_And_Ignores_ThirdParty_DotResult_Namespace()
+    {
+        const string source = @"
+namespace ThirdParty.Result
+{
+    public readonly struct Result { }
+}
+
+public class TestService
+{
+    public EricksonLopez.Result.Result NewResult() => new EricksonLopez.Result.Result();
+    public EricksonLopez.Result.Result TernaryResult(bool ok) => ok ? EricksonLopez.Result.Result.Success() : default;
+    public EricksonLopez.Result.Result SwitchResult(int code) => code switch
+    {
+        0 => default,
+        _ => EricksonLopez.Result.Result.Success()
+    };
+    public ThirdParty.Result.Result ForeignResult() => default;
+}";
+        var diagnostics = await AnalyzerTestHelper.GetDiagnosticsAsync<DefaultResultReturnAnalyzer>(source);
+        Assert.Equal(3, diagnostics.Count(d => d.Id == "RESULT012"));
     }
 }

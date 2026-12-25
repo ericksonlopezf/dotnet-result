@@ -4,7 +4,10 @@
 
   <PropertyGroup>
     <IsPackable>false</IsPackable>
+    <IsAotCompatible>false</IsAotCompatible>
+    <EnableTrimAnalyzer>false</EnableTrimAnalyzer>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <SonarQubeExclude>true</SonarQubeExclude>
+    <NoWarn>$(NoWarn);CA1305</NoWarn>
   </PropertyGroup>
 </Project>

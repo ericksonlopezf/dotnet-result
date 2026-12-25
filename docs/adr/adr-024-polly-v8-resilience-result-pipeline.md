@@ -19,7 +19,7 @@ We created `EricksonLopez.Result.Polly` integrating directly with `Polly.Core` v
 ### Positive
 - Exception-free retry execution matching the core performance philosophy.
 - Native AOT certified out-of-the-box via `Polly.Core`.
-- Seamless alignment with the `ErrorRetryability` taxonomy.
+- Direct alignment with the `ErrorRetryability` taxonomy.
 
 ### Negative / Trade-offs
 - References `Polly.Core` (v8.x).

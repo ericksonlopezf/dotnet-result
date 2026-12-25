@@ -194,6 +194,24 @@ public class ErrorFactoryMethodsTests
         var eAct2Custom = eBase.WithTraceId("custom2");
         Assert.False(eAct1Custom.StrictEquals(eAct2Custom)); // Differs on _traceIdOverride
     }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void NotFound_NullOrWhitespaceEntity_ThrowsArgumentException(string? entity)
+    {
+        if (entity is null)
+        {
+            Assert.Throws<ArgumentNullException>(nameof(entity), () => Error.NotFound(entity!, 42));
+            Assert.Throws<ArgumentNullException>("entityName", () => Error.NotFound(entity!, (object)"ORD-1"));
+        }
+        else
+        {
+            Assert.Throws<ArgumentException>(nameof(entity), () => Error.NotFound(entity, 42));
+            Assert.Throws<ArgumentException>("entityName", () => Error.NotFound(entity, (object)"ORD-1"));
+        }
+    }
 }
 
 

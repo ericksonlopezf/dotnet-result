@@ -48,7 +48,7 @@ if (result.IsFailure)
 
 ## 2. Pipeline Recovery (`Recover`)
 
-The **`.Recover()`** combinator functions as a functional `catch` block. It executes **only** if the preceding computation evaluates to a failure, allowing fallback values or replica fetches to seamlessly rescue the pipeline:
+The **`.Recover()`** combinator functions as a functional `catch` block. It executes **only** if the preceding computation evaluates to a failure, allowing fallback values or replica fetches to recover the pipeline:
 
 ```csharp
 Result<StockLevel> stockResult = await FetchLiveInventoryFromWarehouseAsync(productId)

@@ -86,6 +86,22 @@ public sealed class ResultServerInterceptorTests
 
         Assert.Equal(StatusCode.Internal, ex.StatusCode);
         Assert.Equal("Rpc.UnhandledException", ex.Trailers.GetValue("error-code"));
+        Assert.DoesNotContain("Database crashed", ex.Status.Detail);
+    }
+
+    [Fact]
+    public async Task UnaryServerHandler_WhenContinuationReturnsUninitializedResult_ThrowsInternalRpcException()
+    {
+        IResultOutcome uninit = default(Result);
+
+        var ex = await Assert.ThrowsAsync<RpcException>(() =>
+            _interceptor.UnaryServerHandler<string, IResultOutcome>(
+                "req",
+                _context,
+                (req, ctx) => Task.FromResult(uninit)));
+
+        Assert.Equal(StatusCode.Internal, ex.StatusCode);
+        Assert.Equal("Rpc.UninitializedResult", ex.Trailers.GetValue("error-code"));
     }
 
     [Fact]
@@ -112,6 +128,38 @@ public sealed class ResultServerInterceptorTests
                 (req, ctx) => throw new OperationCanceledException()));
     }
 
+    [Fact]
+    public async Task UnaryServerHandler_WhenContinuationReturnsFailedNonGenericResult_ThrowsRpcException()
+    {
+        var error = Error.Conflict("Order.Duplicate", "Duplicate order");
+        IResultOutcome failedResult = Result.Failure(error);
+
+        var ex = await Assert.ThrowsAsync<RpcException>(() =>
+            _interceptor.UnaryServerHandler<string, IResultOutcome>(
+                "req",
+                _context,
+                (req, ctx) => Task.FromResult(failedResult)));
+
+        Assert.Equal(StatusCode.AlreadyExists, ex.StatusCode);
+        Assert.Equal("Order.Duplicate", ex.Trailers.GetValue("error-code"));
+    }
+
+    [Fact]
+    public async Task UnaryServerHandler_WhenContinuationReturnsFailedGenericResult_ThrowsRpcException()
+    {
+        var error = Error.NotFound("Order.NotFound", "Order missing");
+        IResultOutcome failedResult = Result<int>.Failure(error);
+
+        var ex = await Assert.ThrowsAsync<RpcException>(() =>
+            _interceptor.UnaryServerHandler<string, IResultOutcome>(
+                "req",
+                _context,
+                (req, ctx) => Task.FromResult(failedResult)));
+
+        Assert.Equal(StatusCode.NotFound, ex.StatusCode);
+        Assert.Equal("Order.NotFound", ex.Trailers.GetValue("error-code"));
+    }
+
     private sealed class TestFailureResponse : IResultOutcome
     {
         public TestFailureResponse(Error error)
@@ -135,7 +183,7 @@ public sealed class ResultServerInterceptorTests
         public object? RawValue => "ok";
     }
 
-    private sealed class TestServerCallContext : ServerCallContext
+    internal sealed class TestServerCallContext : ServerCallContext
     {
         private readonly Metadata _responseTrailers = new();
         private readonly Metadata _requestHeaders = new();

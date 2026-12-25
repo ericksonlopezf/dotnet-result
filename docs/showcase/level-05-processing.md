@@ -13,13 +13,13 @@ When integrating with third-party libraries, cloud SDKs, or legacy drivers that 
 Result<int> parsed = Result.Try(
     state: "12345",
     func: static s => int.Parse(s),
-    errorHandler: static (s, ex) => Error.Validation("Parse.Failed", $"Could not parse '{s}': {ex.Message}")
+    errorHandler: static (s, _) => Error.Validation("Parse.Failed", $"Could not parse '{s}' as an integer.")
 );
 
 // Asynchronous invocation with cooperative CancellationToken
 Result<string> remoteData = await Result.TryAsync(
     action: async ct => await httpClient.GetStringAsync("https://api.example.com/data", ct),
-    errorHandler: ex => Error.Unavailable("Http.Failed", ex.Message),
+    errorHandler: static _ => Error.Unavailable("Http.Failed", "Remote data endpoint is unavailable."),
     cancellationToken: ct
 );
 ```

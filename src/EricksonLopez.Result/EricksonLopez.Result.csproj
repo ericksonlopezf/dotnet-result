@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Copyright © Erickson Lopez. MIT License. -->
   <PropertyGroup>
-    <TargetFrameworks>net8.0;net9.0;net10.0</TargetFrameworks>
-    <LangVersion>latest</LangVersion>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>14.0</LangVersion>
     <AssemblyName>EricksonLopez.Result</AssemblyName>
     <RootNamespace>EricksonLopez.Result</RootNamespace>
     <IsPackable>true</IsPackable>
@@ -13,7 +13,7 @@
     <PackageProjectUrl>https://ericksonlopez.dev/result</PackageProjectUrl>
     <RepositoryUrl>https://github.com/ericksonlopezf/dotnet-result</RepositoryUrl>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <PackageTags>$(CommonPackageTags);result;result-pattern;error-handling;railway-oriented-programming;functional-programming;monad;zero-allocation;high-performance;native-aot;domain-errors;validation</PackageTags>
+    <PackageTags>$(CommonPackageTags);result;result-pattern;error-handling;railway-oriented-programming;functional-programming;monad;zero-allocation;domain-errors;validation;native-aot</PackageTags>
     <IsAotCompatible>true</IsAotCompatible>
     <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
@@ -41,16 +41,30 @@
     <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" PrivateAssets="All" />
   </ItemGroup>
 
+
+
+
+
+
+
+
   <ItemGroup>
     <ProjectReference Include="..\EricksonLopez.Result.Analyzers\EricksonLopez.Result.Analyzers.csproj"
                       OutputItemType="Analyzer"
                       ReferenceOutputAssembly="false"
-                      GlobalPropertiesToRemove="PublishAot;IsAotCompatible;PublishTrimmed;EnableTrimAnalyzer" />
+                      PrivateAssets="all"
+                      GlobalPropertiesToRemove="PublishAot;IsAotCompatible;PublishTrimmed;EnableTrimAnalyzer;TargetFramework;RuntimeIdentifier;SelfContained" />
   </ItemGroup>
+
+  <Target Name="_PackBundledAnalyzers" BeforeTargets="_GetPackageFiles">
+    <ItemGroup>
+      <None Include="..\EricksonLopez.Result.Analyzers\bin\$(Configuration)\netstandard2.0\EricksonLopez.Result.Analyzers.dll"
+            Pack="true"
+            PackagePath="analyzers/dotnet/cs"
+            Visible="false" />
+    </ItemGroup>
+  </Target>
   <ItemGroup>
-    <InternalsVisibleTo Include="EricksonLopez.Result.Serialization" Key="$(PublicKey)" />
-    <InternalsVisibleTo Include="EricksonLopez.Result.AspNetCore" Key="$(PublicKey)" />
-    <InternalsVisibleTo Include="EricksonLopez.Result.OpenTelemetry" Key="$(PublicKey)" />
     <InternalsVisibleTo Include="EricksonLopez.Result.Tests" Key="$(PublicKey)" />
   </ItemGroup>
 </Project>

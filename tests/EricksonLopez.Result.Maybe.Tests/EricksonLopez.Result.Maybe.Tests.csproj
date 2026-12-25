@@ -1,5 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Copyright © Erickson Lopez. MIT License. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\..\src\EricksonLopez.Result.Maybe\EricksonLopez.Result.Maybe.csproj" />
     <ProjectReference Include="..\..\src\EricksonLopez.Result\EricksonLopez.Result.csproj" />

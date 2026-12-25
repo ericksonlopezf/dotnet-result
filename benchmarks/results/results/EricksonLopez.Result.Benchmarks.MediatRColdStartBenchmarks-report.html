@@ -2,7 +2,7 @@
 <html lang='en'>
 <head>
 <meta charset='utf-8' />
-<title>EricksonLopez.Result.Benchmarks.MediatRColdStartBenchmarks-20261220-080047</title>
+<title>EricksonLopez.Result.Benchmarks.MediatRColdStartBenchmarks-20260920-074229</title>
 
 <style type="text/css">
 	table { border-collapse: collapse; display: block; width: 100%; overflow: auto; }
@@ -13,32 +13,32 @@
 </head>
 <body>
 <pre><code>
-BenchmarkDotNet v0.15.8, Linux Ubuntu 26.04.1 LTS (Resolute Raccoon)
-AMD EPYC 9V45 4.50GHz, 1 CPU, 4 logical and 2 physical cores
-.NET SDK 10.0.405
-  [Host]    : .NET 10.0.16 (10.0.16, 10.0.1626.57010), X64 RyuJIT x86-64-v4
-  .NET 10.0 : .NET 10.0.16 (10.0.16, 10.0.1626.57010), X64 RyuJIT x86-64-v4
-  .NET 8.0  : .NET 8.0.34 (8.0.34, 8.0.3426.52217), X64 RyuJIT x86-64-v4
-  .NET 9.0  : .NET 9.0.23 (9.0.23, 9.0.2326.52216), X64 RyuJIT x86-64-v4
-  ShortRun  : .NET 10.0.16 (10.0.16, 10.0.1626.57010), X64 RyuJIT x86-64-v4
+BenchmarkDotNet v0.15.8, Linux Ubuntu 24.04.5 LTS (Noble Numbat)
+AMD EPYC 7763 2.45GHz, 1 CPU, 4 logical and 2 physical cores
+.NET SDK 10.0.401
+  [Host]    : .NET 10.0.12 (10.0.12, 10.0.1226.42308), X64 RyuJIT x86-64-v3
+  .NET 10.0 : .NET 10.0.12 (10.0.12, 10.0.1226.42308), X64 RyuJIT x86-64-v3
+  .NET 8.0  : .NET 8.0.31 (8.0.31, 8.0.3126.42015), X64 RyuJIT x86-64-v3
+  .NET 9.0  : .NET 9.0.20 (9.0.20, 9.0.2026.41315), X64 RyuJIT x86-64-v3
+  ShortRun  : .NET 10.0.12 (10.0.12, 10.0.1226.42308), X64 RyuJIT x86-64-v3
 </code></pre>
 <pre><code></code></pre>
 
 <table>
-<thead><tr><th>Method                             </th><th>Job</th><th>Runtime</th><th>IterationCount</th><th>LaunchCount</th><th>WarmupCount</th><th>TypesCount</th><th>Mean</th><th>Error</th><th>StdDev</th><th>Ratio</th><th>RatioSD</th><th>Gen0</th><th>Gen1</th><th>Allocated</th><th>Alloc Ratio</th>
+<thead><tr><th>Method                             </th><th>Job</th><th>Runtime</th><th>IterationCount</th><th>LaunchCount</th><th>WarmupCount</th><th>TypesCount</th><th>Mean</th><th>Error</th><th>StdDev</th><th>Ratio</th><th>Gen0</th><th>Allocated</th><th>Alloc Ratio</th>
 </tr>
-</thead><tbody><tr><td>&#39;Expression.Compile Cold Start (N types)&#39;</td><td>.NET 10.0</td><td>.NET 10.0</td><td>Default</td><td>Default</td><td>Default</td><td>10</td><td>694.8 &mu;s</td><td>12.26 &mu;s</td><td>12.04 &mu;s</td><td>1.07</td><td>0.03</td><td>2.9297</td><td>1.9531</td><td>51.91 KB</td><td>1.00</td>
-</tr><tr><td>&#39;Expression.Compile Cold Start (N types)&#39;</td><td>.NET 8.0</td><td>.NET 8.0</td><td>Default</td><td>Default</td><td>Default</td><td>10</td><td>650.0 &mu;s</td><td>12.55 &mu;s</td><td>13.43 &mu;s</td><td>1.00</td><td>0.03</td><td>2.9297</td><td>1.9531</td><td>51.9 KB</td><td>1.00</td>
-</tr><tr><td>&#39;Expression.Compile Cold Start (N types)&#39;</td><td>.NET 9.0</td><td>.NET 9.0</td><td>Default</td><td>Default</td><td>Default</td><td>10</td><td>572.9 &mu;s</td><td>8.77 &mu;s</td><td>7.32 &mu;s</td><td>0.88</td><td>0.02</td><td>2.9297</td><td>1.9531</td><td>51.9 KB</td><td>1.00</td>
-</tr><tr><td>&#39;Expression.Compile Cold Start (N types)&#39;</td><td>ShortRun</td><td>.NET 10.0</td><td>3</td><td>1</td><td>3</td><td>10</td><td>708.4 &mu;s</td><td>197.82 &mu;s</td><td>10.84 &mu;s</td><td>1.09</td><td>0.03</td><td>2.9297</td><td>1.9531</td><td>52.25 KB</td><td>1.01</td>
-</tr><tr><td>&#39;Expression.Compile Cold Start (N types)&#39;</td><td>.NET 10.0</td><td>.NET 10.0</td><td>Default</td><td>Default</td><td>Default</td><td>25</td><td>1,678.6 &mu;s</td><td>28.73 &mu;s</td><td>26.88 &mu;s</td><td>1.06</td><td>0.03</td><td>7.8125</td><td>3.9063</td><td>130.99 KB</td><td>1.00</td>
-</tr><tr><td>&#39;Expression.Compile Cold Start (N types)&#39;</td><td>.NET 8.0</td><td>.NET 8.0</td><td>Default</td><td>Default</td><td>Default</td><td>25</td><td>1,591.0 &mu;s</td><td>30.74 &mu;s</td><td>34.17 &mu;s</td><td>1.00</td><td>0.03</td><td>7.8125</td><td>3.9063</td><td>131.13 KB</td><td>1.00</td>
-</tr><tr><td>&#39;Expression.Compile Cold Start (N types)&#39;</td><td>.NET 9.0</td><td>.NET 9.0</td><td>Default</td><td>Default</td><td>Default</td><td>25</td><td>1,382.8 &mu;s</td><td>20.07 &mu;s</td><td>17.79 &mu;s</td><td>0.87</td><td>0.02</td><td>7.8125</td><td>5.8594</td><td>130.95 KB</td><td>1.00</td>
-</tr><tr><td>&#39;Expression.Compile Cold Start (N types)&#39;</td><td>ShortRun</td><td>.NET 10.0</td><td>3</td><td>1</td><td>3</td><td>25</td><td>1,666.3 &mu;s</td><td>846.17 &mu;s</td><td>46.38 &mu;s</td><td>1.05</td><td>0.03</td><td>7.8125</td><td>3.9063</td><td>130.8 KB</td><td>1.00</td>
-</tr><tr><td>&#39;Expression.Compile Cold Start (N types)&#39;</td><td>.NET 10.0</td><td>.NET 10.0</td><td>Default</td><td>Default</td><td>Default</td><td>50</td><td>3,431.6 &mu;s</td><td>66.16 &mu;s</td><td>64.98 &mu;s</td><td>1.05</td><td>0.03</td><td>15.6250</td><td>7.8125</td><td>266.74 KB</td><td>1.00</td>
-</tr><tr><td>&#39;Expression.Compile Cold Start (N types)&#39;</td><td>.NET 8.0</td><td>.NET 8.0</td><td>Default</td><td>Default</td><td>Default</td><td>50</td><td>3,284.3 &mu;s</td><td>62.98 &mu;s</td><td>64.67 &mu;s</td><td>1.00</td><td>0.03</td><td>15.6250</td><td>7.8125</td><td>266.99 KB</td><td>1.00</td>
-</tr><tr><td>&#39;Expression.Compile Cold Start (N types)&#39;</td><td>.NET 9.0</td><td>.NET 9.0</td><td>Default</td><td>Default</td><td>Default</td><td>50</td><td>2,784.3 &mu;s</td><td>33.90 &mu;s</td><td>30.05 &mu;s</td><td>0.85</td><td>0.02</td><td>15.6250</td><td>11.7188</td><td>266.69 KB</td><td>1.00</td>
-</tr><tr><td>&#39;Expression.Compile Cold Start (N types)&#39;</td><td>ShortRun</td><td>.NET 10.0</td><td>3</td><td>1</td><td>3</td><td>50</td><td>3,612.2 &mu;s</td><td>4,408.18 &mu;s</td><td>241.63 &mu;s</td><td>1.10</td><td>0.06</td><td>15.6250</td><td>7.8125</td><td>266.62 KB</td><td>1.00</td>
+</thead><tbody><tr><td>&#39;Expression.Compile Cold Start (N types)&#39;</td><td>.NET 10.0</td><td>.NET 10.0</td><td>Default</td><td>Default</td><td>Default</td><td>10</td><td>1.737 ms</td><td>0.0026 ms</td><td>0.0025 ms</td><td>1.08</td><td>-</td><td>51.61 KB</td><td>1.00</td>
+</tr><tr><td>&#39;Expression.Compile Cold Start (N types)&#39;</td><td>.NET 8.0</td><td>.NET 8.0</td><td>Default</td><td>Default</td><td>Default</td><td>10</td><td>1.606 ms</td><td>0.0113 ms</td><td>0.0105 ms</td><td>1.00</td><td>-</td><td>51.61 KB</td><td>1.00</td>
+</tr><tr><td>&#39;Expression.Compile Cold Start (N types)&#39;</td><td>.NET 9.0</td><td>.NET 9.0</td><td>Default</td><td>Default</td><td>Default</td><td>10</td><td>1.580 ms</td><td>0.0020 ms</td><td>0.0018 ms</td><td>0.98</td><td>1.9531</td><td>51.97 KB</td><td>1.01</td>
+</tr><tr><td>&#39;Expression.Compile Cold Start (N types)&#39;</td><td>ShortRun</td><td>.NET 10.0</td><td>3</td><td>1</td><td>3</td><td>10</td><td>1.765 ms</td><td>0.2405 ms</td><td>0.0132 ms</td><td>1.10</td><td>-</td><td>51.75 KB</td><td>1.00</td>
+</tr><tr><td>&#39;Expression.Compile Cold Start (N types)&#39;</td><td>.NET 10.0</td><td>.NET 10.0</td><td>Default</td><td>Default</td><td>Default</td><td>25</td><td>4.523 ms</td><td>0.0279 ms</td><td>0.0248 ms</td><td>1.11</td><td>7.8125</td><td>130.89 KB</td><td>1.00</td>
+</tr><tr><td>&#39;Expression.Compile Cold Start (N types)&#39;</td><td>.NET 8.0</td><td>.NET 8.0</td><td>Default</td><td>Default</td><td>Default</td><td>25</td><td>4.062 ms</td><td>0.0080 ms</td><td>0.0071 ms</td><td>1.00</td><td>7.8125</td><td>131.1 KB</td><td>1.00</td>
+</tr><tr><td>&#39;Expression.Compile Cold Start (N types)&#39;</td><td>.NET 9.0</td><td>.NET 9.0</td><td>Default</td><td>Default</td><td>Default</td><td>25</td><td>4.051 ms</td><td>0.0211 ms</td><td>0.0198 ms</td><td>1.00</td><td>7.8125</td><td>131.1 KB</td><td>1.00</td>
+</tr><tr><td>&#39;Expression.Compile Cold Start (N types)&#39;</td><td>ShortRun</td><td>.NET 10.0</td><td>3</td><td>1</td><td>3</td><td>25</td><td>4.539 ms</td><td>0.3441 ms</td><td>0.0189 ms</td><td>1.12</td><td>7.8125</td><td>130.89 KB</td><td>1.00</td>
+</tr><tr><td>&#39;Expression.Compile Cold Start (N types)&#39;</td><td>.NET 10.0</td><td>.NET 10.0</td><td>Default</td><td>Default</td><td>Default</td><td>50</td><td>9.274 ms</td><td>0.0393 ms</td><td>0.0367 ms</td><td>1.10</td><td>15.6250</td><td>266.81 KB</td><td>1.00</td>
+</tr><tr><td>&#39;Expression.Compile Cold Start (N types)&#39;</td><td>.NET 8.0</td><td>.NET 8.0</td><td>Default</td><td>Default</td><td>Default</td><td>50</td><td>8.453 ms</td><td>0.0449 ms</td><td>0.0420 ms</td><td>1.00</td><td>15.6250</td><td>267.77 KB</td><td>1.00</td>
+</tr><tr><td>&#39;Expression.Compile Cold Start (N types)&#39;</td><td>.NET 9.0</td><td>.NET 9.0</td><td>Default</td><td>Default</td><td>Default</td><td>50</td><td>8.205 ms</td><td>0.0180 ms</td><td>0.0150 ms</td><td>0.97</td><td>15.6250</td><td>266.35 KB</td><td>0.99</td>
+</tr><tr><td>&#39;Expression.Compile Cold Start (N types)&#39;</td><td>ShortRun</td><td>.NET 10.0</td><td>3</td><td>1</td><td>3</td><td>50</td><td>9.243 ms</td><td>1.0580 ms</td><td>0.0580 ms</td><td>1.09</td><td>15.6250</td><td>267.3 KB</td><td>1.00</td>
 </tr></tbody></table>
 </body>
 </html>

@@ -412,10 +412,10 @@ public class ErrorJsonConverterTests
         var readerOptions = new System.Text.Json.JsonReaderOptions { CommentHandling = System.Text.Json.JsonCommentHandling.Allow };
         var reader = new System.Text.Json.Utf8JsonReader(json, readerOptions);
         reader.Read(); // StartObject
-        
+
         var converter = new EricksonLopez.Result.Serialization.ErrorJsonConverter();
         var opt = new System.Text.Json.JsonSerializerOptions();
-        
+
         // This will deserialize the Error. 
         // When it hits the comment after "key", ReadMetadataValue will see TokenType.Comment and return null.
         // It will skip adding the key to the dictionary. Then the loop continues.
@@ -424,7 +424,19 @@ public class ErrorJsonConverterTests
         // So it skips '1' inside the while loop!
         var error = converter.Read(ref reader, typeof(Error), opt);
         error.Should().NotBeNull();
-        error!.Metadata.ContainsKey("key").Should().BeFalse();
+        error!.Metadata["key"].Should().Be(1L);
+    }
+
+    [Fact]
+    public void Read_WithStrictEnums_RejectsUnknownEnumStrings()
+    {
+        var strictOpts = new JsonSerializerOptions { Converters = { new ErrorJsonConverter(strictEnums: true) } };
+        Action act1 = () => _ = JsonSerializer.Deserialize<Error>("{\"code\":\"C\",\"description\":\"D\",\"type\":\"Unknown\"}", strictOpts);
+        act1.Should().Throw<JsonException>();
+        Action act2 = () => _ = JsonSerializer.Deserialize<Error>("{\"code\":\"C\",\"description\":\"D\",\"severity\":\"Unknown\"}", strictOpts);
+        act2.Should().Throw<JsonException>();
+        Action act3 = () => _ = JsonSerializer.Deserialize<Error>("{\"code\":\"C\",\"description\":\"D\",\"retryability\":\"Unknown\"}", strictOpts);
+        act3.Should().Throw<JsonException>();
     }
 
     [Fact]
@@ -661,6 +673,56 @@ public class ErrorJsonConverterTests
         var json = JsonSerializer.Serialize(error, Options);
         json.Should().Contain("\"custom\":\"custom_metadata_repr\"");
         json.Should().Contain("\"nullStr\":\"\"");
+    }
+
+    [Theory]
+    [InlineData("{\"code\":\"E.1\",\"description\":\"Desc\"")]
+    [InlineData("{\"code\":\"E.1\",\"description\":\"Desc\",\"metadata\":{\"k\":1")]
+    [InlineData("{\"code\":\"E.1\",\"description\":\"Desc\",\"metadata\":{\"k\":")]
+    [InlineData("{\"code\":\"E.1\",\"description\":\"Desc\",\"metadata\":{\"arr\":[1,2")]
+    [InlineData("{\"code\":\"E.1\",\"description\":\"Desc\",\"metadata\":{\"nested\":{\"a\":1")]
+    [InlineData("{\"code\":\"E.1\",\"description\":\"Desc\",\"innerErrors\":[{\"code\":\"I\",\"description\":\"D\"}")]
+    public void Read_WhenTruncatedNonFinalBuffer_ErrorJsonConverter_ThrowsJsonException(string truncatedJson)
+    {
+        var bytes = System.Text.Encoding.UTF8.GetBytes(truncatedJson);
+        var converter = new ErrorJsonConverter();
+
+        Action act = () =>
+        {
+            var reader = new Utf8JsonReader(bytes, isFinalBlock: false, state: default);
+            reader.Read();
+            _ = converter.Read(ref reader, typeof(Error), Options);
+        };
+
+        act.Should().Throw<JsonException>();
+    }
+
+    [Theory]
+    [InlineData("{\"isSuccess\":true")]
+    [InlineData("{\"isSuccess\":")]
+    [InlineData("{\"isSuccess\":false,\"error\":{\"code\":\"E\",\"description\":\"D\"}")]
+    public void Read_WhenTruncatedNonFinalBuffer_ResultAndResultOfTConverters_ThrowJsonException(string truncatedJson)
+    {
+        var bytes = System.Text.Encoding.UTF8.GetBytes(truncatedJson);
+        var resultConverter = new ResultJsonConverter();
+        var genericConverter = new ResultOfTJsonConverter<int>();
+
+        Action actNonGeneric = () =>
+        {
+            var reader = new Utf8JsonReader(bytes, isFinalBlock: false, state: default);
+            reader.Read();
+            _ = resultConverter.Read(ref reader, typeof(EricksonLopez.Result.Result), Options);
+        };
+
+        Action actGeneric = () =>
+        {
+            var reader = new Utf8JsonReader(bytes, isFinalBlock: false, state: default);
+            reader.Read();
+            _ = genericConverter.Read(ref reader, typeof(Result<int>), Options);
+        };
+
+        actNonGeneric.Should().Throw<JsonException>();
+        actGeneric.Should().Throw<JsonException>();
     }
 }
 

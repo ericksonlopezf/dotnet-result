@@ -11,17 +11,17 @@ namespace EricksonLopez.Result.Analyzers;
 
 /// <summary>
 /// Represents a Roslyn diagnostic analyzer that warns when <c>ErrorBuilder.WithInnerError(Error)</c>
-/// is chained 2 or more times consecutively, causing O(n\u00b2) ImmutableArray copying.
+/// is chained 2 or more times consecutively, causing O(n²) ImmutableArray copying.
 /// </summary>
 /// <remarks>
 /// <para>
-/// Rule RESULT006: "Chained ErrorBuilder.WithInnerError() calls are O(n\u00b2).
+/// Rule RESULT006: "Chained ErrorBuilder.WithInnerError() calls are O(n²).
 /// Use WithInnerErrors(IEnumerable&lt;Error&gt;) to add multiple inner errors efficiently."
 /// </para>
 /// <para>
 /// <c>ErrorBuilder</c> is a <c>readonly struct</c> with copy-on-write semantics.
 /// Each call to <c>WithInnerError(Error)</c> creates a new <c>ImmutableArray&lt;Error&gt;</c>
-/// with one additional element (O(n) copy per call). Chaining N calls is O(n\u00b2) total.
+/// with one additional element (O(n) copy per call). Chaining N calls is O(n²) total.
 /// </para>
 /// </remarks>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
@@ -45,7 +45,7 @@ public sealed class InnerErrorChainingAnalyzer : DiagnosticAnalyzer
             "creates a new ImmutableArray<Error> with one additional element - an O(n) copy per call. " +
             "Chaining N calls produces O(n\u00b2) total copying. When adding 2 or more inner errors, use " +
             "WithInnerErrors(IEnumerable<Error>) to create the ImmutableArray once in O(n).",
-        helpLinkUri: "https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/error-builder.md#inner-errors");
+        helpLinkUri: "https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/analyzers.md#result006");
 
     /// <inheritdoc/>
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics

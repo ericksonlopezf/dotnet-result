@@ -17,12 +17,13 @@ public static class ResultConsumePipeConfiguratorExtensions
     /// <typeparam name="TMessage">The message type to filter.</typeparam>
     /// <param name="configurator">The pipe configurator instance.</param>
     /// <param name="onFault">An optional custom fault callback.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="configurator"/> is <see langword="null"/>.</exception>
     public static void UseResultFilter<TMessage>(
         this IConsumePipeConfigurator configurator,
         Func<ConsumeContext<TMessage>, Error, Task>? onFault = null)
         where TMessage : class
     {
-        if (configurator is null) throw new ArgumentNullException(nameof(configurator));
+        ArgumentNullException.ThrowIfNull(configurator);
 
         configurator.UseFilter(new ResultConsumeFilter<TMessage>(onFault));
     }

@@ -35,7 +35,7 @@ public sealed class TraceOutcomeWithoutMetricsAnalyzer : DiagnosticAnalyzer
                      "If you use services.AddResultMetrics() (DI mode), you must pass the injected ResultMetrics " +
                      "instance via the 'metrics' parameter to record metrics. " +
                      "If you use static mode (ResultMetrics.StaticTrack*), suppress this hint.",
-        helpLinkUri: "https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/analyzers.md#RESULT_OTEL_001");
+        helpLinkUri: "https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/analyzers.md#result_otel_001");
 
     /// <inheritdoc/>
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics
@@ -48,6 +48,7 @@ public sealed class TraceOutcomeWithoutMetricsAnalyzer : DiagnosticAnalyzer
         "TraceOnSuccess");
 
     private const string ExtensionClassName = "ResultActivityExtensions";
+    private const string AsyncExtensionClassName = "ResultActivityAsyncExtensions";
     private const string ExtensionNamespace = "EricksonLopez.Result.OpenTelemetry";
 
     /// <inheritdoc/>
@@ -67,7 +68,9 @@ public sealed class TraceOutcomeWithoutMetricsAnalyzer : DiagnosticAnalyzer
             return;
 
         var containingType = method.ContainingType;
-        if (!string.Equals(containingType.Name, ExtensionClassName, StringComparison.Ordinal) ||
+        bool isTargetClass = string.Equals(containingType.Name, ExtensionClassName, StringComparison.Ordinal) ||
+                             string.Equals(containingType.Name, AsyncExtensionClassName, StringComparison.Ordinal);
+        if (!isTargetClass ||
             !string.Equals(containingType.ContainingNamespace!.ToDisplayString(), ExtensionNamespace, StringComparison.Ordinal))
         {
             return;

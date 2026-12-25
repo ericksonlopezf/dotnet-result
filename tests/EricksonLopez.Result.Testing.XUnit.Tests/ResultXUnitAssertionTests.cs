@@ -138,6 +138,71 @@ public class ResultXUnitAssertionTests : IDisposable
         var exception = factory("Factory test");
         exception.Should().BeOfType(_xunitExceptionType);
     }
+
+    [Fact]
+    public async System.Threading.Tasks.Task ResultAssertions_And_ErrorAssertions_WhenConfigured_ThrowResultAssertionXUnitException()
+    {
+        ResultXUnitAssertionConfig.UseXUnitExceptions();
+
+        var err = Error.Failure("E.Code", "Failure description");
+        var failed = Result.Failure(err);
+        var failedT = Result.Failure<int>(err);
+        var success = Result.Success();
+        var successT = Result.Success(42);
+        Result uninit = default;
+        Result<int> uninitT = default;
+
+        void AssertThrowsXUnit(Action action, string expectedSubstring)
+        {
+            var ex = Record.Exception(action);
+            ex.Should().NotBeNull();
+            ex.Should().BeOfType(_xunitExceptionType);
+            ex.Should().NotBeOfType<ResultAssertionException>();
+            ex!.Message.Should().Contain(expectedSubstring);
+        }
+
+        AssertThrowsXUnit(() => failed.ShouldBeSuccess(), "E.Code");
+        AssertThrowsXUnit(() => uninit.ShouldBeSuccess(), "uninitialized");
+        AssertThrowsXUnit(() => failedT.ShouldBeSuccess(), "E.Code");
+        AssertThrowsXUnit(() => uninitT.ShouldBeSuccess(), "uninitialized");
+        AssertThrowsXUnit(() => successT.ShouldHaveValue(99), "99");
+        AssertThrowsXUnit(() => successT.ShouldHaveValue(x => x < 0), "predicate");
+        AssertThrowsXUnit(() => success.ShouldBeFailure(), "Failure");
+        AssertThrowsXUnit(() => uninit.ShouldBeFailure(), "uninitialized");
+        AssertThrowsXUnit(() => successT.ShouldBeFailure(), "Failure");
+        AssertThrowsXUnit(() => uninitT.ShouldBeFailure(), "uninitialized");
+        AssertThrowsXUnit(() => success.ShouldBeUninitialized(), "Uninitialized");
+        AssertThrowsXUnit(() => successT.ShouldBeUninitialized(), "Uninitialized");
+        AssertThrowsXUnit(() => failed.ShouldHaveErrorCode("Other"), "Other");
+        AssertThrowsXUnit(() => failedT.ShouldHaveErrorCode("Other"), "Other");
+        AssertThrowsXUnit(() => failed.ShouldHaveErrorType(ErrorType.NotFound), "NotFound");
+        AssertThrowsXUnit(() => failedT.ShouldHaveErrorType(ErrorType.NotFound), "NotFound");
+        AssertThrowsXUnit(() => failed.ShouldHaveSeverity(ErrorSeverity.Critical), "Critical");
+        AssertThrowsXUnit(() => failedT.ShouldHaveSeverity(ErrorSeverity.Critical), "Critical");
+        AssertThrowsXUnit(() => failed.ShouldContainInnerError("Missing"), "Missing");
+        AssertThrowsXUnit(() => failedT.ShouldContainInnerError("Missing"), "Missing");
+
+        AssertThrowsXUnit(() => err.ShouldHaveErrorCode("Other"), "Other");
+        AssertThrowsXUnit(() => err.ShouldHaveErrorType(ErrorType.NotFound), "NotFound");
+        AssertThrowsXUnit(() => err.ShouldHaveSeverity(ErrorSeverity.Critical), "Critical");
+        AssertThrowsXUnit(() => err.ShouldHaveRetryability(ErrorRetryability.Transient), "Transient");
+        AssertThrowsXUnit(() => err.ShouldHaveDescription("Other"), "Other");
+        AssertThrowsXUnit(() => err.ShouldHaveMetadata("k", "v"), "k");
+        AssertThrowsXUnit(() => err.ShouldHaveMetadataKey("k"), "k");
+        AssertThrowsXUnit(() => err.ShouldHaveTraceId("t"), "t");
+        AssertThrowsXUnit(() => err.ShouldHaveCorrelationId("c"), "c");
+        AssertThrowsXUnit(() => err.ShouldBeRetryable(), "Transient");
+        AssertThrowsXUnit(() => err.ShouldHaveInnerErrors(1), "1");
+        AssertThrowsXUnit(() => err.ShouldContainInnerError("Missing"), "Missing");
+
+        var asyncEx = await Record.ExceptionAsync(() => System.Threading.Tasks.Task.FromResult(failed).ShouldBeSuccessAsync());
+        asyncEx.Should().NotBeNull();
+        asyncEx.Should().BeOfType(_xunitExceptionType);
+
+        ResultXUnitAssertionConfig.Reset();
+        var fallbackEx = Record.Exception(() => failed.ShouldBeSuccess());
+        fallbackEx.Should().BeOfType<ResultAssertionException>();
+    }
 }
 
 

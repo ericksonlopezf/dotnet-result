@@ -1,195 +1,222 @@
-# Roslyn Diagnostic Analyzers Reference
+# Roslyn Diagnostic Analyzers & Source Generator Diagnostics Reference
 
-`EricksonLopez.Result` includes a suite of Roslyn diagnostic analyzers and code fix providers in the `EricksonLopez.Result.Analyzers` package (bundled automatically with the core package). These analyzers enforce performance, security, reliability, and correctness invariants at compile time.
+`EricksonLopez.Result` ships **13 Roslyn diagnostic analyzers and 5 automated CodeFix providers** in `EricksonLopez.Result.Analyzers` (bundled automatically inside `EricksonLopez.Result`), plus **5 incremental source generator diagnostics** across `EricksonLopez.Result.Serialization.Generators` (bundled inside `EricksonLopez.Result.Serialization`) and `EricksonLopez.Result.DomainErrors.Generators`.
 
 ---
 
 ## Diagnostic Rules Summary
 
-| Diagnostic ID | Category | Default Severity | Description | CodeFix Available |
-|---|---|:---:|---|:---:|
-| [`RESULT001`](performance.md#result001---resultt-value-type-is-excessively-large) | Performance | Warning | `Result<T>` value type is excessively large (>32 bytes) | No |
-| [`RESULT003`](error-builder.md#result003---errorbuilder-method-return-value-is-discarded) | Usage | **Error** | `ErrorBuilder` method return value is discarded | Assign return value |
-| [`RESULT004`](performance.md#result004---lambda-captures-locals-in-result-pipeline) | Performance | Warning | Lambda captures locals in Result pipeline (closure allocation) | Make static / use TState |
-| [`RESULT005`](error-builder.md#result005---avoid-chaining-errorwithmetadata-calls) | Performance | Warning | Avoid chaining `Error.WithMetadata()` calls consecutively | Batch via dictionary |
-| [`RESULT006`](error-builder.md#result006---chained-errorbuilderwithinnererror-calls-are-on) | Performance | Warning | Chained `ErrorBuilder.WithInnerError()` calls are $O(n^2)$ | Batch via array |
-| [`RESULT007`](#result007---missing-errorequalitycomparerstrict-in-collection-or-linq-deduplication) | Reliability | Warning | Missing `ErrorEqualityComparer.Strict` in collection or LINQ deduplication | Add ErrorEqualityComparer |
-| [`RESULT008`](#result008---resultendpointfilter-hides-openapi-metadata-without-explicit-producest) | Usage | Warning | `ResultEndpointFilter` hides OpenAPI metadata without explicit `.Produces<T>()` | Add `.Produces<T>()` |
-| [`RESULT009`](#result009---resulthttpoptionsincludedescription-set-to-true-without-environment-guard) | Security | Warning | `ResultHttpOptions.IncludeDescription` set to `true` without environment guard | No |
-| [`RESULT010`](#result010---avoid-using-exceptionmessage-in-resultexceptionbehavior) | Security | Warning | Avoid using `Exception.Message` in `ResultExceptionBehavior` error factory | No |
-| [`RESULT012`](#result012---avoid-returning-defaultresult-or-defaultresultt) | Usage | Warning | Avoid returning `default(Result)` or `default(Result<T>)` | Use `Success`/`Failure` |
-| [`RESULT013`](#result013---avoid-implicit-bool-conversion-of-result-in-condition-contexts) | Usage | Warning | Avoid implicit bool conversion of `Result` in condition contexts | Replace with `.IsSuccess` / `.IsFailure` |
-| [`RESULT_OTEL_001`](#result_otel_001---traceoutcometraceonfailuretraceonsuccess-called-without-metrics-instance) | Observability | Info | `TraceOutcome`/`TraceOnFailure`/`TraceOnSuccess` called without `metrics` argument | Pass DI `metrics` instance |
-| [`RESULT_GEN_001`](serialization.md#result_gen_001---jsonserializabletypeofresult-has-no-effect-for-converter-generation) | Usage | Warning | `[JsonSerializable(typeof(Result))]` has no effect for converter generation | Use generic `Result<T>` |
+| Diagnostic ID | Package | Category | Default Severity | Summary | CodeFix |
+|---|---|---|---:|---|---:|
+| [`RESULT001`](#result001) | `Analyzers` | Performance | Warning | `Result<T>` envelope exceeds 32-byte value-copy budget | No |
+| *`RESULT002`* | *Reserved* | *Historical* | — | *Retired pre-v2 prototype ID (superseded by `RESULT003`/`RESULT012`)* | — |
+| [`RESULT003`](#result003) | `Analyzers` | Usage | **Error** | `ErrorBuilder` fluent method return value is discarded | Yes |
+| [`RESULT004`](#result004) | `Analyzers` | Performance | Warning | Lambda captures outer state in `Result` / `Maybe` pipeline | Yes (`TState`) |
+| [`RESULT005`](#result005) | `Analyzers` | Performance | Warning | Consecutive `Error.WithMetadata()` calls allocate intermediate dictionaries | No |
+| [`RESULT006`](#result006) | `Analyzers` | Performance | Warning | Consecutive `ErrorBuilder.WithInnerError()` calls exhibit $O(n^2)$ copying | No |
+| [`RESULT007`](#result007) | `Analyzers` | Reliability | Warning | `Error` hashed/deduplicated without `ErrorEqualityComparer.Strict` | Yes |
+| [`RESULT008`](#result008) | `Analyzers` | Usage | Warning | `AddResultEndpointFilter()` used on `RouteHandlerBuilder` without `.Produces<T>()` / `.ProducesResult<T>()` | No |
+| [`RESULT009`](#result009) | `Analyzers` | Security | Warning | `ResultHttpOptions.IncludeDescription = true` assigned without `IsDevelopment()` guard | No |
+| [`RESULT010`](#result010) | `Analyzers` | Security | Warning | Raw `Exception.Message`, `StackTrace`, or `ToString()` passed in `ResultExceptionBehavior` | No |
+| *`RESULT011`* | *Reserved* | *Historical* | — | *Retired pre-v3 prototype ID (merged into `RESULT013`/`RESULT014`)* | — |
+| [`RESULT012`](#result012) | `Analyzers` | Usage | Warning | Returning uninitialized `default(Result)` / `new Result()` | Yes |
+| [`RESULT013`](#result013) | `Analyzers` | Usage | Warning | Implicit boolean operator (`operator true`) used on `Result` in condition | Yes (`.IsSuccess`) |
+| [`RESULT014`](#result014) | `Analyzers` | Reliability | Warning | Uninitialized or `default` `Result` evaluated in boolean condition | No |
+| [`RESULT_OTEL_001`](#result_otel_001) | `Analyzers` | Observability | Info | `TraceOutcome` / `TraceOnFailure` / `TraceOnSuccess` called without `ResultMetrics` | No |
+| [`RESULT_GEN_001`](#result_gen_001) | `Serialization.Generators` | Usage | Warning | `[JsonSerializable(typeof(Result))]` used where `Result<T>` converter generation applies | No |
+| [`RESULT_DOM_001`](#result_dom_001) | `DomainErrors.Generators` | Usage | Warning | Invalid C# identifier or type in `*.errors.json` / `*.domainerrors.json` | No |
+| [`RESULT_DOM_002`](#result_dom_002) | `DomainErrors.Generators` | Usage | Warning | Duplicate domain error factory method in configuration | No |
+| [`RESULT_DOM_003`](#result_dom_003) | `DomainErrors.Generators` | Usage | Warning | Malformed JSON or oversized (`> 1 MB` / depth `> 32`) `*.errors.json` | No |
+| [`RESULT_DOM_004`](#result_dom_004) | `DomainErrors.Generators` | Usage | Warning | Unrecognized `type`, `severity`, or `retryability` value in `*.errors.json` (fallback applied) | No |
 
 ---
 
-## Rule Details
+## Analyzer Rule Details
 
-### `RESULT007` — Missing `ErrorEqualityComparer.Strict` in Collection or LINQ Deduplication
+### RESULT001
+
+**`Result<T>` envelope exceeds 32-byte value-copy budget**
 
 #### Cause
-A collection (such as `HashSet<Error>`, `Dictionary<Error, ...>`) or a LINQ deduplication operator (`Distinct()`, `GroupBy()`, `ToHashSet()`) is used with `Error` without explicitly passing `ErrorEqualityComparer.Strict`.
-
-#### Rationale
-By default, `Error.Equals` implements **semantic equality**, comparing the 5 core domain properties (`Code`, `Description`, `Type`, `Severity`, `Retryability`). It intentionally ignores request-scoped diagnostics such as `TraceId`, `CorrelationId`, and `Metadata`. When storing or deduplicating `Error` instances where distinct trace IDs or metadata must be preserved, you must pass `ErrorEqualityComparer.Strict`.
+A method parameter, return type (including `Task<Result<T>>` and `ValueTask<Result<T>>`), field, or property declares `Result<T>` whose total 64-bit struct envelope size (`sizeof(T)` + discriminant + `Error?` reference + alignment) exceeds 32 bytes.
 
 #### How to Fix
-Pass `ErrorEqualityComparer.Strict` to the collection constructor or LINQ method:
+Wrap large value types in a heap-allocated `sealed record` or pass `in Result<T>` by readonly reference.
+
+---
+
+### RESULT003
+
+**`ErrorBuilder` fluent method return value is discarded**
+
+#### Cause
+`ErrorBuilder` is a `readonly struct`; every `With*` method returns a mutated copy. Discarding the return value silently loses the configured property.
+
+#### How to Fix
+Chain the `With*` call or assign the returned `ErrorBuilder` back to a writable local variable (`builder = builder.WithSeverity(ErrorSeverity.Warning);`).
+
+---
+
+### RESULT004
+
+**Lambda captures outer variables or `this` in `Result` / `Maybe` pipeline**
+
+#### Cause
+A delegate passed to synchronous or asynchronous `Map`, `Bind`, `Tap`, `Ensure`, `Match`, `Recover`, or `Result.ValidateAll` captures local variables, parameters, or `this`, allocating a closure object on every invocation.
+
+#### How to Fix
+Use the companion `TState` overload (or apply the `RESULT004` CodeFix to rewrite single or multi-variable captures into a `static` lambda with `TState` / `ValueTuple` state):
 
 ```csharp
-// ❌ Triggers RESULT007:
-var errors = new HashSet<Error>();
-var unique = errorList.Distinct();
+// ❌ Triggers RESULT004 (closure allocation):
+var mapped = result.Map(x => x + offset);
 
-// ✅ Correct:
-var errors = new HashSet<Error>(ErrorEqualityComparer.Strict);
-var unique = errorList.Distinct(ErrorEqualityComparer.Strict);
+// ✅ Zero-allocation TState overload:
+var mapped = result.Map(offset, static (state, x) => x + state);
 ```
 
 ---
 
-### `RESULT008` — `ResultEndpointFilter` Hides OpenAPI Metadata without Explicit `.Produces<T>()`
+### RESULT005
+
+**Avoid chaining consecutive `Error.WithMetadata()` calls**
 
 #### Cause
-An ASP.NET Core Minimal API endpoint uses `AddResultEndpointFilter()` on a route returning `Result<T>` without an explicit `.Produces<T>()` or `.ProducesResult<T>()` annotation.
-
-#### Rationale
-`ResultEndpointFilter` inspects returned values via the non-generic `IResultOutcome` interface, unwrapping the payload as `object?` via `IResultOutcome.RawValue`. As a consequence, OpenAPI generators (Swagger, Swashbuckle, NSwag, Microsoft.AspNetCore.OpenApi) infer the response type as `object` rather than the strongly-typed DTO `T`.
+Each `Error.WithMetadata(key, value)` call on an already-built `Error` clones the immutable metadata dictionary.
 
 #### How to Fix
-Add `.Produces<T>()` or use the `.ProducesResult<T>()` extension from `EricksonLopez.Result.OpenApi`:
-
-```csharp
-// ❌ Triggers RESULT008:
-app.MapGet("/orders/{id}", (Guid id, IOrderService svc) => svc.GetOrder(id))
-   .AddResultEndpointFilter();
-
-// ✅ Correct:
-app.MapGet("/orders/{id}", (Guid id, IOrderService svc) => svc.GetOrder(id))
-   .AddResultEndpointFilter()
-   .ProducesResult<OrderDto>(StatusCodes.Status200OK);
-```
+Populate metadata via `Error.Create(code, description).WithMetadata(...)` before `.Build()`, or pass a batch `IReadOnlyDictionary<string, object>` to `error.WithMetadata(entries)`.
 
 ---
 
-### `RESULT009` — `ResultHttpOptions.IncludeDescription` Set to `true` Without Environment Guard
+### RESULT006
+
+**Avoid chaining consecutive `ErrorBuilder.WithInnerError()` calls**
 
 #### Cause
-`ResultHttpOptions.IncludeDescription` is assigned `true` unconditionally (e.g. outside `if (app.Environment.IsDevelopment())`).
-
-#### Rationale
-Setting `IncludeDescription = true` in production environments can expose sensitive internal exception details, database query strings, or server paths to API consumers inside RFC 9457 ProblemDetails payloads.
+Repeated single-item `WithInnerError` calls copy the underlying `ImmutableArray<Error>` buffer ($O(n^2)$ across $n$ items).
 
 #### How to Fix
-Guard `IncludeDescription` by checking the hosting environment:
-
-```csharp
-// ❌ Triggers RESULT009:
-services.Configure<ResultHttpOptions>(options =>
-{
-    options.IncludeDescription = true;
-});
-
-// ✅ Correct:
-services.Configure<ResultHttpOptions>(options =>
-{
-    options.IncludeDescription = builder.Environment.IsDevelopment();
-});
-```
+Pass all inner errors in a single `WithInnerErrors(errors)` call.
 
 ---
 
-### `RESULT010` — Avoid Using `Exception.Message` in `ResultExceptionBehavior`
+### RESULT007
+
+**Missing `ErrorEqualityComparer.Strict` in collection or LINQ deduplication**
 
 #### Cause
-A custom `errorFactory` lambda passed to `ResultExceptionBehavior` accesses `Exception.Message`.
+`HashSet<Error>`, `Dictionary<Error, TValue>`, `ImmutableHashSet<Error>`, `FrozenSet<Error>`, or LINQ `Distinct` / `GroupBy` / `ToHashSet` / `ToDictionary` is invoked over `Error` keys without an explicit `IEqualityComparer<Error>`.
 
 #### Rationale
-Unhandled exception messages in production (e.g., `SqlException.Message`, `SocketException.Message`, `HttpRequestException.Message`) often contain database server IPs, table names, connection strings, or query parameters. If mapped into a `Result` error description, this sensitive information may be serialized into client-facing responses.
-
-#### How to Fix
-Use static error descriptions or sanitize the message:
-
-```csharp
-// ❌ Triggers RESULT010:
-builder.Services.AddResultExceptionBehavior(ex =>
-    Error.Unexpected("Handler.Fault", ex.Message));
-
-// ✅ Correct:
-builder.Services.AddResultExceptionBehavior(ex =>
-    Error.Unexpected("Handler.Fault", "An unexpected error occurred while processing your request."));
-```
+`Error.Equals` compares semantic domain identity (`Code`, `Description`, `Type`, `Severity`, `Retryability`, `InnerErrors`) and ignores request-scoped `TraceId`, `CorrelationId`, and `Metadata`. Pass `ErrorEqualityComparer.Strict` when full diagnostic equality is required.
 
 ---
 
-### `RESULT012` — Avoid Returning `default(Result)` or `default(Result<T>)`
+### RESULT008
+
+**`ResultEndpointFilter` hides OpenAPI payload schema without explicit `.Produces<T>()` or `.ProducesResult<T>()`**
 
 #### Cause
-A method with return type `Result` or `Result<T>` returns `default` or `default(Result<T>)`.
-
-#### Rationale
-`Result` and `Result<T>` are structs with a 3-state discriminant (`Uninitialized = 0`, `Success = 1`, `Failure = 2`). An uninitialized `default` struct evaluates to `IsSuccess = false`, `IsFailure = false`, and `IsUninitialized = true`. Calling `.Value` or `.Error` on an uninitialized result throws `InvalidOperationException`.
-
-#### How to Fix
-Always construct results via `Result.Success()`, `Result.Success(value)`, `Result.Failure(error)`, or implicit conversion:
-
-```csharp
-// ❌ Triggers RESULT012:
-public Result<User> GetUser() => default;
-
-// ✅ Correct:
-public Result<User> GetUser() => Result.Success(user);
-// or:
-public Result<User> GetUser() => Result.Failure<User>(Error.NotFound("User.NotFound", "User not found."));
-```
+`AddResultEndpointFilter()` is attached to a Minimal API `RouteHandlerBuilder` returning `Result<T>` without `.Produces<T>()` or `.ProducesResult<T>()`. (`RouteGroupBuilder` registrations are exempt so individual endpoints can declare their own response schemas.)
 
 ---
 
-### `RESULT013` — Avoid Implicit Bool Conversion of `Result` in Condition Contexts
+### RESULT009
+
+**`ResultHttpOptions.IncludeDescription = true` set without environment guard**
 
 #### Cause
-A `Result` or `Result<T>` instance is used directly in a boolean condition expression (such as `if (result)`, `result ? a : b`, `while (result)`, or `do { ... } while (result)`).
-
-#### Rationale
-`Result` implements `operator true` and `operator false` to allow convenient truthy checks. However, an uninitialized `default(Result)` has `IsSuccess = false` and `IsFailure = false`. In an `if (result)` statement, `operator true` returns `false` without throwing an exception. Developers often assume that if `if (result)` does not execute, the result must be in a failure state, which is not true for uninitialized results and can mask critical initialization bugs.
-
-#### How to Fix
-Explicitly check `.IsSuccess` or `.IsFailure`:
-
-```csharp
-// ❌ Triggers RESULT013:
-if (result)
-{
-    // ...
-}
-
-// ✅ Correct:
-if (result.IsSuccess)
-{
-    // ...
-}
-```
-
-A companion code fix provider (`Alt+Enter`) automatically rewrites `if (result)` to `if (result.IsSuccess)` or `if (result.IsFailure)`.
+`options.IncludeDescription = true` is assigned unconditionally outside an `IsDevelopment()` or `IsEnvironment("Development")` guard. Prefer `options.IncludeDescriptionInDevelopment(builder.Environment)`.
 
 ---
 
-### `RESULT_OTEL_001` — `TraceOutcome`/`TraceOnFailure`/`TraceOnSuccess` Called Without Metrics Instance
+### RESULT010
+
+**Avoid exposing raw `Exception` messages or stack traces in `ResultExceptionBehavior`**
 
 #### Cause
-The OpenTelemetry extension methods `TraceOutcome`, `TraceOnFailure`, or `TraceOnSuccess` are invoked without providing the optional `metrics` argument.
+A custom `errorFactory` supplied to `AddResultExceptionBehavior(...)` or `new ResultExceptionBehavior<TRequest, TResponse>(...)` passes `ex.Message`, `ex.StackTrace`, or `ex.ToString()` into an `Error`.
 
-#### Rationale
-When using dependency-injected `ResultMetrics` (registered via `services.AddResultMetrics()`), omitting the `metrics` parameter means only the `Activity` span tags will be recorded, while `Meter` operations counter metrics will be silently skipped.
+---
 
-#### How to Fix
-Pass the injected `ResultMetrics` instance:
+### RESULT012
 
-```csharp
-// ❌ Triggers RESULT_OTEL_001:
-result.TraceOutcome("CreateOrder", activity);
+**Avoid returning uninitialized `default(Result)` or `new Result()`**
 
-// ✅ Correct:
-result.TraceOutcome("CreateOrder", activity, _metrics);
-```
+#### Cause
+A method, lambda, ternary arm, or `switch` expression returning `Result`, `Result<T>`, or `Result<T, TError>` returns `default` or `new Result()`. Always construct initialized outcomes via `Result.Success(...)` or `Result.Failure(...)`.
+
+---
+
+### RESULT013
+
+**Avoid implicit boolean conversion of `Result` in condition contexts**
+
+#### Cause
+An initialized `Result` or `Result<T>` expression is evaluated directly as a boolean condition (`if (result)`). Explicitly check `result.IsSuccess` or `result.IsFailure`.
+
+---
+
+### RESULT014
+
+**Potentially uninitialized `Result` evaluated in boolean condition**
+
+#### Cause
+`default(Result)`, `new Result()`, or a local `Result` / `Result<T>` variable with a `default` assignment path reaches a boolean condition (`if (r)`), where both `operator true` and `IsFailure` evaluate to `false`.
+
+---
+
+### RESULT_OTEL_001
+
+**`TraceOutcome` / `TraceOnFailure` / `TraceOnSuccess` called without `ResultMetrics` instance**
+
+#### Cause
+An OpenTelemetry `Activity` tracing extension is invoked without passing the DI-managed `ResultMetrics` service, recording span tags without incrementing `Meter` counters.
+
+---
+
+## Source Generator Diagnostics
+
+### RESULT_GEN_001
+
+**`[JsonSerializable(typeof(Result))]` does not require a generated generic `Result<T>` converter**
+
+#### Cause
+`ResultJsonConverterGenerator` emits `ResultOfTJsonConverter<T>` registrations for closed `[JsonSerializable(typeof(Result<T>))]` attributes; non-generic `Result` and `Error` are handled by `ResultJsonConverter` and `ErrorJsonConverter` (automatically included in `Add{ContextName}ResultConverters()` and `ResultJsonSerializerContext.Default`).
+
+---
+
+### RESULT_DOM_001
+
+**Invalid C# identifier or error definition in `*.errors.json`**
+
+#### Cause
+An entry in `*.errors.json` or `*.domainerrors.json` declares an invalid `namespace`, `className`, factory method `name`, parameter type, or mismatched `{N}` format placeholder, or is missing required `code`/`message` fields.
+
+---
+
+### RESULT_DOM_002
+
+**Duplicate domain error factory method in `*.errors.json`**
+
+#### Cause
+Two entries within the same generated domain error class resolve to duplicate factory method signatures and the duplicate entry is skipped.
+
+---
+
+### RESULT_DOM_003
+
+**Malformed, deeply nested, or oversized `*.errors.json`**
+
+#### Cause
+An additional file matching `*.errors.json` or `*.domainerrors.json` fails RFC 8259 JSON parsing, exceeds the 1 MB file size limit, or exceeds 32 levels of JSON nesting.
+
+---
+
+### RESULT_DOM_004
+
+**Unrecognized `type`, `severity`, or `retryability` in `*.errors.json`**
+
+#### Cause
+An error entry specifies an unrecognized enum string for `type`, `severity`, or `retryability`. Compilation succeeds using the documented safe default (`ErrorType.Failure`, `ErrorSeverity.Error`, or `ErrorRetryability.NotApplicable`) while emitting a warning so typos in `*.errors.json` are surfaced immediately.

@@ -1,35 +1,12 @@
 # Copyright © Erickson Lopez. MIT License.
 name: NativeAOT Smoke Test
 
-# ─── Purpose ────────────────────────────────────────────────────────────────
-# This workflow validates that EricksonLopez.Result packages are genuinely
-# NativeAOT-compatible, not just declared as such via IsAotCompatible=true.
-#
-# The smoke test:
-#   1. Restores and builds the solution in Release mode.
-#   2. Publishes the AotSmokeTest console app with PublishAot=true. If any
-#      referenced API uses reflection, MakeGenericType, or Expression.Compile
-#      without the [RequiresDynamicCode] / [RequiresUnreferencedCode] guards,
-#      ILC will emit IL2026 / IL3050 warnings — which we treat as errors.
-#   3. Runs the published native binary and asserts a zero exit code.
-#
-# Triggered on:
-#   • Every push / PR to main and develop (blocking gate)
-#   • Manual dispatch for debugging
-# ────────────────────────────────────────────────────────────────────────────
-
 on:
-  # Called from ci.yml for every push/PR — blocking gate
   workflow_call:
-    secrets:
-      SNK_KEY:
-        description: "Base64-encoded Strong Name key (.snk) for assembly signing"
-        required: false
-  push:
-    branches: [ main, develop ]
-  pull_request:
-    branches: [ main, develop ]
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 env:
   DOTNET_NOLOGO: true
@@ -40,33 +17,24 @@ jobs:
     name: NativeAOT Smoke Test (${{ matrix.tfm }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
-        tfm: [ net8.0, net10.0 ]
+        tfm: ['net10.0']
 
     steps:
       - name: Checkout
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: |
-            8.0.x
             10.0.x
 
-      - name: Restore Strong Name key
-        env:
-          SNK_KEY: ${{ secrets.SNK_KEY }}
-        run: |
-          if [ -n "$SNK_KEY" ]; then
-            echo "$SNK_KEY" | tr -d '\n\r ' | base64 --decode > EricksonLopez.Result.snk
-          fi
-
       - name: Install NativeAOT prerequisites (clang, lld, zlib)
-        # Required by the .NET ILC toolchain for NativeAOT on Linux.
-        # ubuntu-latest already ships clang; install lld and zlib-dev for AOT linking.
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends clang lld zlib1g-dev
@@ -77,37 +45,29 @@ jobs:
       - name: Build (Release)
         run: dotnet build EricksonLopez.Result.slnx --no-restore --configuration Release
 
-      # ─── Publish with AOT ────────────────────────────────────────────────
-      # TreatWarningsAsErrors=true ensures that any IL2026 / IL3050 warning
-      # from the ILC trimmer is treated as a hard build error — not just a hint.
-      # This is the primary validation gate for NativeAOT compatibility.
       - name: Publish AotSmokeTest (NativeAOT - ${{ matrix.tfm }})
+        env:
+          TARGET_TFM: ${{ matrix.tfm }}
         run: >
           dotnet publish
           tests/EricksonLopez.Result.AotSmokeTest/EricksonLopez.Result.AotSmokeTest.csproj
-          --framework ${{ matrix.tfm }}
+          --framework "$TARGET_TFM"
           --configuration Release
           --runtime linux-x64
           --self-contained
-          -p:PublishAot=true
           -p:TreatWarningsAsErrors=true
+          -p:IlcTreatWarningsAsErrors=true
           -p:WarningLevel=5
           --output ./aot-output
 
-      # ─── Run the native binary ───────────────────────────────────────────
-      # Verifies the published binary executes correctly with the expected
-      # smoke-test assertions (Result creation, monadic ops, AspNetCore opts).
-      # A non-zero exit code from the binary fails this step.
       - name: Run NativeAOT binary
         run: |
           chmod +x ./aot-output/EricksonLopez.Result.AotSmokeTest
           ./aot-output/EricksonLopez.Result.AotSmokeTest
-          echo "Exit code: $?"
 
-      # ─── Upload binary for debugging if needed ────────────────────────────
       - name: Upload AOT artifacts (on failure)
         if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: aot-output-${{ matrix.tfm }}-${{ github.run_id }}
           path: ./aot-output/

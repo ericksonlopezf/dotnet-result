@@ -92,7 +92,11 @@ public class ResultOutcomeInterfaceTests
         failure.TraceOutcome("TestOperation", activity);
 
         Assert.Equal(ActivityStatusCode.Error, activity.Status);
-        Assert.Equal("Service Unavailable", activity.StatusDescription);
+        Assert.Equal("S1", activity.StatusDescription);
+
+        using var activityWithDesc = new Activity("TestOperationWithDesc").Start();
+        failure.TraceOutcome("TestOperationWithDesc", activityWithDesc, metrics: null, new ResultTraceOptions { IncludeErrorDescriptionInStatus = true });
+        Assert.Equal("Service Unavailable", activityWithDesc.StatusDescription);
     }
 
     [Fact]

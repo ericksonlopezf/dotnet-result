@@ -11,7 +11,6 @@ namespace EricksonLopez.Result.Tests.Core;
 /// </summary>
 public class ResultSyncExtensionsTests
 {
-    // ─── Map ──────────────────────────────────────────────────────────────────
 
     [Fact]
     public void Map_OnSuccess_TransformsValue()
@@ -55,7 +54,6 @@ public class ResultSyncExtensionsTests
         Assert.Equal("ERR", mapped.Error.Code);
     }
 
-    // ─── Bind ─────────────────────────────────────────────────────────────────
 
     [Fact]
     public void Bind_OnSuccess_ChainsToNextResult()
@@ -94,7 +92,6 @@ public class ResultSyncExtensionsTests
         Assert.StartsWith("prefix-", bound.Value);
     }
 
-    // ─── Ensure ───────────────────────────────────────────────────────────────
 
     [Fact]
     public void Ensure_OnSuccess_PredicateTrue_ReturnsSuccess()
@@ -139,7 +136,6 @@ public class ResultSyncExtensionsTests
         ensured.ShouldBeSuccess();
     }
 
-    // ─── Ensure with Func<Error> factory ─────────────────────────────────────
 
     [Fact]
     public void Ensure_WithErrorFactory_OnSuccess_PredicateTrue_DoesNotInvokeFactory()
@@ -177,7 +173,6 @@ public class ResultSyncExtensionsTests
         Assert.Equal("ERR", ensured.Error.Code);
     }
 
-    // ─── Ensure with Func<TValue, Error> value-contextual factory ─────────────
 
     [Fact]
     public void Ensure_WithValueContextualFactory_OnSuccess_PredicateFalse_ReceivesValue()
@@ -202,7 +197,6 @@ public class ResultSyncExtensionsTests
         Assert.False(factoryCalled);
     }
 
-    // ─── Ensure TState with Func<TState, Error> factory ──────────────────────
 
     [Fact]
     public void Ensure_WithState_WithStateFactory_OnSuccess_PredicateFalse_ReceivesState()
@@ -231,7 +225,6 @@ public class ResultSyncExtensionsTests
         Assert.False(factoryCalled);
     }
 
-    // ─── Ensure TState with Func<TState, TValue, Error> factory ─────────────
 
     [Fact]
     public void Ensure_WithState_WithStateValueFactory_OnSuccess_PredicateFalse_ReceivesBoth()
@@ -292,7 +285,6 @@ public class ResultSyncExtensionsTests
         Assert.Equal("prefix-10", output);
     }
 
-    // ─── TryGetValue ──────────────────────────────────────────────────────────
 
     [Fact]
     public void TryGetValue_OnSuccess_ReturnsTrueAndValue()
@@ -314,7 +306,6 @@ public class ResultSyncExtensionsTests
         Assert.Equal(0m, value);
     }
 
-    // ─── GetValueOrDefault ────────────────────────────────────────────────────
 
     [Fact]
     public void GetValueOrDefault_OnSuccess_ReturnsValue()
@@ -343,7 +334,6 @@ public class ResultSyncExtensionsTests
         Assert.Equal(-1m, value);
     }
 
-    // ─── Large value type scenario ────────────────────────────────────────────
 
     [Fact]
     public void MapBindEnsureChain_WithDecimal_NoStructCopyPenalty()
@@ -448,7 +438,6 @@ public class ResultSyncExtensionsTests
         Assert.Equal(5m, ensured.Value);
     }
 
-    // ─── Uninitialized guard tests (B-01 ARB audit fix) ──────────────────────
     // Each monadic method must throw InvalidOperationException for default(Result<T>).
     // TryGetValue and GetValueOrDefault are exempt (BCL *OrDefault / Try* convention).
 

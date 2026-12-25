@@ -35,7 +35,7 @@ public class TraceOutcomeWithoutMetricsAnalyzerTests
             "instance via the 'metrics' parameter to record metrics. " +
             "If you use static mode (ResultMetrics.StaticTrack*), suppress this hint.",
             rule.Description.ToString());
-        Assert.Equal("https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/analyzers.md#RESULT_OTEL_001", rule.HelpLinkUri);
+        Assert.Equal("https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/analyzers.md#result_otel_001", rule.HelpLinkUri);
     }
 
     [Fact]
@@ -227,6 +227,49 @@ namespace OtherNamespace
 }";
         var diagnostics = await AnalyzerTestHelper.GetDiagnosticsAsync<TraceOutcomeWithoutMetricsAnalyzer>(source);
         Assert.Empty(diagnostics);
+    }
+
+    [Fact]
+    public async Task RESULT_OTEL_001_Triggers_On_Async_TraceOutcome_Without_Metrics()
+    {
+        const string source = @"
+using System.Threading.Tasks;
+using EricksonLopez.Result;
+using EricksonLopez.Result.OpenTelemetry;
+
+public class TestClass
+{
+    public async Task Method()
+    {
+        Task<Result> taskResult = Task.FromResult(Result.Success());
+        await taskResult.TraceOutcome(""AsyncOp"");
+        await taskResult.TraceOnFailure(""AsyncOp"");
+        await taskResult.TraceOnSuccess(""AsyncOp"");
+    }
+}";
+        var diagnostics = await AnalyzerTestHelper.GetDiagnosticsAsync<TraceOutcomeWithoutMetricsAnalyzer>(source);
+        var matching = diagnostics.Where(d => d.Id == "RESULT_OTEL_001").ToList();
+        Assert.Equal(3, matching.Count);
+    }
+
+    [Fact]
+    public async Task RESULT_OTEL_001_DoesNotTrigger_On_Async_TraceOutcome_With_Metrics()
+    {
+        const string source = @"
+using System.Threading.Tasks;
+using EricksonLopez.Result;
+using EricksonLopez.Result.OpenTelemetry;
+
+public class TestClass
+{
+    public async Task Method(ResultMetrics metrics)
+    {
+        Task<Result> taskResult = Task.FromResult(Result.Success());
+        await taskResult.TraceOutcome(""AsyncOp"", metrics: metrics);
+    }
+}";
+        var diagnostics = await AnalyzerTestHelper.GetDiagnosticsAsync<TraceOutcomeWithoutMetricsAnalyzer>(source);
+        Assert.DoesNotContain(diagnostics, d => d.Id == "RESULT_OTEL_001");
     }
 }
 

@@ -121,8 +121,8 @@ public class ResultEndpointFilterTests
         var problem = result.Should().BeOfType<ProblemHttpResult>().Subject;
         problem.StatusCode.Should().Be(404);
         problem.ProblemDetails.Title.Should().Be("Not Found");
-        problem.ProblemDetails.Detail.Should().Be("M");
-        problem.ProblemDetails.Extensions["errorCode"].Should().Be("N");
+        problem.ProblemDetails.Detail.Should().Be("N with key 'M' was not found.");
+        problem.ProblemDetails.Extensions["errorCode"].Should().Be("N.NotFound");
     }
 
     private class MockOutcome : IResultOutcome
@@ -155,7 +155,6 @@ public class ResultEndpointFilterTests
         ex.WithMessage("*Ensure all Result instances are created via Result.Success() or Result.Failure(Error).*");
     }
 
-    // ─── ARB Audit Regression Tests (Blocking Condition 1) ───────────────────────────────────────
     // These tests confirm that the bug where default(Result<T>) produced a "200 OK null" response
     // is resolved. The filter must throw InvalidOperationException for any Uninitialized result.
 

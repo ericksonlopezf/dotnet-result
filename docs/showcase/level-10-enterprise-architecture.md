@@ -1,6 +1,6 @@
 # Level 10 — Enterprise Architecture: Clean Architecture, DDD & CQRS
 
-> **Ecosystem:** `EricksonLopez.Result` | **Audience:** Enterprise Architects, Principal Engineers | **Complexity:** Level 10 (Mastery) | **Scope:** Enterprise-Grade Systems | **Language:** English
+> **Ecosystem:** `EricksonLopez.Result` | **Audience:** Enterprise Architects, Principal Engineers | **Complexity:** Level 10 (Mastery) | **Scope:** Production Systems | **Language:** English
 
 ---
 
@@ -9,30 +9,30 @@
 `EricksonLopez.Result` was engineered to integrate naturally into Clean Architecture, Hexagonal, and Domain-Driven Design (DDD) enterprise systems:
 
 ```mermaid
-graph TD
-    subgraph "1. API / Presentation Layer"
-        Endpoint[Minimal API Endpoint]
-        Filter[ResultEndpointFilter]
-        Problem[RFC 9457 ProblemDetails]
+flowchart TD
+    subgraph Presentation ["1. API and Presentation Layer"]
+        Endpoint["Minimal API Endpoint"]
+        Filter["ResultEndpointFilter"]
+        Problem["RFC 9457 ProblemDetails"]
     end
 
-    subgraph "2. Application / Use Case Layer (CQRS)"
-        CommandHandler[Command Handler]
-        QueryHandler[Query Handler]
-        Pipeline[MediatR / Pipeline Behaviors]
+    subgraph Application ["2. Application and Use Case Layer"]
+        CommandHandler["Command Handler"]
+        QueryHandler["Query Handler"]
+        Pipeline["Validation & Result Pipeline"]
     end
 
-    subgraph "3. Domain Layer (DDD Core)"
-        Entity[Aggregate Root / Entity]
-        ValueObject[Value Object]
-        DomainRule[Domain Invariants]
-        GenericResult["Result&lt;TValue, TError&gt;"]
+    subgraph Domain ["3. Domain Layer"]
+        Entity["Aggregate Root / Entity"]
+        ValueObject["Value Object"]
+        DomainRule["Domain Invariants"]
+        GenericResult["Result<TValue, TError>"]
     end
 
-    subgraph "4. Infrastructure Layer"
-        Repo[Repository / Unit of Work]
-        DB[(Database / Cache)]
-        Gateway[External Payment Gateway]
+    subgraph Infrastructure ["4. Infrastructure Layer"]
+        Repo["Repository / Unit of Work"]
+        DB["Database / Cache"]
+        Gateway["External Payment Gateway"]
     end
 
     Endpoint --> Filter
@@ -89,16 +89,27 @@ public sealed class BankAccount
 Application services and CQRS handlers orchestrate workflows across domain aggregates, repositories, and external gateways using Railway-Oriented Programming:
 
 ```csharp
-public sealed class WithdrawFundsCommandHandler : IRequestHandler<WithdrawFundsCommand, Result<TransactionReceipt>>
+using EricksonLopez.Result;
+
+public sealed record WithdrawFundsCommand(Guid AccountId, decimal Amount);
+public sealed record TransactionReceipt(Guid AccountId, decimal Amount, DateTime TimestampUtc);
+
+public sealed class WithdrawFundsHandler
 {
     private readonly IAccountRepository _repository;
     private readonly IUnitOfWork _uow;
 
-    public async Task<Result<TransactionReceipt>> Handle(WithdrawFundsCommand cmd, CancellationToken ct)
+    public WithdrawFundsHandler(IAccountRepository repository, IUnitOfWork uow)
+    {
+        _repository = repository;
+        _uow = uow;
+    }
+
+    public async Task<Result<TransactionReceipt>> HandleAsync(WithdrawFundsCommand cmd, CancellationToken ct)
     {
         return await _repository.GetByIdAsync(cmd.AccountId, ct)
             .ToResult(Error.NotFound("Account.NotFound", $"Account '{cmd.AccountId}' does not exist."))
-            .Ensure(acc => acc.Withdraw(cmd.Amount))
+            .Bind(acc => acc.Withdraw(cmd.Amount).Map(() => acc))
             .Bind(async acc =>
             {
                 await _uow.SaveChangesAsync(ct);
@@ -115,14 +126,13 @@ public sealed class WithdrawFundsCommandHandler : IRequestHandler<WithdrawFundsC
 The presentation layer remains purely declarative. Handlers delegate to application commands and project results into RFC 9457 ProblemDetails:
 
 ```csharp
-app.MapPost("/accounts/{id}/withdraw", async (Guid id, WithdrawDto dto, ISender sender, CancellationToken ct) =>
+app.MapPost("/accounts/{id}/withdraw", async (Guid id, WithdrawDto dto, WithdrawFundsHandler handler, CancellationToken ct) =>
 {
-    Result<TransactionReceipt> result = await sender.Send(new WithdrawFundsCommand(id, dto.Amount), ct);
-    return result.ToHttpResult();
+    return await handler.HandleAsync(new WithdrawFundsCommand(id, dto.Amount), ct);
 })
 .AddResultEndpointFilter()
 .ProducesResult<TransactionReceipt>(StatusCodes.Status200OK)
-.ProducesResultProblemDetails(StatusCodes.Status400BadRequest, StatusCodes.Status404NotFound, StatusCodes.Status409Conflict);
+.ProducesResultProblemDetails();
 ```
 
 ---

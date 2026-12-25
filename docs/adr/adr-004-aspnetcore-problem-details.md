@@ -24,7 +24,7 @@ We created `EricksonLopez.Result.AspNetCore`, introducing `ToHttpResult()` exten
 
 ### Positive
 - Automatic RFC 9457 ProblemDetails payload generation on failure.
-- Deterministic HTTP status mapping for all 10 `ErrorType` values (see table below). The canonical source of truth is `ResultHttpOptions.cs` (the default `StatusCodeMap` dictionary):
+- Deterministic HTTP status mapping for all 11 `ErrorType` values (see table below). The canonical source of truth is `ResultHttpOptions.cs` (the default `StatusCodeMap` dictionary):
 
   | `ErrorType` | Default HTTP Status |
   |---|---|

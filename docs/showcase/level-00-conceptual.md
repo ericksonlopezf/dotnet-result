@@ -6,7 +6,7 @@
 
 ## 1. What is the Library?
 
-**`EricksonLopez.Result`** is an enterprise-grade, high-performance .NET ecosystem implementing the **Result Pattern** and **Railway-Oriented Programming (ROP)**.
+**`EricksonLopez.Result`** is a .NET library suite implementing the **Result Pattern** and **Railway-Oriented Programming (ROP)**.
 
 It provides immutable abstractions (`Result`, `Result<TValue>`, `Result<TValue, TError>`, `Maybe<T>`) structured as `readonly struct` value types that model the outcome of any computational operation (success with value or failure with structured diagnostics), eliminating the overhead and architectural pitfalls of exception-driven control flow.
 
@@ -38,7 +38,7 @@ public User GetUser(Guid id)
 
 ## 3. Why Does It Exist?
 
-`EricksonLopez.Result` was engineered for modern microservices and distributed systems in the **.NET 8, 9, and 10** era, built upon three foundational commitments:
+`EricksonLopez.Result` was engineered for modern microservices and distributed systems in the **.NET 10.0 LTS** era, built upon three foundational commitments:
 
 1. **Zero-Allocation Guarantee on the Success Path**: The `Result` and `Result<T>` structs fit directly into CPU registers or stack frames. On the success path, **not a single byte is allocated on the GC heap (0 bytes)**.
 2. **Rich Domain Error Taxonomy**: When an operation fails, the system returns a sealed `Error` instance containing taxonomy (`ErrorType`), severity (`ErrorSeverity`), retryability (`ErrorRetryability`), contextual metadata, and ambient W3C correlation (`TraceId`, `CorrelationId`).

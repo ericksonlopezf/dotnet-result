@@ -53,7 +53,7 @@ public class ResultHttpExtensionsTests
         var problem = (ProblemHttpResult)httpResult;
         problem.StatusCode.Should().Be(404);
         problem.ProblemDetails.Title.Should().Be("Not Found");
-        problem.ProblemDetails.Extensions["errorCode"].Should().Be("N");
+        problem.ProblemDetails.Extensions["errorCode"].Should().Be("N.NotFound");
     }
 
     [Fact]
@@ -162,7 +162,7 @@ public class ResultHttpExtensionsTests
             .WithMetadata("list", new List<int> { 1, 2 })
             .WithMetadata("formattable", new Version(1, 0)));
 
-        var problem = (ProblemHttpResult)result.ToProblemDetails();
+        var problem = (ProblemHttpResult)result.ToProblemDetails(new ResultHttpOptions { IncludeMetadata = true });
 
         problem.ProblemDetails.Extensions.Should().ContainKey("meta.errorCode");
         problem.ProblemDetails.Extensions["meta.errorCode"].Should().Be("override");
@@ -282,7 +282,7 @@ public class ResultHttpExtensionsTests
             .WithMetadata("date", DateTime.MinValue)
             .WithMetadata("ts", TimeSpan.Zero)
             .WithMetadata("obj", new object());
-        var problem = (ProblemHttpResult)Result.Failure(error).ToProblemDetails();
+        var problem = (ProblemHttpResult)Result.Failure(error).ToProblemDetails(new ResultHttpOptions { IncludeMetadata = true });
         problem.ProblemDetails.Extensions.Should().ContainKey("null");
         problem.ProblemDetails.Extensions["null"].Should().BeNull();
         problem.ProblemDetails.Extensions["int"].Should().Be(1);
@@ -358,7 +358,7 @@ public class ResultHttpExtensionsTests
         dict10.Add("11", dict11);
         dict11.Add("12", "too deep");
         var err = Error.Create("F", "F").WithMetadata("deep", dict1).Build();
-        var pd3 = (ProblemHttpResult)Result.Failure(err).ToProblemDetails();
+        var pd3 = (ProblemHttpResult)Result.Failure(err).ToProblemDetails(new ResultHttpOptions { IncludeMetadata = true });
         pd3.ProblemDetails.Extensions.Should().ContainKey("deep");
     }
 
@@ -387,7 +387,7 @@ public class ResultHttpExtensionsTests
     {
         var listDict = new MockNullKeyDict();
         var e3 = Error.Create("F", "F").WithMetadata("dict", listDict).Build();
-        var problem4 = (Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult)Result.Failure(e3).ToProblemDetails();
+        var problem4 = (Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult)Result.Failure(e3).ToProblemDetails(new ResultHttpOptions { IncludeMetadata = true });
         var outDict = (Dictionary<string, object?>)problem4.ProblemDetails.Extensions["dict"]!;
         AwesomeAssertions.AssertionExtensions.Should(outDict).ContainKey(""); // ?? string.Empty is used for null key
     }
@@ -588,7 +588,8 @@ public class ResultHttpExtensionsTests
             .Build();
         var result = Result.Failure(error);
 
-        var problem = (ProblemHttpResult)result.ToProblemDetails();
+        var problem = (ProblemHttpResult)result.ToProblemDetails(new ResultHttpOptions { IncludeMetadata = true });
+
         problem.ProblemDetails.Extensions.Should().ContainKey(expectedPrefixedKey);
         problem.ProblemDetails.Extensions[expectedPrefixedKey].Should().Be("custom-value");
     }
@@ -791,7 +792,7 @@ public class ResultHttpExtensionsTests
             .Build();
 
         var result = Result.Failure(error);
-        var problem = (ProblemHttpResult)result.ToProblemDetails();
+        var problem = (ProblemHttpResult)result.ToProblemDetails(new ResultHttpOptions { IncludeMetadata = true });
 
         problem.ProblemDetails.Extensions["str"].Should().Be("stringVal");
         problem.ProblemDetails.Extensions["b"].Should().Be(true);
@@ -816,6 +817,48 @@ public class ResultHttpExtensionsTests
         var list3 = (List<object?>)list2[0]!;
         var list4 = (List<object?>)list3[0]!;
         list4[0].Should().Be("[Depth Limit Exceeded]");
+    }
+
+    [Fact]
+    public void ToProblemDetails_WhenDefaultUninitializedResult_ThrowsInvalidOperationExceptionWithMessage()
+    {
+        Result uninitialized = default;
+        Result<int> uninitializedGeneric = default;
+
+        Action actNonGeneric = () => _ = uninitialized.ToProblemDetails();
+        Action actGeneric = () => _ = uninitializedGeneric.ToProblemDetails();
+
+        actNonGeneric.Should().Throw<InvalidOperationException>()
+            .WithMessage("Result is in an uninitialized state. Use Result.Success() or Result.Failure(error) instead of default(Result).");
+        actGeneric.Should().Throw<InvalidOperationException>()
+            .WithMessage("Result<T> is in an uninitialized state. Use Result.Success(value) or Result.Failure<T>(error) instead of default(Result<T>).");
+    }
+
+    [Fact]
+    public void CreateProblemDetails_ByDefault_OmitsMetadata_UnlessIncludeMetadataOrAllowlisted_AndRedactsSensitiveKeys()
+    {
+        var error = Error.Validation("V", "Desc")
+            .WithMetadata("internalSql", "SELECT * FROM Users")
+            .WithMetadata("field", "email")
+            .WithMetadata("apiKey", "sk-live-123");
+        var failure = Result.Failure(error);
+
+        var defaultProblem = (ProblemHttpResult)failure.ToProblemDetails();
+        defaultProblem.ProblemDetails.Extensions.Should().NotContainKey("internalSql");
+        defaultProblem.ProblemDetails.Extensions.Should().NotContainKey("field");
+        defaultProblem.ProblemDetails.Extensions.Should().NotContainKey("apiKey");
+
+        var allowlistOptions = new ResultHttpOptions().ConfigureAllowedMetadataKey("field");
+        var allowlistProblem = (ProblemHttpResult)failure.ToProblemDetails(allowlistOptions);
+        allowlistProblem.ProblemDetails.Extensions.Should().ContainKey("field");
+        allowlistProblem.ProblemDetails.Extensions.Should().NotContainKey("internalSql");
+        allowlistProblem.ProblemDetails.Extensions.Should().NotContainKey("apiKey");
+
+        var includeAllOptions = new ResultHttpOptions { IncludeMetadata = true };
+        var includeAllProblem = (ProblemHttpResult)failure.ToProblemDetails(includeAllOptions);
+        includeAllProblem.ProblemDetails.Extensions.Should().ContainKey("field");
+        includeAllProblem.ProblemDetails.Extensions.Should().ContainKey("internalSql");
+        includeAllProblem.ProblemDetails.Extensions.Should().NotContainKey("apiKey");
     }
 }
 

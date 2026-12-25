@@ -1,11 +1,11 @@
 // Copyright © Erickson Lopez. MIT License.
 using System;
+using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Composition;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using EricksonLopez.Result;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CodeActions;
 using Microsoft.CodeAnalysis.CodeFixes;
@@ -17,35 +17,6 @@ namespace EricksonLopez.Result.Analyzers;
 /// <summary>
 /// Provides a code fix provider for <c>RESULT003</c> — ErrorBuilder discarded return value.
 /// </summary>
-/// <remarks>
-/// <para>
-/// When the return value of <c>ErrorBuilder.With*()</c> is discarded
-/// (a standalone expression statement), this fix rewrites the statement to
-/// reassign the result back to the local variable that holds the builder:
-/// </para>
-/// <code>
-/// // Before (RESULT003 — discarded return value)
-/// builder.WithType(ErrorType.Domain);
-///
-/// // After (CodeFix applied)
-/// builder = builder.WithType(ErrorType.Domain);
-/// </code>
-/// <para>
-/// The fix also handles the case where the invocation is on a property accessor
-/// or method return — in those cases the fix suggests introducing a local variable:
-/// </para>
-/// <code>
-/// // Before
-/// GetBuilder().WithType(ErrorType.Domain);
-///
-/// // After
-/// var builder = GetBuilder().WithType(ErrorType.Domain);
-/// </code>
-/// <para>
-/// <b>Scope:</b> This fix operates on a single document and does not perform
-/// solution-wide renames or refactors.
-/// </para>
-/// </remarks>
 [ExportCodeFixProvider(LanguageNames.CSharp, Name = nameof(ErrorBuilderDiscardedReturnCodeFix)), Shared]
 public sealed class ErrorBuilderDiscardedReturnCodeFix : CodeFixProvider
 {
@@ -60,64 +31,79 @@ public sealed class ErrorBuilderDiscardedReturnCodeFix : CodeFixProvider
     /// <inheritdoc/>
     public override async Task RegisterCodeFixesAsync(CodeFixContext context)
     {
-        var root = (await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false))!;
-        var diagnostic = context.Diagnostics[0];
-        var diagnosticSpan = diagnostic.Location.SourceSpan;
-
-        // Locate the invocation expression (ErrorBuilder.WithXxx(...)) at the diagnostic location.
-        var invocation = root.FindNode(diagnosticSpan).FirstAncestorOrSelf<InvocationExpressionSyntax>();
-        if (invocation is null) return;
-
-        // The parent is guaranteed to be ExpressionStatementSyntax (that's what the analyzer checks).
-        if (invocation.Parent is not ExpressionStatementSyntax expressionStatement) return;
-
-        // Determine the left-hand side identifier for the assignment.
-        // If the invocation is "identifier.WithXxx(...)", we reassign to "identifier".
-        // Otherwise (e.g., "GetBuilder().WithXxx(...)"), introduce a "builder" local.
-        string? receiverName = TryGetReceiverIdentifierName(invocation);
-
-        if (receiverName is not null)
+        var root = await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
+        if (root is null)
         {
-            // Fix: transform `receiver.WithXxx(...)` → `receiver = receiver.WithXxx(...)`
+            return;
+        }
+
+        var diagnostic = context.Diagnostics[0];
+        var node = root.FindNode(diagnostic.Location.SourceSpan);
+
+        ExpressionStatementSyntax? expressionStatement = null;
+        ExpressionSyntax? targetRhsExpression = null;
+
+        if (node.FirstAncestorOrSelf<ConditionalAccessExpressionSyntax>() is ConditionalAccessExpressionSyntax conditionalAccess &&
+            conditionalAccess.Parent is ExpressionStatementSyntax conditionalStmt)
+        {
+            expressionStatement = conditionalStmt;
+            targetRhsExpression = conditionalAccess;
+        }
+        else if (node.FirstAncestorOrSelf<InvocationExpressionSyntax>() is InvocationExpressionSyntax invocation &&
+                 invocation.Parent is ExpressionStatementSyntax invStmt)
+        {
+            expressionStatement = invStmt;
+            targetRhsExpression = invocation;
+        }
+
+        if (expressionStatement is null || targetRhsExpression is null)
+        {
+            return;
+        }
+
+        var semanticModel = await context.Document.GetSemanticModelAsync(context.CancellationToken).ConfigureAwait(false);
+
+        string? writableReceiverName = targetRhsExpression is InvocationExpressionSyntax directInv
+            ? TryGetWritableReceiverIdentifierName(directInv, semanticModel, context.CancellationToken)
+            : null;
+
+        if (writableReceiverName is not null)
+        {
             context.RegisterCodeFix(
                 CodeAction.Create(
-                    title: $"Assign return value to '{receiverName}'",
+                    title: $"Assign return value to '{writableReceiverName}'",
                     createChangedDocument: ct => AssignToExistingLocalAsync(
-                        context.Document, root, expressionStatement, invocation, receiverName, ct),
-                    equivalenceKey: $"RESULT003_Assign_{receiverName}"),
+                        context.Document, root, expressionStatement, targetRhsExpression, writableReceiverName, ct),
+                    equivalenceKey: $"RESULT003_Assign_{writableReceiverName}"),
                 diagnostic);
         }
         else
         {
-            // Fix: introduce a local variable `var builder = GetBuilder().WithXxx(...)`
+            string localName = GenerateUniqueLocalName(expressionStatement, semanticModel);
             context.RegisterCodeFix(
                 CodeAction.Create(
-                    title: "Assign return value to a new local variable 'builder'",
+                    title: $"Assign return value to a new local variable '{localName}'",
                     createChangedDocument: ct => IntroduceLocalVariableAsync(
-                        context.Document, root, expressionStatement, invocation, ct),
+                        context.Document, root, expressionStatement, targetRhsExpression, localName, ct),
                     equivalenceKey: "RESULT003_IntroduceLocal"),
                 diagnostic);
         }
     }
 
-    // ─── Fix 1: Assign to existing local ─────────────────────────────────────
-
     private static Task<Document> AssignToExistingLocalAsync(
         Document document,
         SyntaxNode root,
         ExpressionStatementSyntax expressionStatement,
-        InvocationExpressionSyntax invocation,
+        ExpressionSyntax rhsExpression,
         string receiverName,
         CancellationToken cancellationToken)
     {
-        // Build: receiver = receiver.WithXxx(...)
         var receiverIdentifier = SyntaxFactory.IdentifierName(receiverName);
         var assignment = SyntaxFactory.AssignmentExpression(
             SyntaxKind.SimpleAssignmentExpression,
             left: receiverIdentifier,
-            right: invocation.WithoutLeadingTrivia()); // strip extra whitespace from invocation
+            right: rhsExpression.WithoutLeadingTrivia());
 
-        // Wrap in expression statement, preserving the original leading/trailing trivia.
         var newStatement = SyntaxFactory.ExpressionStatement(assignment)
             .WithLeadingTrivia(expressionStatement.GetLeadingTrivia())
             .WithTrailingTrivia(expressionStatement.GetTrailingTrivia());
@@ -126,25 +112,23 @@ public sealed class ErrorBuilderDiscardedReturnCodeFix : CodeFixProvider
         return Task.FromResult(document.WithSyntaxRoot(newRoot));
     }
 
-    // ─── Fix 2: Introduce a local variable ───────────────────────────────────
-
     private static Task<Document> IntroduceLocalVariableAsync(
         Document document,
         SyntaxNode root,
         ExpressionStatementSyntax expressionStatement,
-        InvocationExpressionSyntax invocation,
+        ExpressionSyntax rhsExpression,
+        string localName,
         CancellationToken cancellationToken)
     {
-        // Build: var builder = GetBuilder().WithXxx(...)
         var varDeclaration = SyntaxFactory.LocalDeclarationStatement(
             SyntaxFactory.VariableDeclaration(
                 SyntaxFactory.IdentifierName("var").WithTrailingTrivia(SyntaxFactory.Space))
             .WithVariables(
                 SyntaxFactory.SingletonSeparatedList(
                     SyntaxFactory.VariableDeclarator(
-                        SyntaxFactory.Identifier("builder"))
+                        SyntaxFactory.Identifier(localName))
                     .WithInitializer(
-                        SyntaxFactory.EqualsValueClause(invocation.WithoutLeadingTrivia())))));
+                        SyntaxFactory.EqualsValueClause(rhsExpression.WithoutLeadingTrivia())))));
 
         var newStatement = varDeclaration
             .WithLeadingTrivia(expressionStatement.GetLeadingTrivia())
@@ -154,32 +138,76 @@ public sealed class ErrorBuilderDiscardedReturnCodeFix : CodeFixProvider
         return Task.FromResult(document.WithSyntaxRoot(newRoot));
     }
 
-    // ─── Helpers ─────────────────────────────────────────────────────────────
-
-    /// <summary>
-    /// Returns the simple identifier name of the receiver of the invocation, or <see langword="null"/>
-    /// if the receiver is not a simple identifier (e.g., it's a method call, property access, or <see langword="null"/>).
-    /// </summary>
-    /// <param name="invocation">The invocation expression syntax to inspect.</param>
-    /// <returns>The identifier name of the receiver, or <see langword="null"/> if not a simple identifier.</returns>
-    /// <remarks>
-    /// Handles:
-    ///   • <c>builder.WithType(...)</c>   → returns "builder"
-    ///   • <c>this.builder.WithType(...)</c> → returns <see langword="null"/> (not a simple identifier)
-    ///   • <c>GetBuilder().WithType(...)</c> → returns <see langword="null"/>.
-    /// </remarks>
-    private static string? TryGetReceiverIdentifierName(InvocationExpressionSyntax invocation)
+    private static string? TryGetWritableReceiverIdentifierName(
+        InvocationExpressionSyntax invocation,
+        SemanticModel? semanticModel,
+        CancellationToken cancellationToken)
     {
-        var memberAccess = (MemberAccessExpressionSyntax)invocation.Expression;
-        if (memberAccess.Expression is IdentifierNameSyntax identifierName)
+        if (invocation.Expression is not MemberAccessExpressionSyntax { Expression: IdentifierNameSyntax identifierName })
+        {
+            return null;
+        }
+
+        if (semanticModel is null)
         {
             return identifierName.Identifier.Text;
         }
 
-        return null;
+        var symbol = semanticModel.GetSymbolInfo(identifierName, cancellationToken).Symbol;
+        return symbol switch
+        {
+            ILocalSymbol { IsConst: false } => identifierName.Identifier.Text,
+            IParameterSymbol { RefKind: RefKind.None or RefKind.Ref or RefKind.Out } => identifierName.Identifier.Text,
+            IFieldSymbol { IsReadOnly: false, IsConst: false } => identifierName.Identifier.Text,
+            IPropertySymbol { SetMethod: { IsInitOnly: false } setMethod }
+                when semanticModel.IsAccessible(invocation.SpanStart, setMethod) => identifierName.Identifier.Text,
+            _ => null
+        };
+    }
+
+    private static string GenerateUniqueLocalName(
+        ExpressionStatementSyntax expressionStatement,
+        SemanticModel? semanticModel)
+    {
+        const string baseName = "builder";
+        var usedNames = new HashSet<string>(StringComparer.Ordinal);
+
+        if (semanticModel is not null)
+        {
+            foreach (var sym in semanticModel.LookupSymbols(expressionStatement.SpanStart))
+            {
+                if (sym is ILocalSymbol or IParameterSymbol or IRangeVariableSymbol)
+                {
+                    usedNames.Add(sym.Name);
+                }
+            }
+        }
+
+        var enclosingMember = expressionStatement.FirstAncestorOrSelf<MemberDeclarationSyntax>();
+        if (enclosingMember is not null)
+        {
+            foreach (var declarator in enclosingMember.DescendantNodes().OfType<VariableDeclaratorSyntax>())
+            {
+                usedNames.Add(declarator.Identifier.ValueText);
+            }
+
+            foreach (var parameter in enclosingMember.DescendantNodes().OfType<ParameterSyntax>())
+            {
+                usedNames.Add(parameter.Identifier.ValueText);
+            }
+        }
+
+        if (!usedNames.Contains(baseName))
+        {
+            return baseName;
+        }
+
+        int index = 2;
+        while (usedNames.Contains(baseName + index))
+        {
+            index++;
+        }
+
+        return baseName + index;
     }
 }
-
-
-
-

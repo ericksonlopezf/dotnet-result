@@ -32,7 +32,7 @@ public class InnerErrorChainingAnalyzerTests
             "Chaining N calls produces O(n\u00b2) total copying. When adding 2 or more inner errors, use " +
             "WithInnerErrors(IEnumerable<Error>) to create the ImmutableArray once in O(n).",
             rule.Description.ToString());
-        Assert.Equal("https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/error-builder.md#inner-errors", rule.HelpLinkUri);
+        Assert.Equal("https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/analyzers.md#result006", rule.HelpLinkUri);
     }
 
     [Fact]

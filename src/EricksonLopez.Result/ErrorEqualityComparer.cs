@@ -9,15 +9,15 @@ namespace EricksonLopez.Result;
 /// </summary>
 /// <remarks>
 /// <para>
-/// By default, <see cref="Error.Equals(Error?)"/> performs shallow equality based on
+/// By default, <see cref="Error.Equals(Error?)"/> performs semantic equality based on
 /// <see cref="Error.Code"/>, <see cref="Error.Description"/>, <see cref="Error.Type"/>,
-/// <see cref="Error.Severity"/>, and <see cref="Error.Retryability"/>.
+/// <see cref="Error.Severity"/>, <see cref="Error.Retryability"/>, and <see cref="Error.InnerErrors"/>.
 /// Use <see cref="Strict"/> when you need full structural equality including
 /// <see cref="Error.TraceId"/>, <see cref="Error.CorrelationId"/>, <see cref="Error.DescriptionKey"/>,
 /// <see cref="Error.InnerErrors"/>, and <see cref="Error.Metadata"/>.
 /// </para>
 /// <para>
-/// <b>Usage with collections:</b>
+/// Example usage with collections:
 /// <code>
 /// var set = new HashSet&lt;Error&gt;(ErrorEqualityComparer.Strict);
 /// var dict = new Dictionary&lt;Error, int&gt;(ErrorEqualityComparer.Strict);
@@ -28,7 +28,7 @@ public static class ErrorEqualityComparer
 {
     /// <summary>
     /// Gets an <see cref="IEqualityComparer{T}"/> that uses <see cref="Error.Equals(Error?)"/>
-    /// for shallow (Code, Description, Type, Severity, Retryability) equality.
+    /// for semantic (Code, Description, Type, Severity, Retryability, InnerErrors) equality.
     /// </summary>
     public static IEqualityComparer<Error> Default { get; } = new DefaultErrorComparer();
 
@@ -48,7 +48,11 @@ public static class ErrorEqualityComparer
             return x.Equals(y);
         }
 
-        public int GetHashCode(Error obj) => obj.GetHashCode();
+        public int GetHashCode(Error obj)
+        {
+            ArgumentNullException.ThrowIfNull(obj);
+            return obj.GetHashCode();
+        }
     }
 
     private sealed class StrictErrorComparer : IEqualityComparer<Error>
@@ -62,9 +66,8 @@ public static class ErrorEqualityComparer
 
         public int GetHashCode(Error obj)
         {
-            // Include all fields in hash for strict equality. GetType() is omitted because
-            // Error is sealed — the runtime type is always Error, so including GetType()
-            // would add a constant that doesn't differentiate any two instances.
+            ArgumentNullException.ThrowIfNull(obj);
+
             var hashCode = new HashCode();
             hashCode.Add(obj.Code, System.StringComparer.Ordinal);
             hashCode.Add(obj.Description, System.StringComparer.Ordinal);
@@ -77,11 +80,11 @@ public static class ErrorEqualityComparer
 
             if (obj.HasInnerErrors)
             {
-                // Hash count + each inner error's Code+Type so that errors with the same
-                // number of inner errors but different content get distinct hashes.
-                hashCode.Add<int>(obj.InnerErrors.Length);
-                foreach (var inner in obj.InnerErrors)
+                var inners = obj.InnerErrors;
+                hashCode.Add<int>(inners.Length);
+                for (int i = 0; i < inners.Length; i++)
                 {
+                    var inner = inners[i];
                     hashCode.Add(inner.Code, System.StringComparer.Ordinal);
                     hashCode.Add<ErrorType>(inner.Type);
                 }
@@ -89,15 +92,37 @@ public static class ErrorEqualityComparer
 
             if (obj.HasMetadata)
             {
-                // Hash count + each key so that errors with the same number of metadata
-                // entries but different keys (or values) get distinct hashes.
-                hashCode.Add<int>(obj.Metadata.Count);
-                foreach (var kvp in obj.Metadata)
+                // Sort keys ordinally using a pooled buffer so that ImmutableDictionary instances
+                // constructed in different insertion orders always produce identical hash codes
+                // with zero heap allocations.
+                var metadata = obj.Metadata;
+                int count = metadata.Count;
+                hashCode.Add<int>(count);
+
+                string[] rentedKeys = System.Buffers.ArrayPool<string>.Shared.Rent(count);
+                try
                 {
-                    hashCode.Add(kvp.Key, System.StringComparer.Ordinal);
-                    // Value hash: use safe fallback that works for all object types.
-                    int valHash = kvp.Value is null ? 0 : kvp.Value.GetHashCode();
-                    hashCode.Add<int>(valHash);
+                    int idx = 0;
+                    foreach (var key in metadata.Keys)
+                    {
+                        rentedKeys[idx++] = key;
+                    }
+
+                    Array.Sort(rentedKeys, 0, count, System.StringComparer.Ordinal);
+
+                    for (int i = 0; i < count; i++)
+                    {
+                        string key = rentedKeys[i];
+                        hashCode.Add(key, System.StringComparer.Ordinal);
+                        object? val = metadata[key];
+                        int valHash = val is null ? 0 : val.GetHashCode();
+                        hashCode.Add<int>(valHash);
+                    }
+                }
+                finally
+                {
+                    // Stryker disable once Statement,Boolean : ArrayPool cleanup
+                    System.Buffers.ArrayPool<string>.Shared.Return(rentedKeys, clearArray: true);
                 }
             }
 

@@ -1,5 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Copyright © Erickson Lopez. MIT License. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\EricksonLopez.Result.DomainErrors.Generators\EricksonLopez.Result.DomainErrors.Generators.csproj" />
     <ProjectReference Include="..\..\src\EricksonLopez.Result\EricksonLopez.Result.csproj" />

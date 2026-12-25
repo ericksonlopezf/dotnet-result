@@ -1,396 +1,214 @@
-# Functional Map & Architecture Flow
-**EricksonLopez.Result** — Component interaction from input to output across the complete ecosystem
+# Functional Map & Invariant Architecture (`EricksonLopez.Result`)
+
+> **Architectural Archetype**: **Archetype I — Functional Primitives, Domain & Compile-Time Metaprogramming** (`EricksonLopez.Result` Tier `L0`).
+> **Source of Truth**: All types, signatures, and diagnostics in this map correspond 1:1 with `docs/showcase/api-inventory.md` and `samples/EricksonLopez.Result.Showcase`.
 
 ---
 
-## 1. General Architecture Diagram
+## 1. The 5 Formal Invariant Axes
 
-```mermaid
-graph TB
-    subgraph "Client Layer"
-        Client([HTTP Client / gRPC Client / Message Broker / Dapr Sidecar / Test Suite])
-    end
+### (a) Caller Preconditions
+- **Explicit Initialization Contract**: `Result`, `Result<TValue>`, and `Result<TValue, TError>` are `readonly struct` value types whose default memory state (`0`) is `ResultState.Uninitialized` (`IsUninitialized == true`). Callers MUST construct outcomes via `Result.Success(...)`, `Result.Failure(...)`, `Result.Try*`, `Result.Combine`, `Result.ValidateAll*`, or implicit conversions (`TValue` / `Error`), never via `default(Result)` for active business flows.
+- **Non-Null Guards**: Passing `null` for `Error`, delegates (`mapper`, `bind`, `predicate`, `recovery`, `errorHandler`), `JsonTypeInfo<T>`, or `IValidator<T>` triggers eager `ArgumentNullException.ThrowIfNull(...)` at API boundaries before executing pipelines.
+- **Bounded Recursion & Breadth**: `ErrorJsonConverter` enforces `MaxAllowedDepth = 32` and `MaxMetadataBreadth = 1024`; `Error.Equals` and `Error.StrictEquals` traverse nested `InnerErrors` iteratively beyond depth 32 without stack overflow.
+- **Metadata & Allowlist Hygiene**: `ResultHttpOptions` freezes configuration upon first read/build (`ThrowIfFrozen`) and defaults `IncludeMetadata = false` and `IncludeDescription = false` unless explicitly opted in or allowlisted via `ConfigureAllowedMetadataKey(...)`.
 
-    subgraph "API & Ingestion Layer"
-        Filter[ResultEndpointFilter\nUnwrap Result → IResult]
-        HttpExt[.ToHttpResult\nRFC 9457 ProblemDetails]
-        HttpOpts[ResultHttpOptions\nErrorType → HTTP Status]
-        OpenApiDocs[ResultOpenApiExtensions\nProducesResult / ProducesProblemDetails]
-        GrpcService[gRPC Service\nResultServerInterceptor]
-        DaprPubSub[Dapr Pub/Sub Handler\nToDaprTopicResult]
-    end
+### (b) Atomicity & Consistency Boundary
+- **Pure Value-Type Transitions**: `Result` and `Result<TValue>` are immutable `readonly struct` envelopes. Monadic operators (`Map`, `Bind`, `Ensure`, `Recover`, `MapError`, `MapFailure`) produce a new value-type envelope without mutating prior instances.
+- **Copy-on-Write Diagnostic Accumulation**: `Error` is `sealed` and immutable (`ImmutableArray<Error> InnerErrors`, `ImmutableDictionary<string, object>` metadata). `ErrorBuilder` is a `readonly struct` whose `With*` methods return updated builder copies (`RESULT003` flags discarded return values at compile time).
+- **Pooled Multi-Result Aggregation**: `Result.Combine` and `Result.ValidateAll` accumulate errors using `ArrayPool<Error>` to avoid intermediate heap list allocations when `0` or `1` error occurs, emitting `WellKnownErrors.CombinedFailuresCode` only when `>= 2` errors fail.
 
-    subgraph "Application Layer — MediatR & FluentValidation"
-        Handler[Application Handler\nCommand / Query]
-        MediatRBehavior[ResultExceptionBehavior\nException → Result.Failure]
-        FVExt[FluentValidation.ToValidationResult\nValidationResult → Result]
-    end
+### (c) Failure Model (`Result` / `Error` vs Guard Exceptions)
+- **Expected Domain & Operational Failures**: Validation rules, missing entities (`Error.NotFound`, `Error.EntityNotFound`), conflicts (`Error.Conflict`, EF Core `DbUpdateConcurrencyException`, Dapr ETag mismatch), authorization/forbidden rejections, transient downstream outages (`Error.Unavailable`, `ErrorRetryability.Transient`), and caught boundary exceptions (`Result.Try`, `Result.TryAsync`, `Result.TryAsyncValue`, `ResultExceptionBehavior`) are represented as values inside `Result` / `Result<TValue>` / `Result<TValue, TError>`, NEVER via control-flow exceptions.
+- **Contract / Bug Guard Exceptions**: Exceptions are reserved strictly for programmer contract violations and malformed transport payloads:
+  - `InvalidOperationException`: accessing `.Value` on failure/uninitialized, accessing `.Error` on success, calling monadic combinators or `Result.Combine` / `Result.Merge` / `ToDaprTopicResult` on `default` (`IsUninitialized`), or throwing `ResultTransientFaultException` in MassTransit to trigger broker retry for `ErrorRetryability.Transient`.
+  - `ArgumentNullException` / `ArgumentOutOfRangeException`: null arguments or invalid `maxDistinctErrorCodes` / status codes.
+  - `JsonException`: rejecting `{"isUninitialized": true}`, malformed uninitialized JSON envelopes, or exceeding `ErrorJsonConverter.MaxAllowedDepth`.
 
-    subgraph "Resilience Layer — Polly"
-        PollyPipe[ResiliencePipeline\nExecuteResult / ExecuteResultAsync]
-        PollyRetry[AddResultRetry\nRetry on ErrorRetryability.Transient]
-    end
+### (d) Temporal Semantics
+- **Cooperative Cancellation**: Async extensions (`ResultExtensions` on `Task<Result<T>>` / `ValueTask<Result<T>>`, `Result.TryAsync*`, `ValidateAllAsync`, `ValidateAllParallelAsync`, `EntityFrameworkResultExtensions`, `DaprResultStateExtensions`) inspect already-completed `ValueTask` instances synchronously before evaluating `cancellationToken.ThrowIfCancellationRequested()`, avoiding state-machine allocations on fast paths while honoring cancellation on async slow paths.
+- **Temporal Error Diagnostics**: `Error.Timestamp` (`DateTimeOffset?` via `WithTimestamp`) and `Error.RetryAfter` (`TimeSpan?` via `WithRetryAfter`) capture failure timing and back-off hints without mutating ambient state.
+- **Retryability & Circuit Breaking**: `ErrorRetryability` (`NotApplicable`, `Transient`, `Permanent`) and `Error.IsRetryable` govern Polly v8 `AddResultRetry` / `AddResultCircuitBreaker` and Dapr Pub/Sub `ToDaprTopicResult()` (`503` RETRY vs `200 {"status":"DROP"}`).
 
-    subgraph "Domain Layer — Core, Generic & Maybe"
-        ResultCore["Result / Result&lt;T&gt;\n(readonly struct — zero heap)"]
-        ResultGeneric["Result&lt;TValue, TError&gt;\n(strongly-typed error)"]
-        MaybeCore["Maybe&lt;T&gt;\n(Some / None optionality)"]
-        ErrorCore["Error\n(sealed class — structured diagnostic)"]
-        ErrorBuilder["ErrorBuilder\n(fluent copy-on-write builder)"]
-        WellKnown["WellKnownErrors\n(sentinel constants)"]
-        GeneratedErrors["DomainErrors.Generators\n(Compile-time static error catalogs)"]
-    end
-
-    subgraph "Composition Layer"
-        Combine[Result.Combine\nAggregate N results / Tuples]
-        ValidateAll[Result.ValidateAll\nAccumulate failures zero-alloc]
-        Merge[Result.Merge\nGuard + typed passthrough]
-        LINQ[ResultLinqExtensions\nfrom x in result select ...]
-        SyncExt[ResultSyncExtensions\nin-param, zero-copy TState]
-        AsyncExt[ResultExtensions\nTask/ValueTask pipelines]
-    end
-
-    subgraph "Persistence Layer — EntityFrameworkCore & Dapr State"
-        EFQueries[FirstOrDefaultToResultAsync\nSingleOrDefaultToResultAsync / ToListToResultAsync]
-        EFSave[SaveChangesAsyncToResult\nDbUpdateConcurrencyException → Conflict]
-        DaprState[DaprClient.GetStateWithResultAsync\nSaveStateWithResultAsync / ETag Mismatch → Conflict]
-    end
-
-    subgraph "Messaging Layer — MassTransit & Dapr Pub/Sub"
-        MTFault[ResultFault\nDistributed Error DTO Contract]
-        MTFilter[ResultConsumeFilter\nConsume pipe coordination]
-        DaprResponse[DaprErrorResponse\nACK / RETRY 503 / DROP 422]
-    end
-
-    subgraph "Observability — OpenTelemetry"
-        TraceOutcome[ResultActivityExtensions.TraceOutcome\nAnnotate Activity.Current]
-        Metrics[ResultMetrics\nDI + static BCL meters]
-    end
-
-    subgraph "Serialization Layer — System.Text.Json & Generators"
-        JsonConverter[ResultJsonConverter / ResultOfTJsonConverter\nNative AOT Contexts]
-        JsonAot[ResultJsonSerializerContext\nSource Generator]
-    end
-
-    subgraph "Testing Layer — Testing, NUnit & XUnit"
-        Assertions[ResultAssertions\n.ShouldBeSuccess / .ShouldBeFailure]
-        NUnitAdapter[ResultNUnitAssertionConfig\nAssertionException adapter]
-        XUnitAdapter[ResultXUnitAssertionConfig\nXunitException adapter]
-    end
-
-    Client --> Filter
-    Client --> GrpcService
-    Client --> DaprPubSub
-    Filter --> HttpExt
-    Filter --> HttpOpts
-    Filter --> OpenApiDocs
-    Filter --> Handler
-    GrpcService --> Handler
-    DaprPubSub --> Handler
-    Handler --> MediatRBehavior
-    Handler --> FVExt
-    Handler --> PollyPipe
-    PollyPipe --> PollyRetry
-    PollyPipe --> ResultCore
-    Handler --> ResultCore
-    ResultCore --> ErrorCore
-    ResultCore --> Combine
-    ResultCore --> ValidateAll
-    ResultCore --> Merge
-    ResultCore --> LINQ
-    ResultCore --> SyncExt
-    ResultCore --> AsyncExt
-    ResultCore --> ResultGeneric
-    ResultCore --> MaybeCore
-    GeneratedErrors --> ErrorCore
-    ErrorCore --> ErrorBuilder
-    ErrorCore --> WellKnown
-    Handler --> EFQueries
-    Handler --> EFSave
-    Handler --> DaprState
-    Handler --> MTFilter
-    MTFilter --> MTFault
-    DaprPubSub --> DaprResponse
-    ResultCore --> TraceOutcome
-    ResultCore --> Metrics
-    ResultCore --> JsonConverter
-    JsonConverter --> JsonAot
-    ResultCore --> Assertions
-    Assertions --> NUnitAdapter
-    Assertions --> XUnitAdapter
-```
+### (e) Real Safety & Liveness Guarantees Under Concurrency & Partial Partitions
+- **Thread-Safe Immutability**: `Result`, `Result<TValue>`, `Result<TValue, TError>`, `Maybe<T>`, and `Error` contain no mutable shared state and can be passed safely across `Task.WhenAll` (`ValidateAllParallelAsync`), Polly retries, and concurrent consumers.
+- **Ambient-Trace Isolation**: `Error.Sentinel(...)` bypasses ambient `Activity.Current` capture at static initialization time, preventing cross-request `TraceId` poisoning on `static readonly Error` fields.
+- **Bounded Telemetry Cardinality**: `ResultMetrics` enforces `DefaultMaxDistinctErrorCodes = 256` and `MaxTagValueLength = 128` (overflowing to `OverflowTagValue = "__other__"`), preventing Prometheus/OTLP cardinality explosion under attack or burst failures.
+- **Defense-in-Depth Boundary Redaction & SSRF Guards**: `FluentValidationResultExtensions` redacts sensitive property values (`password`, `token`, `secret`, etc.) to `"[REDACTED]"`; `SecurityValidationExtensions` blocks HTML injection, null bytes, and private/loopback SSRF URLs (`IsPublicHttpOrHttpsUrl`); `AspNetCore`, `MediatR`, `Grpc`, `MassTransit`, and `OpenTelemetry` sanitize exception details and metadata by default.
 
 ---
 
-## 2. End-to-End Functional Lifecycle (8 Stages)
-
-The system processes outcomes through eight well-defined architectural phases:
-
-```mermaid
-flowchart TD
-    S1["1. Ingestion Entry Point\n(Minimal APIs / gRPC / Dapr Topic / MassTransit)"] --> S2["2. Processing Layer\n(MediatR / FluentValidation / Polly Resilience)"]
-    S2 --> S3["3. Persistence Layer\n(EF Core / Dapr State Store)"]
-    S3 --> S4["4. Dispatch Layer\n(Domain Rules / Monadic ROP Chains)"]
-    S4 --> S5["5. Publishing Layer\n(MassTransit ResultFault / Dapr PubSub)"]
-    S5 --> S6["6. Consumers\n(ResultConsumeFilter / Client Proxies)"]
-    S6 --> S7["7. Confirmation\n(HTTP ProblemDetails / gRPC Trailers / Dapr ACK/RETRY/DROP)"]
-    S7 --> S8["8. Cleanup & Observability\n(ActivitySource Traces / BCL Metrics Meters)"]
-```
-
-### Detailed Layer Transitions:
-
-1. **Ingestion Entry Point (Application Ingestion)**:
-   - **HTTP Minimal APIs**: Requests arrive at endpoint handlers configured with `.AddResultEndpointFilter()` or manual `.ToHttpResult()`.
-   - **gRPC**: Calls enter through `ResultServerInterceptor`, which monitors the invocation lifecycle.
-   - **Dapr Pub/Sub**: Incoming CloudEvents are received on endpoints configured with `.ToDaprTopicResult()`.
-   - **MassTransit**: Messages enter the consumer pipeline wrapped with `ResultConsumeFilter<TMessage>`.
-
-2. **Processing Layer (Validation & CQRS Pipeline)**:
-   - MediatR executes `ResultExceptionBehavior<TRequest, TResponse>`, shielding downstream handlers from unhandled exceptions.
-   - FluentValidation checks command payloads using `ValidateToResult` or `EnsureValidAsync`, aggregating property validation failures into a structured `Error.Validation`.
-   - Polly resilience pipelines (`ExecuteResultAsync`) apply `AddResultRetry`, retrying exclusively when `Error.Retryability == Transient`.
-
-3. **Persistence Layer (Resilient Data Access)**:
-   - Entity Framework Core executes `FirstOrDefaultToResultAsync` or `SingleOrDefaultToResultAsync`, gracefully translating entity absence into a domain `Error.NotFound` without null ambiguity.
-   - Database writes run via `SaveChangesAsyncToResult`, mapping `DbUpdateConcurrencyException` to `ErrorType.Conflict` with `EntityFrameworkErrorCodes.ConcurrencyConflict`.
-   - Dapr state operations (`GetStateWithResultAsync`, `SaveStateWithResultAsync`) handle ETag verification, converting version mismatches to `DaprErrorCodes.EtagMismatch`.
-
-4. **Dispatch Layer (Monadic Domain Dispatch)**:
-   - Domain logic executes using zero-allocation `Result<T>` and `ResultSyncExtensions` with `TState` state-passing.
-   - Guard conditions are asserted via `.Ensure()`. Intermediate workflows are chained via `.Bind()`.
-   - Multiple parallel results are combined atomically using `Result.Combine(...)` or accumulated via `Result.ValidateAll(...)`.
-
-5. **Publishing Layer (Event & Fault Dispatch)**:
-   - When a domain failure occurs in an asynchronous bus workflow, the error is mapped to a `ResultFault` message contract containing code, description, type, severity, retryability, correlationId, and traceId.
-   - Published onto RabbitMQ, Azure Service Bus, or Kafka via MassTransit or emitted to Dapr Pub/Sub.
-
-6. **Consumers (Consumer Interception & Translation)**:
-   - Downstream consumers evaluate incoming faults.
-   - `ResultConsumeFilter<TMessage>` catches unhandled failures, responds with `ResultFault`, and avoids unhandled deadlocks in the transport layer.
-
-7. **Confirmation (Outcome Confirmation & Status Mapping)**:
-   - **HTTP**: `ResultHttpExtensions.ToHttpResult()` maps `ErrorType` to standard HTTP status codes (400, 404, 409, 503) and formats an RFC 9457 ProblemDetails JSON body.
-   - **gRPC**: `GrpcErrorMapper` translates `ErrorType` to gRPC `StatusCode` and serializes error metadata into gRPC trailers (`error-code`, `error-type`, `error-meta`).
-   - **Dapr**: `ToDaprTopicResult()` returns `200 OK` (ACK), `503 Service Unavailable` (RETRY for transient errors), or `422 Unprocessable Entity` (DROP for permanent failures).
-
-8. **Cleanup & Observability (Telemetry & Resource Reclamation)**:
-   - The result is recorded onto the ambient `Activity.Current` via `.TraceOutcome(...)`, setting W3C span status and tags.
-   - Metrics counters (`ericksonlopez.result.success.count`, `ericksonlopez.result.failure.count`) are updated via `ResultMetrics`.
-   - Heap allocations are kept at zero for successful paths through struct-based monads and stack-frame passing.
-
----
-
-## 3. Primary Flow: Railway-Oriented Pipeline
+## 2. Archetype I End-to-End Lifecycle (6 Stages & Transition Contracts)
 
 ```mermaid
 flowchart LR
-    Input([Input]) --> Try{Result.Try / TryAsync}
-    Try -->|Exception caught| FailTrack
-
-    subgraph "Success Track"
-        Try -->|Ok| Ensure{.Ensure\npredicate?}
-        Ensure -->|Pass| Bind[.Bind\nAsync service call]
-        Bind -->|Ok| Map[.Map\nTransform value]
-        Map -->|Ok| TapOnSuccess[.TapOnSuccess\nLogging side-effect]
-        TapOnSuccess --> Output([Result.Success&lt;T&gt;])
-    end
-
-    subgraph "Failure Track"
-        Ensure -->|Fail| FailTrack[Result.Failure&lt;T&gt;]
-        Bind -->|Fail| FailTrack
-        TapOnFailure[.TapOnFailure\nError logging]
-        Recover[.Recover\nCorrective fallback?]
-        MapError[.MapError\nError enrichment]
-    end
-
-    FailTrack --> TapOnFailure
-    TapOnFailure --> Recover
-    Recover -->|Recovered| Output
-    Recover -->|Still failing| MapError
-    MapError --> Terminal([Return failure to caller])
+    S1["1. Construction and Precondition Guard"] --> S2["2. Immutable Invariant Representation"]
+    S2 --> S3["3. Monadic and LINQ Composition"]
+    S3 --> S4["4. Compile-Time Analyzers and Generators"]
+    S4 --> S5["5. Boundary Mapping and Serialization"]
+    S5 --> S6["6. Deterministic Consumer Pattern Matching"]
 ```
+
+### Per-Transition Contracts
+
+| Stage | Input Type | Responsible Component | Observable Mutation / Effect | Output Type |
+|---|---|---|---|---|
+| **1. Construction & Precondition Guard** | Raw domain inputs, exceptions, `ValidationResult`, nullable entities | `Result`, `Error`, `ErrorBuilder`, `Maybe`, `FluentValidationResultExtensions`, `SecurityValidationExtensions` | Validates preconditions; wraps caught exceptions (`Try*`) or creates structured `Error` without throwing for expected failures | `Result`, `Result<TValue>`, `Result<TValue, TError>`, `Maybe<T>` |
+| **2. Immutable Invariant Representation** | Validated state + `Error` descriptor | `Result`, `Result<TValue>`, `Error`, `WellKnownErrors`, `IResultOutcome`, `IResultFactory<TSelf>` | Seals value/error in `readonly struct` (`0 B` heap on success) and immutable `Error` graph | Immutable `Result` / `Result<TValue>` / `Error` |
+| **3. Monadic / Expression / Mapping Composition** | Initialized `Result*` / `Maybe<T>` + `TState` + pure delegates | `ResultSyncExtensions` (`in`-ref), `ResultExtensions` (`Task` / `ValueTask`), `ResultLinqExtensions` | Short-circuits failures; evaluates `Ensure`, `Bind`, `Map`, `Tap*`, `Recover`, `Combine`, `Merge`, `ValidateAll*` without closures | Composed `Result<TNext>` / `Task<Result<TNext>>` / `ValueTask<Result<TNext>>` |
+| **4. Compile-Time Source Generation & Diagnostics** | C# AST, `JsonSerializerContext`, `*.errors.json` | `EricksonLopez.Result.Analyzers`, `DomainErrorsGenerator`, `ResultJsonConverterGenerator` | Reports `RESULT001`..`RESULT014`, `RESULT_OTEL_001`, `RESULT_GEN_001`, `RESULT_DOM_001`..`004`; emits `*.g.cs` factories & AOT converters | Zero-reflection `.g.cs` code + build-time diagnostics |
+| **5. Serialization / Persistence / Transport Boundary Mapping** | `Result<TValue>` / `IResultOutcome` + options | `Serialization`, `AspNetCore`, `OpenApi`, `OpenTelemetry`, `EntityFrameworkCore`, `Polly`, `MassTransit`, `Dapr`, `Grpc` | Serializes AOT JSON, emits RFC 9457 `ProblemDetails`, updates `Activity`/`Meter`, retries transient errors, maps EF/Dapr/gRPC/MassTransit faults | `IResult`, `IActionResult`, `RpcException`, `TopicEventResponse`, `ResultFault`, JSON |
+| **6. Deterministic Consumer Pattern Matching** | Final `Result*` / `Maybe<T>` / `IResultOutcome` | Consumer callers (`Match`, `Execute`, `TryGetValue`, `Deconstruct`), `ResultAssertions`, `ErrorAssertions` | Exhaustively handles success and failure tracks or asserts test contracts (`XunitException` / `AssertionException`) | Concrete `TOut`, `void`, or test pass/fail |
 
 ---
 
-## 4. Result&lt;T&gt; State Diagram
+## 3. Architecture & Package Topology (`flowchart TD`)
 
 ```mermaid
-stateDiagram-v2
-    [*] --> Uninitialized : default(Result&lt;T&gt;)
-    Uninitialized --> Success : Result.Success(value)
-    Uninitialized --> Failure : Result.Failure(error)
-    Success --> Failure : .Ensure(fails)\n.Bind(returns failure)
-    Success --> Success : .Map / .Bind(success)\n.TapOnSuccess / .Inspect
-    Failure --> Success : .Recover(returns success)
-    Failure --> Failure : .MapError\n.TapOnFailure\n.Recover(still fails)
-    Success --> [*] : .Match / .Execute\n.GetValueOrDefault\n.DiscardValue
-    Failure --> [*] : .Match / .Execute\n.MapFailure\n.GetValueOrFallback
-    note right of Uninitialized
-        ⚠ Most APIs throw InvalidOperationException
-        for uninitialized state.
-        GetValueOrDefault and TryGetValue are safe.
-    end note
+flowchart TD
+    Core["EricksonLopez.Result (net10.0)"]
+    Analyzers["EricksonLopez.Result.Analyzers (netstandard2.0)"]
+    Generic["EricksonLopez.Result.Generic (net10.0)"]
+    Maybe["EricksonLopez.Result.Maybe (net10.0)"]
+    AspNetCore["EricksonLopez.Result.AspNetCore (net10.0)"]
+    OpenApi["EricksonLopez.Result.OpenApi (net10.0)"]
+    OTel["EricksonLopez.Result.OpenTelemetry (net10.0)"]
+    Serialization["EricksonLopez.Result.Serialization (net10.0)"]
+    SerGen["EricksonLopez.Result.Serialization.Generators (netstandard2.0)"]
+    DomGen["EricksonLopez.Result.DomainErrors.Generators (netstandard2.0)"]
+    FluentVal["EricksonLopez.Result.FluentValidation (net10.0)"]
+    MediatR["EricksonLopez.Result.MediatR (net10.0)"]
+    EFCore["EricksonLopez.Result.EntityFrameworkCore (net10.0)"]
+    Polly["EricksonLopez.Result.Polly (net10.0)"]
+    MassTransit["EricksonLopez.Result.MassTransit (net10.0)"]
+    Dapr["EricksonLopez.Result.Dapr (net10.0)"]
+    Grpc["EricksonLopez.Result.Grpc (net10.0)"]
+    Testing["EricksonLopez.Result.Testing (net10.0)"]
+    TestingXUnit["EricksonLopez.Result.Testing.XUnit (net10.0)"]
+    TestingNUnit["EricksonLopez.Result.Testing.NUnit (net10.0)"]
+
+    Core -.->|"Bundled Analyzer"| Analyzers
+    Generic --> Core
+    Maybe --> Core
+    AspNetCore --> Core
+    OpenApi --> Core
+    OTel --> Core
+    Serialization --> Core
+    Serialization -.->|"Bundled Generator"| SerGen
+    DomGen -.->|"Emits Error Factories"| Core
+    FluentVal --> Core
+    MediatR --> Core
+    EFCore --> Core
+    EFCore --> Maybe
+    Polly --> Core
+    MassTransit --> Core
+    Dapr --> Core
+    Grpc --> Core
+    Testing --> Core
+    TestingXUnit --> Testing
+    TestingNUnit --> Testing
 ```
 
 ---
 
-## 5. Sequence Diagram: ASP.NET Core & gRPC Request Lifecycle
+## 4. Runtime Sequence Diagram (`sequenceDiagram`)
 
 ```mermaid
 sequenceDiagram
-    participant Client as HTTP / gRPC Client
-    participant Interceptor as EndpointFilter / ServerInterceptor
-    participant Handler as Application Handler
-    participant Domain as Domain Service / Pipeline
-    participant OTel as OpenTelemetry Activity
+    participant Client as "HTTP / gRPC Client"
+    participant Boundary as "ResultEndpointFilter / ResultServerInterceptor"
+    participant Pipeline as "MediatR / FluentValidation / Polly"
+    participant Domain as "Result<T> & Error Pipeline"
+    participant OTel as "ResultActivityExtensions & ResultMetrics"
 
-    Client->>Interceptor: Invoke Request (POST /orders or gRPC CreateOrder)
-    Interceptor->>Handler: Forward Request Context
-    Handler->>Domain: Execute Monadic Pipeline
-    
-    alt Domain Validation Failure
-        Domain-->>Handler: Result.Failure(Error.Validation(...))
-        Handler->>OTel: TraceOutcome("CreateOrder", activity)
-        Handler-->>Interceptor: Result<OrderDto> (Failure)
-        alt HTTP Endpoint
-            Interceptor-->>Client: 400 Bad Request (RFC 9457 ProblemDetails JSON)
-        else gRPC Endpoint
-            Interceptor-->>Client: RpcException (StatusCode.InvalidArgument + Trailers)
-        end
-    else Domain Success
-        Domain-->>Handler: Result.Success(order)
-        Handler->>Handler: .Map(order => dto)
-        Handler->>OTel: TraceOutcome("CreateOrder", activity)
-        Handler-->>Interceptor: Result<OrderDto> (Success)
-        alt HTTP Endpoint
-            Interceptor-->>Client: 200 OK (OrderDto JSON)
-        else gRPC Endpoint
-            Interceptor-->>Client: OrderResponse (gRPC Protobuf Payload)
-        end
+    Client->>Boundary: "Send Command or Query"
+    Boundary->>Pipeline: "Invoke Handler"
+    Pipeline->>Domain: "ValidateToResult / ExecuteResultAsync / Ensure"
+    alt "Success Track"
+        Domain-->>Pipeline: "Result<OrderDto>.Success(dto)"
+        Pipeline->>OTel: "TraceOutcome (Success)"
+        Pipeline-->>Boundary: "Result<OrderDto> (IsSuccess = true)"
+        Boundary-->>Client: "200 OK / gRPC OK"
+    else "Failure Track"
+        Domain-->>Pipeline: "Result<OrderDto>.Failure(Error)"
+        Pipeline->>OTel: "TraceOutcome (Tags + Bounded Metrics)"
+        Pipeline-->>Boundary: "Result<OrderDto> (IsFailure = true)"
+        Boundary-->>Client: "RFC 9457 ProblemDetails / RpcException + Trailers"
     end
 ```
 
 ---
 
-## 6. Complete Package Dependencies Diagram
+## 5. Result State Lifecycle (`stateDiagram-v2`)
 
 ```mermaid
-graph TD
-    Core["EricksonLopez.Result\n(Core — Zero external dependencies)"]
-    Generic["EricksonLopez.Result.Generic\n(Typed Error Monad)"]
-    Maybe["EricksonLopez.Result.Maybe\n(Option Monad)"]
-    
-    AspNetCore["EricksonLopez.Result.AspNetCore\n(Microsoft.AspNetCore.Http)"]
-    EFCore["EricksonLopez.Result.EntityFrameworkCore\n(Microsoft.EntityFrameworkCore)"]
-    FluentVal["EricksonLopez.Result.FluentValidation\n(FluentValidation)"]
-    MassTransit["EricksonLopez.Result.MassTransit\n(MassTransit.Abstractions)"]
-    MediatR["EricksonLopez.Result.MediatR\n(MediatR)"]
-    OpenApi["EricksonLopez.Result.OpenApi\n(Microsoft.AspNetCore.OpenApi)"]
-    OpenTelemetry["EricksonLopez.Result.OpenTelemetry\n(System.Diagnostics — BCL only)"]
-    Polly["EricksonLopez.Result.Polly\n(Polly.Core)"]
-    Serialization["EricksonLopez.Result.Serialization\n(System.Text.Json — BCL only)"]
-    Dapr["EricksonLopez.Result.Dapr\n(Dapr.Client)"]
-    Grpc["EricksonLopez.Result.Grpc\n(Grpc.AspNetCore.Server, Grpc.Core.Api)"]
-    Testing["EricksonLopez.Result.Testing\n(Framework-agnostic assertions)"]
-    NUnit["EricksonLopez.Result.Testing.NUnit\n(NUnit adapter)"]
-    XUnit["EricksonLopez.Result.Testing.XUnit\n(xUnit adapter)"]
-    Analyzers["EricksonLopez.Result.Analyzers\n(Roslyn SDK — build-time only)"]
-    DomainErrors["EricksonLopez.Result.DomainErrors.Generators\n(Roslyn SDK — build-time only)"]
-    SerGen["EricksonLopez.Result.Serialization.Generators\n(Roslyn SDK — build-time only)"]
-
-    Core --> Generic
-    Core --> Maybe
-    Core --> AspNetCore
-    Core --> EFCore
-    Core --> FluentVal
-    Core --> MassTransit
-    Core --> MediatR
-    Core --> OpenApi
-    Core --> OpenTelemetry
-    Core --> Polly
-    Core --> Serialization
-    Core --> Dapr
-    Core --> Grpc
-    Core --> Testing
-    Testing --> NUnit
-    Testing --> XUnit
-    Core -.->|build-time analyzer| Analyzers
-    Core -.->|build-time generator| DomainErrors
-    Serialization -.->|build-time generator| SerGen
+stateDiagram-v2
+    [*] --> Uninitialized : "default(Result<T>)"
+    Uninitialized --> Success : "Result.Success(value)"
+    Uninitialized --> Failure : "Result.Failure(error)"
+    Success --> Failure : "Ensure(false) or Bind(failure)"
+    Success --> Success : "Map / Bind(success) / TapOnSuccess"
+    Failure --> Success : "Recover(success)"
+    Failure --> Failure : "MapError / TapOnFailure / Recover(failure)"
+    Success --> [*] : "Match / Execute / TryGetValue / ToHttpResult"
+    Failure --> [*] : "Match / MapFailure / ToProblemDetails"
 ```
 
 ---
 
-## 7. ValidateAll Pipeline Diagram (Zero-Alloc Accumulation)
+## 6. Core Contract Relationships (`classDiagram`)
 
 ```mermaid
-flowchart TD
-    Input([Input: T value]) --> V1[validator 1\nFunc&lt;T, Result&gt;]
-    Input --> V2[validator 2\nFunc&lt;T, Result&gt;]
-    Input --> V3[validator 3\nFunc&lt;T, Result&gt;]
-    
-    V1 -->|Failure| Acc[Error Accumulator\nArrayPool&lt;Error&gt; — zero extra heap]
-    V2 -->|Failure| Acc
-    V3 -->|Failure| Acc
-    V1 -->|Success| SkipV1[skip]
-    V2 -->|Success| SkipV2[skip]
-    V3 -->|Success| SkipV3[skip]
-    
-    Acc --> CountCheck{failureCount?}
-    CountCheck -->|0| ReturnSuccess([Result.Success])
-    CountCheck -->|1| ReturnSingle([Result.Failure\nsingle Error])
-    CountCheck -->|2+| ReturnCompound([Result.Failure\nError.Validation\nWellKnownErrors.CombinedFailuresCode\nwith InnerErrors array])
-```
+classDiagram
+    class IResultOutcome {
+        <<interface>>
+        +bool IsSuccess
+        +bool IsFailure
+        +bool IsUninitialized
+        +Error? Error
+        +object? RawValue
+        +TryGetRawValue~T~(out T value) bool
+    }
 
----
+    class IResultFactory~TSelf~ {
+        <<interface>>
+        +CreateFailure(Error error)$ TSelf
+    }
 
-## 8. Combine Monadic Matrix Diagram
+    class Result {
+        <<readonly struct>>
+        +Success()$ Result
+        +Failure(Error error)$ Result
+        +Combine(Result[] results)$ Result
+        +ValidateAll(Func~Result~[] validators)$ Result
+        +Match~TOut~(Func onSuccess, Func onFailure) TOut
+    }
 
-```mermaid
-graph LR
-    subgraph "Heterogeneous Tuple Overloads"
-        R1["Result&lt;T1&gt;"] --> T2
-        R2["Result&lt;T2&gt;"] --> T2
-        R3["Result&lt;T3&gt;"] --> T3
-        T2["Combine&lt;T1,T2&gt;\nResult&lt;(T1,T2)&gt;"]
-        T3["Combine&lt;T1,T2,T3&gt;\nResult&lt;(T1,T2,T3)&gt;"]
-    end
-    subgraph "Homogeneous List Overload"
-        RA["Result&lt;T&gt;[]"] --> LA
-        LA["Combine&lt;T&gt;(params)\nResult&lt;IReadOnlyList&lt;T&gt;&gt;"]
-    end
-    subgraph "Non-Generic Guard"
-        RG1[Result] --> G
-        RG2[Result] --> G
-        G["Combine(params Result[])\nResult"]
-    end
-```
+    class Result~TValue~ {
+        <<readonly struct>>
+        +TValue Value
+        +Success(TValue value)$ Result~TValue~
+        +Failure(Error error)$ Result~TValue~
+        +Map~TNext~(Func mapper) Result~TNext~
+        +Bind~TNext~(Func bind) Result~TNext~
+        +Ensure(Func predicate, Error error) Result~TValue~
+    }
 
----
+    class Error {
+        <<sealed class>>
+        +string Code
+        +string Description
+        +ErrorType Type
+        +ErrorSeverity Severity
+        +ErrorRetryability Retryability
+        +Sentinel(string code, string desc)$ Error
+        +EntityNotFound~TKey~(string entity, TKey key)$ Error
+        +Create(string code, string desc)$ ErrorBuilder
+    }
 
-## 9. Resilient Error Handling & Retry Routing Flow
-
-```mermaid
-flowchart TD
-    Error([Error Occurs]) --> ClassifyType{Error.Type?}
-    
-    ClassifyType -->|Validation| Val[ErrorType.Validation\nSeverity: Warning\nHTTP: 400 Bad Request\ngRPC: InvalidArgument]
-    ClassifyType -->|NotFound| NF[ErrorType.NotFound\nSeverity: Warning\nHTTP: 404 Not Found\ngRPC: NotFound]
-    ClassifyType -->|Conflict| Con[ErrorType.Conflict\nSeverity: Warning\nHTTP: 409 Conflict\ngRPC: AlreadyExists]
-    ClassifyType -->|Unauthorized| Unauth[ErrorType.Unauthorized\nSeverity: Error\nHTTP: 401 Unauthorized\ngRPC: Unauthenticated]
-    ClassifyType -->|Forbidden| Forb[ErrorType.Forbidden\nSeverity: Error\nHTTP: 403 Forbidden\ngRPC: PermissionDenied]
-    ClassifyType -->|Unexpected| Unexp[ErrorType.Unexpected\nSeverity: Critical\nHTTP: 500 Internal Server Error\ngRPC: Internal]
-    ClassifyType -->|Unavailable| Unav[ErrorType.Unavailable\nSeverity: Error\nHTTP: 503 Service Unavailable\ngRPC: Unavailable\nRetryability: Transient]
-    
-    Val --> RetryCheck
-    NF --> RetryCheck
-    Con --> RetryCheck
-    Unauth --> RetryCheck
-    Forb --> RetryCheck
-    Unexp --> RetryCheck
-    Unav --> RetryCheck
-    
-    RetryCheck{Retryability?} -->|Transient| Retry[Polly / Dapr RETRY\nExponential Backoff]
-    RetryCheck -->|Permanent| Dead[Dapr DROP / Dead-letter\nMassTransit ResultFault]
-    RetryCheck -->|NotApplicable| Direct[Direct failure response to client]
+    IResultOutcome <|.. IResultFactory~TSelf~
+    IResultFactory~TSelf~ <|.. Result
+    IResultFactory~TSelf~ <|.. Result~TValue~
+    Result --> Error : "holds on failure"
+    Result~TValue~ --> Error : "holds on failure"
 ```

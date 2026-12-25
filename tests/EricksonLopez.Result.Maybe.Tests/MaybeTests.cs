@@ -423,7 +423,6 @@ public class MaybeTests
         Assert.Equal("None", Maybe<int>.None.ToString());
     }
 
-    // ─── MaybeExtensions Tests ──────────────────────────────────────────────────
 
     [Fact]
     public async Task MaybeExtensions_Map_WhenPresent_TransformsValue()
@@ -602,6 +601,113 @@ public class MaybeTests
         var task = Task.FromResult(Maybe<int>.From(5));
 
         await Assert.ThrowsAsync<OperationCanceledException>(() => task.ToResult(notFound, cts.Token));
+    }
+
+    [Fact]
+    public async Task MaybeExtensions_WhenCanceledAndUpstreamTaskFaultsImmediatelyOrLate_ObservesExceptions()
+    {
+        var unobserved = new System.Collections.Concurrent.ConcurrentBag<Exception>();
+        void Handler(object? sender, UnobservedTaskExceptionEventArgs e)
+        {
+            if (e.Exception.InnerException?.Message?.StartsWith("MaybeFault_", StringComparison.Ordinal) == true)
+            {
+                unobserved.Add(e.Exception);
+                e.SetObserved();
+            }
+        }
+
+        TaskScheduler.UnobservedTaskException += Handler;
+        try
+        {
+            await RunCanceledFaultedMaybePipelinesAsync();
+            await Task.Delay(25);
+            for (int i = 0; i < 3; i++)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                GC.Collect();
+            }
+
+            Assert.Empty(unobserved);
+        }
+        finally
+        {
+            TaskScheduler.UnobservedTaskException -= Handler;
+        }
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static async Task RunCanceledFaultedMaybePipelinesAsync()
+    {
+        using var cts = new CancellationTokenSource();
+        await cts.CancelAsync();
+        var notFound = Error.NotFound("Not.Found", "Not found");
+
+        await ObservePreFaultedUnderCancellationAsync(notFound, cts.Token);
+        await ObserveLateFaultedUnderCancellationAsync(notFound, cts.Token);
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static async Task ObservePreFaultedUnderCancellationAsync(Error notFound, CancellationToken token)
+    {
+        var preFaulted1 = Task.FromException<Maybe<int>>(new InvalidOperationException("MaybeFault_Pre1"));
+        var preFaulted2 = Task.FromException<Maybe<int>>(new InvalidOperationException("MaybeFault_Pre2"));
+        var preFaulted3 = Task.FromException<Maybe<int>>(new InvalidOperationException("MaybeFault_Pre3"));
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() => preFaulted1.Map(x => x + 1, token));
+        await Assert.ThrowsAsync<OperationCanceledException>(() => preFaulted2.Bind(x => Task.FromResult(Maybe<int>.From(x)), token));
+        await Assert.ThrowsAsync<OperationCanceledException>(() => preFaulted3.ToResult(notFound, token));
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static async Task ObserveLateFaultedUnderCancellationAsync(Error notFound, CancellationToken token)
+    {
+        var late1 = new TaskCompletionSource<Maybe<int>>();
+        var late2 = new TaskCompletionSource<Maybe<int>>();
+        var late3 = new TaskCompletionSource<Maybe<int>>();
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() => late1.Task.Map(x => x + 1, token));
+        await Assert.ThrowsAsync<OperationCanceledException>(() => late2.Task.Bind(x => Task.FromResult(Maybe<int>.From(x)), token));
+        await Assert.ThrowsAsync<OperationCanceledException>(() => late3.Task.ToResult(notFound, token));
+
+        late1.SetException(new InvalidOperationException("MaybeFault_Late1"));
+        late2.SetException(new InvalidOperationException("MaybeFault_Late2"));
+        late3.SetException(new InvalidOperationException("MaybeFault_Late3"));
+    }
+
+    [Fact]
+    public void Maybe_StaticHelpers_FunctorCompositionLaw_MapOptional_And_ToMaybe_RoundTrip()
+    {
+        // Static Maybe.From inference for reference and nullable struct types
+        var someText = Maybe.From("hello");
+        Assert.True(someText.HasValue);
+        int? nullableInt = 42;
+        int? emptyInt = null;
+        Assert.True(Maybe.From(nullableInt).HasValue);
+        Assert.False(Maybe.From(emptyInt).HasValue);
+
+        // RESULT-SEM-001: Algebraic Functor Composition Law: m.Map(f).Map(g) == m.Map(x => g(f(x))) even when f(x) returns null!
+        Func<int, string?> f = static _ => null;
+        Func<string?, string> g = static s => s ?? "fallback";
+
+        var m = Maybe.From(5);
+        var composedTwoStep = m.Map(f).Map(g);
+        var composedOneStep = m.Map(x => g(f(x)));
+
+        Assert.Equal(composedOneStep, composedTwoStep);
+        Assert.Equal("fallback", composedTwoStep.Value);
+
+        // MapOptional explicitly collapses null projections to None
+        Assert.False(m.MapOptional(f).HasValue);
+
+        // Result<string?>.Success(null) -> ToMaybe() -> ToResult() preserves Success(null)!
+        var successNull = Result.Success<string?>(null);
+        var maybeNull = successNull.ToMaybe();
+        Assert.True(maybeNull.HasValue);
+        Assert.Null(maybeNull.Value);
+        var roundTripped = maybeNull.ToResult(Error.NotFound("Missing", "Missing"));
+        Assert.True(roundTripped.IsSuccess);
+        Assert.Null(roundTripped.Value);
     }
 }
 

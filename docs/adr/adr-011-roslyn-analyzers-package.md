@@ -49,5 +49,5 @@ The analyzers are bundled with the core `EricksonLopez.Result` package and also 
 - Automatically available to all consumers of `EricksonLopez.Result`.
 
 ### Negative / Trade-Offs
-- Targets `netstandard2.0` with `ImplicitUsings=disable` to maximize Roslyn host compatibility, requiring explicit using directives.
-- Analyzer project sets `TreatWarningsAsErrors=false` internally for Roslyn-specific build rules.
+- Targets `netstandard2.0` with `ImplicitUsings=disable` and `Microsoft.CodeAnalysis.CSharp 5.9.0` to satisfy Roslyn compiler host requirements under the .NET 10 SDK.
+- Enforces `TreatWarningsAsErrors=true` (matching `Directory.Build.props`) and ships 13 analyzer diagnostics (`RESULT001`, `RESULT003`–`RESULT010`, `RESULT012`–`RESULT014`, `RESULT_OTEL_001`) plus 5 `CodeFixProvider`s, automatically packed under `analyzers/dotnet/cs/EricksonLopez.Result.Analyzers.dll` inside `EricksonLopez.Result.nupkg`.

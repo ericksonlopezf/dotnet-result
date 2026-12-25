@@ -27,8 +27,8 @@ With the introduction of [`EricksonLopez.Mediator`](https://github.com/ericksonl
 |---|---|---|
 | **v1.x** | Legacy Supported | Maintained for bugfixes; explicitly marked as non-AOT. Documentation recommends migration to `EricksonLopez.Mediator`. |
 | **v2.0.0** | Interop Bridge | Packaged as `[INTEROP / COMPATIBILITY BRIDGE]`. Non-AOT/Trimming metadata explicitly declared (`IsAotCompatible=false`). Deprecation announced in package description, documentation, and migration guides. |
-| **v3.0.0 (Current)** | Interop Bridge / Staged | Maintained as `[INTEROP / COMPATIBILITY BRIDGE]`. Package deprecation active. Full EOL package removal deferred to allow consumers migration time without compounding v3.0 monadic breaking changes. |
-| **v4.0.0 (Future)** | End of Life / Removal | Package officially removed from supported ecosystem releases. |
+| **v3.0.0** | Interop Bridge | Maintained as `[INTEROP / COMPATIBILITY BRIDGE]` with `<IsAotCompatible>false</IsAotCompatible>`. |
+| **v4.0.0 (Current)** | Interop Bridge (Sanitized) | Retained as `[INTEROP / COMPATIBILITY BRIDGE]` pinned to `MediatR 14.2.0` (avoiding RPL-1.5 `15.x`) with default `"Handler.UnexpectedException"` message redaction and without `[Obsolete]` diagnostics; new applications should adopt [`EricksonLopez.Mediator`](https://github.com/ericksonlopezf/dotnet-mediator). |
 
 ### 3. Canonical Obsolete Signature (Staged)
 ```csharp
@@ -44,8 +44,8 @@ With the introduction of [`EricksonLopez.Mediator`](https://github.com/ericksonl
 - **Package Role**: Formally designated as `[INTEROP / COMPATIBILITY BRIDGE]` in package metadata and documentation.
 - **`[Obsolete]` Compiler Warning**: Deferred from initial major releases to allow consumers a deprecation notice period via package description and migration documentation prior to emitting warnings under `TreatWarningsAsErrors=true`. Scheduled for application with canonical signature `ELMED001`.
 
-### 5. Addendum (v3.0.0 Update)
-- During the v3.0.0 release cycle, `EricksonLopez.Result.MediatR` was retained as an `[INTEROP / COMPATIBILITY BRIDGE]` to ensure non-AOT legacy consumers remain functional while transitioning to `EricksonLopez.Mediator`. Complete removal has been rescheduled to a future major milestone (v4.0.0).
+### 5. Addendum (v4.0.0 Update)
+- In `v4.0.0`, `EricksonLopez.Result.MediatR` is retained as an `[INTEROP / COMPATIBILITY BRIDGE]` pinned to `MediatR 14.2.0` (avoiding RPL-1.5 `15.x`), with explicit transitive licensing disclosures in `README.md`, zero `[Obsolete]` diagnostics, and opaque default `"Handler.UnexpectedException"` error sanitization. New workloads should adopt [`EricksonLopez.Mediator`](https://github.com/ericksonlopezf/dotnet-mediator).
 
 ## Consequences
 - **Developer Experience**: Consumers receive a clear, predictable migration window without unexpected build breakage.

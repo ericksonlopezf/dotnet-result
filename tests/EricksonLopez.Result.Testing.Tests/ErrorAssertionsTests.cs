@@ -228,6 +228,26 @@ public class ErrorAssertionsTests
         var ex = Assert.Throws<ResultAssertionException>(() => error.ShouldHaveCorrelationId("C1"));
         Assert.Equal("Expected error CorrelationId to be 'C1', but got '<null>'.", ex.Message);
     }
+
+    [Fact]
+    public void ErrorAssertions_WhenErrorIsNull_ThrowArgumentNullException()
+    {
+        Error nullError = null!;
+        Assert.Throws<ArgumentNullException>(() => nullError.ShouldHaveErrorCode("A"));
+        Assert.Throws<ArgumentNullException>(() => nullError.ShouldHaveErrorType(ErrorType.Failure));
+        Assert.Throws<ArgumentNullException>(() => nullError.ShouldHaveSeverity(ErrorSeverity.Error));
+        Assert.Throws<ArgumentNullException>(() => nullError.ShouldHaveRetryability(ErrorRetryability.Permanent));
+        Assert.Throws<ArgumentNullException>(() => nullError.ShouldHaveDescription("D"));
+        Assert.Throws<ArgumentNullException>(() => nullError.ShouldHaveMetadata("k", "v"));
+        Assert.Throws<ArgumentNullException>(() => nullError.ShouldHaveMetadataKey("k"));
+        Assert.Throws<ArgumentNullException>(() => nullError.ShouldHaveTraceId("t"));
+        Assert.Throws<ArgumentNullException>(() => nullError.ShouldHaveCorrelationId("c"));
+        Assert.Throws<ArgumentNullException>(() => nullError.ShouldBeRetryable());
+        Assert.Throws<ArgumentNullException>(() => nullError.ShouldBePermanent());
+        Assert.Throws<ArgumentNullException>(() => nullError.ShouldHaveInnerErrors(0));
+        Assert.Throws<ArgumentNullException>(() => nullError.ShouldHaveNoInnerErrors());
+        Assert.Throws<ArgumentNullException>(() => nullError.ShouldContainInnerError("A"));
+    }
 }
 
 

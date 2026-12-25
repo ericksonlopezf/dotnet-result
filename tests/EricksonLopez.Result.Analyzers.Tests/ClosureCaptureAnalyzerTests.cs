@@ -325,7 +325,7 @@ public class TestClass
         Assert.Equal("Performance", descriptor.Category);
         Assert.Equal(DiagnosticSeverity.Warning, descriptor.DefaultSeverity);
         Assert.True(descriptor.IsEnabledByDefault);
-        Assert.Equal("https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/performance.md#closure-free-pipelines", descriptor.HelpLinkUri);
+        Assert.Equal("https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/analyzers.md#result004", descriptor.HelpLinkUri);
         Assert.Equal("Lambda in {0}() captures {1} local variable(s) ({2}); use the {0}(TState, ...) overload to avoid the allocation", descriptor.MessageFormat.ToString());
         Assert.Equal("Result<T> methods (Map, Bind, TapOnSuccess, TapOnFailure, Ensure, MapError, Inspect) provide TState overloads that accept an additional state parameter, eliminating the need for a closure delegate. When a lambda captures local variables or 'this' from the enclosing scope, the JIT allocates a closure object on every invocation. Pass captured values as the TState parameter instead. Example: change 'result.Map(x => Process(id, x))' to 'result.Map(id, (i, x) => Process(i, x))'. For 'this' captures, pass the relevant member or 'this' as state: 'result.Map(this, (self, x) => self.Process(x))'.", descriptor.Description.ToString());
     }
@@ -463,7 +463,7 @@ public class TestClass
     }
 
     [Fact]
-    public async Task RESULT004_CodeFix_Registers_Actions_WithExpectedMetadata()
+    public async Task RESULT004_CodeFix_Registers_Single_Compilable_TState_Action()
     {
         const string source = @"
 
@@ -477,19 +477,13 @@ public class TestClass
     }
 }";
         var actions = await AnalyzerTestHelper.GetCodeActionsAsync<ClosureCaptureAnalyzer, ClosureCaptureCodeFix>(source, "RESULT004");
-        Assert.Equal(2, actions.Length);
-
-        var fix1 = actions[0];
-        Assert.Equal("[RESULT004] Reveal captures: make lambda 'static' (then switch to TState overload)", fix1.Title);
-        Assert.Equal("ClosureCaptureCodeFix_static", fix1.EquivalenceKey);
-
-        var fix2 = actions[1];
-        Assert.Equal("[RESULT004] Insert TState rewrite guidance comment (shows zero-allocation pattern)", fix2.Title);
-        Assert.Equal("ClosureCaptureCodeFix_guidance", fix2.EquivalenceKey);
+        var fix = Assert.Single(actions);
+        Assert.Equal("Rewrite using TState overload", fix.Title);
+        Assert.Equal("ClosureCaptureCodeFix_TState", fix.EquivalenceKey);
     }
 
     [Fact]
-    public async Task RESULT004_CodeFix_Applies_StaticLambdaFix_SimpleLambda()
+    public async Task RESULT004_CodeFix_Rewrites_SimpleLambda_To_Compilable_Static_TState_Overload()
     {
         const string source = @"
 
@@ -503,55 +497,40 @@ public class TestClass
     }
 }";
         var fixedSource = await AnalyzerTestHelper.ApplyCodeFixAsync<ClosureCaptureAnalyzer, ClosureCaptureCodeFix>(source, "RESULT004");
-        Assert.Contains("result.Map(static x => x + myLocal)", fixedSource);
+        Assert.Contains("result.Map(myLocal, static (state, x) => x + state)", fixedSource);
+
+        var remaining = await AnalyzerTestHelper.GetDiagnosticsAsync<ClosureCaptureAnalyzer>(fixedSource);
+        Assert.Empty(remaining);
     }
 
     [Fact]
-    public async Task RESULT004_CodeFix_Applies_StaticLambdaFix_ParenthesizedLambda()
+    public async Task RESULT004_CodeFix_Rewrites_ParenthesizedLambda_And_MultipleCaptures_And_ThisCapture_And_ExplicitTypes()
     {
         const string source = @"
 
 public class TestClass
 {
-    public Result<int> Method()
+    private int _factor = 3;
+    private int Scale(int v) => v * _factor;
+
+    public Result<int> Method(int a, int b)
     {
         var result = Result.Success(1);
-        int myLocal = 5;
-        return result.Map((x) => x + myLocal);
+        var r1 = result.Map((int x) => x + a);
+        var r2 = r1.Map(x => x + a + b);
+        return r2.Map(x => Scale(x) + this._factor);
     }
 }";
-        var fixedSource = await AnalyzerTestHelper.ApplyCodeFixAsync<ClosureCaptureAnalyzer, ClosureCaptureCodeFix>(source, "RESULT004");
-        Assert.Contains("result.Map(static (x) => x + myLocal)", fixedSource);
-    }
+        var step1 = await AnalyzerTestHelper.ApplyCodeFixAsync<ClosureCaptureAnalyzer, ClosureCaptureCodeFix>(source, "RESULT004");
+        var step2 = await AnalyzerTestHelper.ApplyCodeFixAsync<ClosureCaptureAnalyzer, ClosureCaptureCodeFix>(step1, "RESULT004");
+        var step3 = await AnalyzerTestHelper.ApplyCodeFixAsync<ClosureCaptureAnalyzer, ClosureCaptureCodeFix>(step2, "RESULT004");
 
-    [Fact]
-    public async Task RESULT004_CodeFix_Applies_GuidanceCommentFix()
-    {
-        const string source = @"
+        Assert.Contains("result.Map(a, static (int state, int x) => x + state)", step3);
+        Assert.Contains("r1.Map((a, b), static (state, x) => x + state.a + state.b)", step3);
+        Assert.Contains("r2.Map(this, static (self, x) => self.Scale(x) + self._factor)", step3);
 
-public class TestClass
-{
-    public Result<int> Method()
-    {
-        var result = Result.Success(1);
-        int myLocal = 5;
-        return result.Map(x => x + myLocal);
-    }
-}";
-        var actions = await AnalyzerTestHelper.GetCodeActionsAsync<ClosureCaptureAnalyzer, ClosureCaptureCodeFix>(source, "RESULT004");
-        var guidanceAction = actions.First(a => a.EquivalenceKey == "ClosureCaptureCodeFix_guidance");
-        var operations = await guidanceAction.GetOperationsAsync(CancellationToken.None);
-        var applyDocOp = operations.OfType<ApplyChangesOperation>().Single();
-        var doc = applyDocOp.ChangedSolution.Projects.SelectMany(p => p.Documents).Single();
-        var text = (await doc.GetTextAsync()).ToString();
-        var normalized = text.Replace("\r\n", "\n");
-        Assert.Contains("        // RESULT004: Eliminate closure \u2014 use the TState overload to pass captured variables as a parameter.\n", normalized);
-        Assert.Contains("\n        // Before (allocates closure):   result.Map(x => DoWork(captured, x))\n", normalized);
-        Assert.Contains("\n        // After  (zero-allocation):     result.Map(captured, static (state, x) => DoWork(state, x))\n", normalized);
-        Assert.Contains("\n        // For 'this' captures:          result.Map(this, static (self, x) => self.DoWork(x))\n", normalized);
-        Assert.Contains("\n        // Remove this comment after applying the TState rewrite.\n", normalized);
-        Assert.DoesNotContain("\n// Before", normalized);
-        Assert.DoesNotContain("\n // Before", normalized);
+        var remaining = await AnalyzerTestHelper.GetDiagnosticsAsync<ClosureCaptureAnalyzer>(step3);
+        Assert.Empty(remaining);
     }
 
     [Fact]
@@ -625,7 +604,7 @@ public class TestClass
     }
 
     [Fact]
-    public async Task RESULT004_DoesNotTrigger_When_StateOverload_Has_Capturing_Lambda()
+    public async Task RESULT004_Triggers_When_StateOverload_Still_Captures_OuterVariable()
     {
         const string source = @"
 
@@ -640,39 +619,43 @@ public class TestClass
     }
 }";
         var diagnostics = await AnalyzerTestHelper.GetDiagnosticsAsync<ClosureCaptureAnalyzer>(source);
-        Assert.DoesNotContain(diagnostics, d => d.Id == "RESULT004");
+        var diag = Assert.Single(diagnostics, d => d.Id == "RESULT004");
+        Assert.Contains("local", diag.GetMessage());
     }
 
     [Fact]
-    public async Task RESULT004_CodeFix_Applies_GuidanceCommentFix_Indentation_Verification()
+    public async Task RESULT004_Triggers_And_Fixes_Async_Task_ValueTask_Pipelines_ValidateAll_Maybe_And_GenericResult()
     {
         const string source = @"
+using EricksonLopez.Result.Maybe;
+using EricksonLopez.Result.Generic;
 
-public class TestClass
+public class AsyncPipelineService
 {
-    public Result<int> Method()
+    public async Task<Result<int>> RunAsync(Task<Result<int>> taskRes, ValueTask<Result<int>> vtRes, int k)
     {
-        var result = Result.Success(1);
-        int myLocal = 5;
-        return result.Map(x => x + myLocal);
+        var m = Maybe.Some(10).Map(x => x + k);
+        var g = Result<int, string>.Success(10).Map(x => x + k);
+        var v = Result.ValidateAll(() => 10 > k ? Result.Success() : Result.Failure(Error.Validation(""E"", ""Bad"")));
+        var t1 = await taskRes.Map(x => x + k);
+        var t2 = await vtRes.Bind(x => Result.Success(x + k));
+        return t2;
     }
 }";
-        var actions = await AnalyzerTestHelper.GetCodeActionsAsync<ClosureCaptureAnalyzer, ClosureCaptureCodeFix>(source, "RESULT004");
-        var guidanceAction = actions.First(a => a.EquivalenceKey == "ClosureCaptureCodeFix_guidance");
-        var operations = await guidanceAction.GetOperationsAsync(CancellationToken.None);
-        var applyDocOp = operations.OfType<ApplyChangesOperation>().Single();
-        var doc = applyDocOp.ChangedSolution.Projects.SelectMany(p => p.Documents).Single();
-        var text = (await doc.GetTextAsync()).ToString();
+        var diagnostics = await AnalyzerTestHelper.GetDiagnosticsAsync<ClosureCaptureAnalyzer>(source);
+        Assert.Equal(5, diagnostics.Count(d => d.Id == "RESULT004"));
 
-        var normalized = text.Replace("\r\n", "\n");
-        Assert.Contains("\n        // Before (allocates closure):   result.Map(x => DoWork(captured, x))\n", normalized);
-        Assert.Contains("\n        // After  (zero-allocation):     result.Map(captured, static (state, x) => DoWork(state, x))\n", normalized);
-        Assert.Contains("\n        // For 'this' captures:          result.Map(this, static (self, x) => self.DoWork(x))\n", normalized);
-        Assert.Contains("\n        // Remove this comment after applying the TState rewrite.\n", normalized);
-        Assert.DoesNotContain("\n// Before", normalized);
-        Assert.DoesNotContain("\n // Before", normalized);
-        Assert.Contains("return result.Map(x => x + myLocal);", text);
-        Assert.True(text.IndexOf("// RESULT004", StringComparison.Ordinal) < text.IndexOf("return result.Map", StringComparison.Ordinal));
+        // Verify async Task<Result<T>>.Map CodeFix compiles cleanly!
+        const string asyncFixSource = @"
+public class AsyncFixService
+{
+    public Task<Result<int>> RunAsync(Task<Result<int>> taskRes, int k)
+    {
+        return taskRes.Map(x => x + k);
+    }
+}";
+        var fixedAsync = await AnalyzerTestHelper.ApplyCodeFixAsync<ClosureCaptureAnalyzer, ClosureCaptureCodeFix>(asyncFixSource, "RESULT004");
+        Assert.Contains("taskRes.Map(k, static (state, x) => x + state)", fixedAsync);
     }
 
     [Fact]
@@ -711,121 +694,46 @@ public class TestClass
         var context = new CodeFixContext(document, diagnostic, (a, d) => actions.Add(a), CancellationToken.None);
         await provider.RegisterCodeFixesAsync(context);
 
-        Assert.Equal(2, actions.Count);
+        Assert.Single(actions);
     }
 
     [Fact]
-    public async Task RESULT004_CodeFix_Applies_GuidanceCommentFix_WithFallbackMethodName()
+    public async Task RESULT004_CodeFix_Skips_Unsafe_MutatedOuter_NonStaticLocalFunction_And_AnonymousDelegate()
     {
-        const string source = @"
-
+        const string mutatedOuter = @"
 public class TestClass
 {
     public Result<int> Method()
     {
-        var result = Result.Success(1);
-        int local = 5;
-        Func<Func<int, int>, Result<int>> fn = result.Map;
-        return (true ? fn : fn)(x => x + local);
+        int acc = 0;
+        return Result.Success(1).Map(x => { acc += x; return x; });
     }
 }";
-        var workspace = new AdhocWorkspace();
-        var projectId = ProjectId.CreateNewId();
-        var documentId = DocumentId.CreateNewId(projectId);
-        var solution = workspace.CurrentSolution
-            .AddProject(projectId, "TestProject", "TestProject", LanguageNames.CSharp)
-            .AddDocument(documentId, "Test.cs", SourceText.From(source));
-        var document = solution.GetDocument(documentId)!;
-        var tree = await document.GetSyntaxTreeAsync();
-        var root = await tree!.GetRootAsync();
-        var invocation = root.DescendantNodes().OfType<InvocationExpressionSyntax>().Last();
-        var diagnostic = Diagnostic.Create(
-            new ClosureCaptureAnalyzer().SupportedDiagnostics[0],
-            invocation.GetLocation(),
-            "Method",
-            1,
-            "local");
+        var mutatedActions = await AnalyzerTestHelper.GetCodeActionsAsync<ClosureCaptureAnalyzer, ClosureCaptureCodeFix>(mutatedOuter, "RESULT004");
+        Assert.Empty(mutatedActions);
 
-        var actions = new List<CodeAction>();
-        var provider = new ClosureCaptureCodeFix();
-        var context = new CodeFixContext(document, diagnostic, (a, d) => actions.Add(a), CancellationToken.None);
-        await provider.RegisterCodeFixesAsync(context);
-
-        var guidanceAction = Assert.Single(actions, a => a.EquivalenceKey == "ClosureCaptureCodeFix_guidance");
-        var operations = await guidanceAction.GetOperationsAsync(CancellationToken.None);
-        var applyDocOp = operations.OfType<ApplyChangesOperation>().Single();
-        var doc = applyDocOp.ChangedSolution.Projects.SelectMany(p => p.Documents).Single();
-        var text = (await doc.GetTextAsync()).ToString();
-        var normalized = text.Replace("\r\n", "\n");
-        Assert.Contains("        // Before (allocates closure):   result.Method(x => DoWork(captured, x))\n", normalized);
-    }
-
-    [Fact]
-    public async Task RESULT004_CodeFix_Applies_GuidanceCommentFix_WithIdentifierNameSyntaxMethod()
-    {
-        const string source = @"
-
+        const string localFn = @"
 public class TestClass
 {
-    public Result<int> Method()
+    public Result<int> Method(int factor)
     {
-        var result = Result.Success(1);
-        int local = 5;
-        Func<Func<int, int>, Result<int>> Map = result.Map;
-        return Map(x => x + local);
+        int LocalScale(int v) => v * factor;
+        return Result.Success(1).Map(x => LocalScale(x));
     }
 }";
-        var workspace = new AdhocWorkspace();
-        var projectId = ProjectId.CreateNewId();
-        var documentId = DocumentId.CreateNewId(projectId);
-        var solution = workspace.CurrentSolution
-            .AddProject(projectId, "TestProject", "TestProject", LanguageNames.CSharp)
-            .AddDocument(documentId, "Test.cs", SourceText.From(source));
-        var document = solution.GetDocument(documentId)!;
-        var tree = await document.GetSyntaxTreeAsync();
-        var root = await tree!.GetRootAsync();
-        var invocation = root.DescendantNodes().OfType<InvocationExpressionSyntax>().Last();
-        var diagnostic = Diagnostic.Create(
-            new ClosureCaptureAnalyzer().SupportedDiagnostics[0],
-            invocation.GetLocation(),
-            "Map",
-            1,
-            "local");
+        var localFnActions = await AnalyzerTestHelper.GetCodeActionsAsync<ClosureCaptureAnalyzer, ClosureCaptureCodeFix>(localFn, "RESULT004");
+        Assert.Empty(localFnActions);
 
-        var actions = new List<CodeAction>();
-        var provider = new ClosureCaptureCodeFix();
-        var context = new CodeFixContext(document, diagnostic, (a, d) => actions.Add(a), CancellationToken.None);
-        await provider.RegisterCodeFixesAsync(context);
-
-        var guidanceAction = Assert.Single(actions, a => a.EquivalenceKey == "ClosureCaptureCodeFix_guidance");
-        var operations = await guidanceAction.GetOperationsAsync(CancellationToken.None);
-        var applyDocOp = operations.OfType<ApplyChangesOperation>().Single();
-        var doc = applyDocOp.ChangedSolution.Projects.SelectMany(p => p.Documents).Single();
-        var text = (await doc.GetTextAsync()).ToString();
-        var normalized = text.Replace("\r\n", "\n");
-        Assert.Contains("        // Before (allocates closure):   result.Map(x => DoWork(captured, x))\n", normalized);
-    }
-
-    [Fact]
-    public async Task RESULT004_CodeFix_Applies_GuidanceCommentFix_On_ExpressionBodiedMember()
-    {
-        const string source = @"
-
+        const string anonDelegate = @"
 public class TestClass
 {
-    private int myLocal = 5;
-    public Result<int> Method() => Result.Success(1).Map(x => x + myLocal);
+    public Result<int> Method(int factor)
+    {
+        return Result.Success(1).Map(delegate(int x) { return x + factor; });
+    }
 }";
-        var actions = await AnalyzerTestHelper.GetCodeActionsAsync<ClosureCaptureAnalyzer, ClosureCaptureCodeFix>(source, "RESULT004");
-        var guidanceAction = actions.First(a => a.EquivalenceKey == "ClosureCaptureCodeFix_guidance");
-        var operations = await guidanceAction.GetOperationsAsync(CancellationToken.None);
-        var applyDocOp = operations.OfType<ApplyChangesOperation>().Single();
-        var doc = applyDocOp.ChangedSolution.Projects.SelectMany(p => p.Documents).Single();
-        var text = (await doc.GetTextAsync()).ToString();
-
-        Assert.Contains("// RESULT004: Eliminate closure", text);
-        Assert.Contains("// Before (allocates closure):   result.Map(x => DoWork(captured, x))", text);
-        Assert.DoesNotContain("Stryker", text);
+        var anonActions = await AnalyzerTestHelper.GetCodeActionsAsync<ClosureCaptureAnalyzer, ClosureCaptureCodeFix>(anonDelegate, "RESULT004");
+        Assert.Empty(anonActions);
     }
 
     [Fact]
@@ -946,6 +854,125 @@ public class GlobalResult
 }";
         var diagnostics = await AnalyzerTestHelper.GetDiagnosticsAsync<ClosureCaptureAnalyzer>(source);
         Assert.Empty(diagnostics);
+    }
+
+    [Fact]
+    public async Task RESULT004_DoesNotTrigger_On_LambdaLocalVariable_Const_Or_Nameof()
+    {
+        const string source = @"
+
+public class TestClass
+{
+    private int _instanceField = 10;
+
+    public Result<int> Method(int outerParam)
+    {
+        const int Limit = 5;
+        var result = Result.Success(1);
+        return result.Map(x =>
+        {
+            var localInsideLambda = x * 2;
+            var nameLen = nameof(outerParam).Length + nameof(_instanceField).Length;
+            return localInsideLambda + Limit + nameLen;
+        });
+    }
+}";
+        var diagnostics = await AnalyzerTestHelper.GetDiagnosticsAsync<ClosureCaptureAnalyzer>(source);
+        Assert.DoesNotContain(diagnostics, d => d.Id == "RESULT004");
+    }
+
+    [Fact]
+    public async Task RESULT004_TriggersOn_TransitiveCapture_Via_LocalFunction_And_Ignores_NameofThis()
+    {
+        const string source = @"
+public class TestClass
+{
+    private int _instanceField = 10;
+
+    public Result<int> Method()
+    {
+        int factor = 3;
+        int Apply(int v) => v * factor;
+
+        var result = Result.Success(1)
+            .Map(x => x + nameof(this._instanceField).Length);
+
+        return result.Map(x => Apply(x));
+    }
+}";
+        var diagnostics = await AnalyzerTestHelper.GetDiagnosticsAsync<ClosureCaptureAnalyzer>(source);
+        var diag = Assert.Single(diagnostics, d => d.Id == "RESULT004");
+        Assert.Contains("factor", diag.GetMessage());
+    }
+
+    [Fact]
+    public async Task RESULT004_TriggersOn_WriteOnlyOuterVariableMutation_WithoutRead()
+    {
+        const string source = @"
+using EricksonLopez.Result;
+
+public class TestClass
+{
+    public Result<int> Method()
+    {
+        int mutatedOnly = 0;
+        var result = Result.Success(10);
+        return result.Map(x =>
+        {
+            mutatedOnly = x;
+            return x * 2;
+        });
+    }
+}";
+        var diagnostics = await AnalyzerTestHelper.GetDiagnosticsAsync<ClosureCaptureAnalyzer>(source);
+        var diag = Assert.Single(diagnostics, d => d.Id == "RESULT004");
+        Assert.Contains("mutatedOnly", diag.GetMessage());
+    }
+
+    [Fact]
+    public async Task RESULT004_DoesNotTrigger_WhenThisIsInsideNameofNestedWithinOuterInvocation()
+    {
+        const string source = @"
+using EricksonLopez.Result;
+
+public class Service
+{
+    private string Name = ""Test"";
+
+    private static string Format(string label, int val) => $""{label}: {val}"";
+
+    public Result<string> Run()
+    {
+        var result = Result.Success(10);
+        _ = result.Map(_ => nameof(this.Name));
+        return result.Map(x => Format(nameof(this.Name), x));
+    }
+}";
+        var diagnostics = await AnalyzerTestHelper.GetDiagnosticsAsync<ClosureCaptureAnalyzer>(source);
+        Assert.DoesNotContain(diagnostics, d => d.Id == "RESULT004");
+    }
+
+    [Fact]
+    public async Task RESULT004_TriggersOn_ResultSyncExtensions_And_ImplicitThisWithNameof()
+    {
+        const string source = @"
+using EricksonLopez.Result;
+
+public class Service
+{
+    private int _factor = 3;
+    private string Name = ""Test"";
+
+    public Result<int> Run()
+    {
+        var result = Result.Success(10);
+        int local = 5;
+        var mapped = ResultSyncExtensions.Map(in result, x => x + local);
+        return mapped.Map(x => x * _factor + nameof(this.Name).Length);
+    }
+}";
+        var diagnostics = await AnalyzerTestHelper.GetDiagnosticsAsync<ClosureCaptureAnalyzer>(source);
+        Assert.Equal(2, System.Linq.Enumerable.Count(diagnostics, d => d.Id == "RESULT004"));
     }
 }
 

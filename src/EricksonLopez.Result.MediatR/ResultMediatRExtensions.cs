@@ -12,13 +12,14 @@ namespace EricksonLopez.Result.MediatR;
 public static class ResultMediatRExtensions
 {
     /// <summary>
-    /// Adds the <see cref="ResultExceptionBehavior{TRequest, TResponse}"/> pipeline behavior
-    /// that catches unhandled exceptions and converts them to Result failures.
+    /// Registers the <see cref="ResultExceptionBehavior{TRequest, TResponse}"/> pipeline behavior as a transient
+    /// <see cref="IPipelineBehavior{TRequest, TResponse}"/> service (and any custom <paramref name="errorFactory"/> as a singleton).
     /// </summary>
     /// <param name="services">The service collection.</param>
     /// <param name="errorFactory">
-    /// Optional factory to create <see cref="Error"/> from an <see cref="Exception"/>.
-    /// When <see langword="null"/>, uses <c>Error.Unexpected()</c> with the exception type and message.
+    /// Optional factory to create an <see cref="Error"/> from an unhandled <see cref="Exception"/>.
+    /// When <see langword="null"/>, emits a sanitized <see cref="Error.Unexpected(string, string)"/> with
+    /// code <c>"Handler.UnexpectedException"</c> and description <c>"An unexpected handler error occurred."</c>.
     /// </param>
     /// <returns>The service collection for chaining.</returns>
     /// <example>

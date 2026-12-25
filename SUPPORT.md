@@ -41,7 +41,6 @@ For security vulnerabilities, please refer to our [Security Policy](SECURITY.md)
 - [Cookbook](docs/cookbook.md) — Code recipes for Minimal APIs, OpenTelemetry, Testing, and LINQ.
 - [FAQ](docs/faq.md) — Frequently asked questions.
 - [Troubleshooting](docs/troubleshooting.md) — Common issues, diagnostics, and solutions.
-- [Roadmap](docs/roadmap.md) — Project milestones, phases, and vision.
 - [Internationalization (i18n)](docs/internationalization.md) — Multi-language error formatting.
 - [Migration Guide](docs/migration-guide.md) — Migrating from exceptions or other libraries.
 - [Package Reference](docs/package-reference.md) — Complete package matrix and API specifications.

@@ -37,13 +37,13 @@ Define error messages in standard `.resx` resource files within your application
 </data>
 ```
 
-### `Errors.es-ES.resx` (Spanish)
+### `Errors.fr-FR.resx` (French)
 ```xml
 <data name="Errors_User_NotFound" xml:space="preserve">
-  <value>El usuario especificado no fue encontrado en el sistema.</value>
+  <value>L'utilisateur spécifié est introuvable dans le système.</value>
 </data>
 <data name="Errors_Payment_Failed" xml:space="preserve">
-  <value>El pago no pudo procesarse. Por favor intente con otro método.</value>
+  <value>Le traitement du paiement a échoué. Veuillez essayer un autre mode de paiement.</value>
 </data>
 ```
 

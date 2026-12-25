@@ -12,13 +12,13 @@ namespace EricksonLopez.Result.Testing.XUnit;
 /// <remarks>
 /// <para>
 /// By default, assertion failures thrown by <c>EricksonLopez.Result.Testing</c> derive from
-/// <see cref="Exception"/> and appear as <b>Errors</b> in xUnit output. Calling
+/// <see cref="Exception"/> and appear as Errors in xUnit output. Calling
 /// <see cref="UseXUnitExceptions"/> redirects exception creation to
 /// <see cref="ResultAssertionXUnitException"/>, which derives from <c>XunitException</c>
-/// and displays as a clean <b>Failure</b> with only the assertion message.
+/// and displays as a clean Failure outcome with only the assertion message.
 /// </para>
 /// <para>
-/// <b>Usage</b> — call once during test setup, typically via a module initializer:
+/// Usage — call once during test setup, typically via a module initializer:
 /// <code>
 /// internal static class TestAssemblySetup
 /// {
@@ -62,7 +62,7 @@ public static class ResultXUnitAssertionConfig
     /// You only need to call this explicitly if you have called <see cref="Reset"/> and want to
     /// re-enable xUnit exception mode.
     /// <para>
-    /// <b>Thread safety:</b> Uses <see cref="Interlocked.CompareExchange(ref int, int, int)"/>
+    /// Thread safety: Uses <see cref="Interlocked.CompareExchange(ref int, int, int)"/>
     /// to atomically check-and-set the configured flag, eliminating the TOCTOU race condition that
     /// would exist with a plain read-then-write pattern.
     /// </para>

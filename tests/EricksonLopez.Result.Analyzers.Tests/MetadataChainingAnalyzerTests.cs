@@ -32,7 +32,7 @@ public class MetadataChainingAnalyzerTests
             "WithMetadata calls are chained, use the batch overload WithMetadata(IReadOnlyDictionary<string, object?>) " +
             "or ToBuilder() to apply all entries efficiently in a single allocation.",
             ruleError.Description.ToString());
-        Assert.Equal("https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/error-builder.md#batch-metadata", ruleError.HelpLinkUri);
+        Assert.Equal("https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/analyzers.md#result005", ruleError.HelpLinkUri);
     }
 
     [Fact]
@@ -55,7 +55,7 @@ public class MetadataChainingAnalyzerTests
             "WithMetadata(IReadOnlyDictionary<string, object?>) or WithMetadata(IEnumerable<KeyValuePair<string, object>>) " +
             "to apply all entries with a single AddRange call.",
             ruleBuilder.Description.ToString());
-        Assert.Equal("https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/error-builder.md#batch-metadata", ruleBuilder.HelpLinkUri);
+        Assert.Equal("https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/analyzers.md#result005", ruleBuilder.HelpLinkUri);
     }
 
     [Fact]

@@ -26,7 +26,6 @@ public class ResultHttpOptionsFreezeGuardTests
         return options;
     }
 
-    // ─── Pre-freeze: all setters must accept values ────────────────────────────
 
     [Fact]
     public void DefaultSuccessStatusCode_WhenBeforeFreeze_Accepted()
@@ -68,7 +67,6 @@ public class ResultHttpOptionsFreezeGuardTests
         options.TypeUriBase.Should().Be("https://api.example.com/errors/");
     }
 
-    // ─── Post-freeze: all setters must throw InvalidOperationException ─────────
 
     [Fact]
     public void DefaultSuccessStatusCode_WhenAfterFreeze_ThrowsInvalidOperationException()
@@ -146,7 +144,6 @@ public class ResultHttpOptionsFreezeGuardTests
             .WithMessage("*cannot be set after the first request*");
     }
 
-    // ─── Post-freeze: getters must still work (read path is not frozen) ────────
 
     [Fact]
     public void AllScalarProperties_WhenAfterFreeze_GettersStillWork()
@@ -172,7 +169,6 @@ public class ResultHttpOptionsFreezeGuardTests
         options.TypeUriBase.Should().Be("https://api.example.com/");
     }
 
-    // ─── Default values ────────────────────────────────────────────────────────
 
     [Fact]
     public void DefaultValues_WhenQueried_AreCorrect()

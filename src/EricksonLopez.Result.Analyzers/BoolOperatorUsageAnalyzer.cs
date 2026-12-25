@@ -9,19 +9,9 @@ using Microsoft.CodeAnalysis.Diagnostics;
 namespace EricksonLopez.Result.Analyzers;
 
 /// <summary>
-/// Represents a Roslyn diagnostic analyzer (RESULT013) that warns when <see cref="Result"/> or <c>Result&lt;T&gt;</c>
-/// is used directly in a condition context (e.g. <c>if (result)</c>, <c>result ? a : b</c>, <c>while (result)</c>).
+/// Represents a Roslyn diagnostic analyzer (RESULT013) that warns when <c>Result</c>
+/// is used directly in a boolean condition context (e.g. <c>if (result)</c>, <c>result ? a : b</c>, <c>while (result)</c>).
 /// </summary>
-/// <remarks>
-/// <para>
-/// An uninitialized <see cref="Result"/> struct (<c>default(Result)</c>) has a state value of 0 (<c>Uninitialized</c>).
-/// Its <c>operator true</c> returns <c>false</c> without throwing, causing uninitialized results to silently
-/// evaluate as failure in boolean conditions.
-/// </para>
-/// <para>
-/// Explicitly checking <c>.IsSuccess</c> or <c>.IsFailure</c> avoids this ambiguity and makes the intention explicit.
-/// </para>
-/// </remarks>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class BoolOperatorUsageAnalyzer : DiagnosticAnalyzer
 {
@@ -36,7 +26,7 @@ public sealed class BoolOperatorUsageAnalyzer : DiagnosticAnalyzer
         defaultSeverity: DiagnosticSeverity.Warning,
         isEnabledByDefault: true,
         description: "An uninitialized Result struct evaluates to false via operator true and will silently behave as failure in if/conditional expressions. Explicitly check IsSuccess or IsFailure instead.",
-        helpLinkUri: "https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/analyzers.md#RESULT013");
+        helpLinkUri: "https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/analyzers.md#result013");
 
     /// <inheritdoc/>
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics
@@ -52,6 +42,7 @@ public sealed class BoolOperatorUsageAnalyzer : DiagnosticAnalyzer
         context.RegisterSyntaxNodeAction(AnalyzeConditionalExpression, SyntaxKind.ConditionalExpression);
         context.RegisterSyntaxNodeAction(AnalyzeWhileStatement, SyntaxKind.WhileStatement);
         context.RegisterSyntaxNodeAction(AnalyzeDoStatement, SyntaxKind.DoStatement);
+        context.RegisterSyntaxNodeAction(AnalyzeForStatement, SyntaxKind.ForStatement);
     }
 
     private static void AnalyzeIfStatement(SyntaxNodeAnalysisContext context)
@@ -78,17 +69,85 @@ public sealed class BoolOperatorUsageAnalyzer : DiagnosticAnalyzer
         CheckCondition(context, doStatement.Condition);
     }
 
+    private static void AnalyzeForStatement(SyntaxNodeAnalysisContext context)
+    {
+        var forStatement = (ForStatementSyntax)context.Node;
+        if (forStatement.Condition is not null)
+        {
+            CheckCondition(context, forStatement.Condition);
+        }
+    }
+
     private static void CheckCondition(SyntaxNodeAnalysisContext context, ExpressionSyntax condition)
     {
         var unwrapped = UnwrapParentheses(condition);
-        var typeInfo = context.SemanticModel.GetTypeInfo(unwrapped, context.CancellationToken);
 
-        var type = typeInfo.Type;
-        if (type != null && IsResultType(type))
+        if (unwrapped is PrefixUnaryExpressionSyntax prefix && prefix.IsKind(SyntaxKind.LogicalNotExpression))
         {
-            var diagnostic = Diagnostic.Create(Rule, unwrapped.GetLocation(), unwrapped.ToString());
-            context.ReportDiagnostic(diagnostic);
+            CheckCondition(context, prefix.Operand);
+            return;
         }
+
+        if (unwrapped is BinaryExpressionSyntax binary &&
+            (binary.IsKind(SyntaxKind.LogicalAndExpression) || binary.IsKind(SyntaxKind.LogicalOrExpression)))
+        {
+            CheckCondition(context, binary.Left);
+            CheckCondition(context, binary.Right);
+            return;
+        }
+
+        var typeInfo = context.SemanticModel.GetTypeInfo(unwrapped, context.CancellationToken);
+        var type = typeInfo.Type;
+        if (type == null || !IsCanonicalResultType(type))
+        {
+            return;
+        }
+
+        // Defer to RESULT014 when the expression is directly default(Result) / new Result() / (Result)default(Result<T>)
+        // so users do not receive duplicate RESULT013 + RESULT014 diagnostics on the exact same literal expression.
+        if (IsDirectDefaultResultExpression(unwrapped, context.SemanticModel))
+        {
+            return;
+        }
+
+        var diagnostic = Diagnostic.Create(Rule, unwrapped.GetLocation(), unwrapped.ToString());
+        context.ReportDiagnostic(diagnostic);
+    }
+
+    private static bool IsDirectDefaultResultExpression(ExpressionSyntax expr, SemanticModel semanticModel)
+    {
+        var inner = UnwrapParentheses(expr);
+        if (inner is CastExpressionSyntax cast)
+        {
+            inner = UnwrapParentheses(cast.Expression);
+        }
+
+        if (inner is LiteralExpressionSyntax lit && lit.IsKind(SyntaxKind.DefaultLiteralExpression))
+        {
+            return true;
+        }
+
+        if (inner is DefaultExpressionSyntax)
+        {
+            return true;
+        }
+
+        if (inner is ObjectCreationExpressionSyntax objCreate &&
+            (objCreate.ArgumentList is null || objCreate.ArgumentList.Arguments.Count == 0) &&
+            objCreate.Initializer is null)
+        {
+            var t = semanticModel.GetTypeInfo(objCreate).Type;
+            return t is not null && IsCanonicalResultType(t);
+        }
+
+        if (inner is ImplicitObjectCreationExpressionSyntax implicitCreate &&
+            implicitCreate.ArgumentList.Arguments.Count == 0 &&
+            implicitCreate.Initializer is null)
+        {
+            return true;
+        }
+
+        return false;
     }
 
     private static ExpressionSyntax UnwrapParentheses(ExpressionSyntax expression)
@@ -97,17 +156,18 @@ public sealed class BoolOperatorUsageAnalyzer : DiagnosticAnalyzer
         {
             expression = parenthesized.Expression;
         }
+
         return expression;
     }
 
-    private static bool IsResultType(ITypeSymbol type)
+    private static bool IsCanonicalResultType(ITypeSymbol type)
     {
-        var ns = type.ContainingNamespace?.ToDisplayString();
-        if (ns == null || !ns.EndsWith("Result", StringComparison.Ordinal))
+        if (type is not INamedTypeSymbol named || !string.Equals(named.Name, "Result", StringComparison.Ordinal))
         {
             return false;
         }
 
-        return string.Equals(type.Name, "Result", StringComparison.Ordinal);
+        return string.Equals(named.ContainingNamespace?.ToDisplayString(), "EricksonLopez.Result", StringComparison.Ordinal) &&
+               (named.Arity == 0 || named.Arity == 1);
     }
 }

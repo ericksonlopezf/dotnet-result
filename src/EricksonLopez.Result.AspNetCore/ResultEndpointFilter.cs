@@ -14,7 +14,7 @@ namespace EricksonLopez.Result.AspNetCore;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>⚠ OpenAPI / Swagger metadata:</b> When using this filter with <see cref="Result{T}"/>,
+/// OpenAPI and Swagger metadata: When using this filter with <see cref="Result{T}"/>,
 /// the success value is returned as <c>object?</c> via <see cref="IResultOutcome.RawValue"/>.
 /// This means OpenAPI/Swagger will show <c>object</c> instead of the concrete type <c>T</c>.
 /// To fix this, explicitly declare the response type on your endpoint:
@@ -54,10 +54,23 @@ public sealed class ResultEndpointFilter : IEndpointFilter
         _options = options ?? new ResultHttpOptions();
     }
 
-    /// <inheritdoc/>
+    /// <summary>
+    /// Invokes the next endpoint filter or delegate and maps any returned <see cref="Result"/> or
+    /// <see cref="IResultOutcome"/> into an HTTP <see cref="Microsoft.AspNetCore.Http.IResult"/> response.
+    /// </summary>
+    /// <param name="context">The invocation context for the current endpoint.</param>
+    /// <param name="next">The next filter or route handler delegate in the endpoint pipeline.</param>
+    /// <returns>
+    /// A <see cref="ValueTask{TResult}"/> representing the asynchronous (or synchronously completed) operation.
+    /// The result contains the mapped HTTP result when a <see cref="Result"/> or <see cref="IResultOutcome"/> was returned,
+    /// or the original value unchanged.
+    /// </returns>
+    /// <exception cref="InvalidOperationException">
+    /// The returned result is an uninitialized <see langword="default"/> value, or has <see cref="IResultOutcome.IsFailure"/> set with a <see langword="null"/> error.
+    /// </exception>
     public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
     {
-        var result = await next(context);
+        var result = await next(context).ConfigureAwait(false);
 
         if (result is Result nonGenericResult)
         {

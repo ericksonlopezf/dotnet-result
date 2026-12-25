@@ -11,11 +11,16 @@ namespace EricksonLopez.Result;
 public static class ResultLinqExtensions
 {
     /// <summary>
-    /// Cached error instance returned when a LINQ <c>where</c> predicate filters out a value.
-    /// Avoids allocating a new <see cref="Error"/> on every filtered-out result.
+    /// Cached sentinel error returned when a LINQ <c>where</c> predicate filters out a value.
+    /// Uses <see cref="Error.Sentinel"/> so static initialization never captures an ambient
+    /// <see cref="System.Diagnostics.Activity.Current"/>.
     /// </summary>
-    private static readonly Error FilteredOutError =
-        Error.Validation("Result.FilteredOut", "The result value did not satisfy the filter predicate.");
+    private static readonly Error FilteredOutError = Error.Sentinel(
+        "Result.FilteredOut",
+        "The result value did not satisfy the filter predicate.",
+        ErrorType.Validation,
+        ErrorSeverity.Warning,
+        ErrorRetryability.NotApplicable);
 
     /// <summary>
     /// Projects the success value of a Result into a new form using LINQ query syntax.
@@ -25,19 +30,20 @@ public static class ResultLinqExtensions
     /// <param name="source">The source result to project, passed by readonly reference.</param>
     /// <param name="selector">A transform function to apply to the source value.</param>
     /// <returns>A new <see cref="Result{TResult}"/> containing the transformed value on success, or the original error on failure.</returns>
-    /// <exception cref="InvalidOperationException"><paramref name="source"/> is an uninitialized default value</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="selector"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException"><paramref name="source"/> is an uninitialized <see langword="default"/> value.</exception>
     [Pure]
     public static Result<TResult> Select<TSource, TResult>(
         this in Result<TSource> source,
         Func<TSource, TResult> selector)
     {
+        ArgumentNullException.ThrowIfNull(selector);
+
         if (source.IsUninitialized)
         {
-            // Stryker disable all : Exception message
             throw new InvalidOperationException(
                 "Cannot use LINQ Select on an uninitialized default Result<TSource>. " +
                 "Always construct Result<TSource> via Result.Success(value) or Result.Failure(error).");
-            // Stryker restore all
         }
 
         return source.IsSuccess
@@ -55,25 +61,27 @@ public static class ResultLinqExtensions
     /// <param name="collectionSelector">A transform function to apply to the source value, returning an intermediate result.</param>
     /// <param name="resultSelector">A transform function to apply to the source value and intermediate value.</param>
     /// <returns>A new <see cref="Result{TResult}"/> containing the combined value on success, or the first encountered failure error.</returns>
-    /// <exception cref="InvalidOperationException"><paramref name="source"/> is an uninitialized default value</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="collectionSelector"/> or <paramref name="resultSelector"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException"><paramref name="source"/> or the result returned by <paramref name="collectionSelector"/> is an uninitialized <see langword="default"/> value.</exception>
     [Pure]
     public static Result<TResult> SelectMany<TSource, TCollection, TResult>(
         this in Result<TSource> source,
         Func<TSource, Result<TCollection>> collectionSelector,
         Func<TSource, TCollection, TResult> resultSelector)
     {
+        ArgumentNullException.ThrowIfNull(collectionSelector);
+        ArgumentNullException.ThrowIfNull(resultSelector);
+
         if (source.IsUninitialized)
-        // Stryker disable once all : Equivalent mutation
         {
-            // Stryker disable all : Exception message
             throw new InvalidOperationException(
                 "Cannot use LINQ SelectMany on an uninitialized default Result<TSource>. " +
                 "Always construct Result<TSource> via Result.Success(value) or Result.Failure(error).");
-            // Stryker restore all
         }
 
         if (source.IsFailure) return Result.Failure<TResult>(source.Error);
         var collectionResult = collectionSelector(source.Value);
+        collectionResult.EnsureInitialized();
         if (collectionResult.IsFailure) return Result.Failure<TResult>(collectionResult.Error);
         return Result.Success(resultSelector(source.Value, collectionResult.Value));
     }
@@ -101,20 +109,20 @@ public static class ResultLinqExtensions
     /// For richer control over the failure error (custom code, description, type), use
     /// <see cref="Result{TValue}.Ensure(Func{TValue, bool}, Error)"/> directly.
     /// </remarks>
-    /// <exception cref="InvalidOperationException"><paramref name="source"/> is an uninitialized default value</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="predicate"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException"><paramref name="source"/> is an uninitialized <see langword="default"/> value.</exception>
     [Pure]
     public static Result<TSource> Where<TSource>(
         this in Result<TSource> source,
         Func<TSource, bool> predicate)
     {
+        ArgumentNullException.ThrowIfNull(predicate);
+
         if (source.IsUninitialized)
-        // Stryker disable once all : Equivalent mutation
         {
-            // Stryker disable all : Exception message
             throw new InvalidOperationException(
                 "Cannot use LINQ Where on an uninitialized default Result<TSource>. " +
                 "Always construct Result<TSource> via Result.Success(value) or Result.Failure(error).");
-            // Stryker restore all
         }
 
         return source.Ensure(predicate, FilteredOutError);

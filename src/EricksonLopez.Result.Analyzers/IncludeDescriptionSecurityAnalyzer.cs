@@ -1,7 +1,6 @@
 // Copyright © Erickson Lopez. MIT License.
 using System;
 using System.Collections.Immutable;
-using EricksonLopez.Result;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Operations;
@@ -37,7 +36,7 @@ public sealed class IncludeDescriptionSecurityAnalyzer : DiagnosticAnalyzer
                      "This can expose sensitive data such as exception messages, file system paths, " +
                      "database connection strings, and PII. " +
                      "Use IncludeDescriptionInDevelopment(env) to safely restrict exposure to development only.",
-        helpLinkUri: "https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/analyzers.md#RESULT009");
+        helpLinkUri: "https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/analyzers.md#result009");
 
     /// <inheritdoc/>
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics
@@ -49,7 +48,6 @@ public sealed class IncludeDescriptionSecurityAnalyzer : DiagnosticAnalyzer
         context.EnableConcurrentExecution();
         context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
 
-        // We look for simple assignment operations: options.IncludeDescription = true
         context.RegisterOperationAction(AnalyzeSimpleAssignment, OperationKind.SimpleAssignment);
     }
 
@@ -57,9 +55,10 @@ public sealed class IncludeDescriptionSecurityAnalyzer : DiagnosticAnalyzer
     {
         var assignment = (ISimpleAssignmentOperation)context.Operation;
 
-        // The left-hand side must be a property reference on ResultHttpOptions.IncludeDescription
         if (assignment.Target is not IPropertyReferenceOperation propRef)
+        {
             return;
+        }
 
         if (!string.Equals(propRef.Property.Name, IncludeDescriptionPropertyName, StringComparison.Ordinal) ||
             propRef.Property.ContainingType.ToDisplayString() != ResultHttpOptionsTypeName)
@@ -67,12 +66,106 @@ public sealed class IncludeDescriptionSecurityAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        // The right-hand side must be the boolean constant 'true'
         if (assignment.Value.ConstantValue is not { HasValue: true, Value: true })
+        {
             return;
+        }
+
+        if (IsProtectedByDevelopmentGuard(assignment))
+        {
+            return;
+        }
 
         var diagnostic = Diagnostic.Create(Rule, assignment.Syntax.GetLocation());
         context.ReportDiagnostic(diagnostic);
     }
-}
 
+    private static bool IsProtectedByDevelopmentGuard(IOperation operation)
+    {
+        IOperation? child = operation;
+        for (var current = operation.Parent; current != null; child = current, current = current.Parent)
+        {
+            if (current is IConditionalOperation conditional)
+            {
+                bool inTrueBranch = IsDescendantOrEqual(child, conditional.WhenTrue);
+                bool inFalseBranch = IsDescendantOrEqual(child, conditional.WhenFalse);
+
+                if (inTrueBranch && IsDevelopmentCondition(conditional.Condition, expectedTruth: true))
+                {
+                    return true;
+                }
+
+                if (inFalseBranch && IsDevelopmentCondition(conditional.Condition, expectedTruth: false))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private static bool IsDescendantOrEqual(IOperation candidate, IOperation? branchRoot)
+    {
+        if (branchRoot is null)
+        {
+            return false;
+        }
+
+        for (IOperation? cur = candidate; cur != null; cur = cur.Parent)
+        {
+            if (ReferenceEquals(cur, branchRoot))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool IsDevelopmentCondition(IOperation condition, bool expectedTruth)
+    {
+        while (condition is IConversionOperation conv)
+        {
+            condition = conv.Operand;
+        }
+
+        if (condition is IUnaryOperation { OperatorKind: UnaryOperatorKind.Not } unaryNot)
+        {
+            return IsDevelopmentCondition(unaryNot.Operand, !expectedTruth);
+        }
+
+        if (expectedTruth && condition is IBinaryOperation { OperatorKind: BinaryOperatorKind.ConditionalAnd } andOp)
+        {
+            return IsDevelopmentCondition(andOp.LeftOperand, true) || IsDevelopmentCondition(andOp.RightOperand, true);
+        }
+
+        if (!expectedTruth && condition is IBinaryOperation { OperatorKind: BinaryOperatorKind.ConditionalOr } orOp)
+        {
+            return IsDevelopmentCondition(orOp.LeftOperand, false) || IsDevelopmentCondition(orOp.RightOperand, false);
+        }
+
+        if (expectedTruth && condition is IInvocationOperation invocation)
+        {
+            var methodName = invocation.TargetMethod.Name;
+            if (string.Equals(methodName, "IsDevelopment", StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            if (string.Equals(methodName, "IsEnvironment", StringComparison.Ordinal))
+            {
+                foreach (var arg in invocation.Arguments)
+                {
+                    if (arg.Value.ConstantValue is { HasValue: true, Value: string envName } &&
+                        string.Equals(envName, "Development", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
+    }
+}

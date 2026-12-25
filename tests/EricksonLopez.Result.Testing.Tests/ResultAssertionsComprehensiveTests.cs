@@ -55,7 +55,6 @@ public class ResultAssertionsComprehensiveTests
         return r;
     }
 
-    // --- Synchronous Result and Result<T> Assertions (Positive & Negative) ---
 
     [Fact]
     public void ShouldBeSuccess_CustomMessage_And_Uninitialized()
@@ -260,6 +259,20 @@ public class ResultAssertionsComprehensiveTests
 
         var exNoMetaVal2 = Assert.Throws<ResultAssertionException>(() => Result.Failure<int>(TestError2).ShouldHaveMetadataValue("k", "v"));
         Assert.Contains("Expected metadata key 'k' to be present, but it was not found.", exNoMetaVal2.Message);
+
+        var multiKeyError = Error.Create("MultiMeta", "Desc")
+            .WithMetadata("k1", "v1")
+            .WithMetadata("k2", "v2")
+            .Build();
+        var exMultiKey1 = Assert.Throws<ResultAssertionException>(() => Result.Failure(multiKeyError).ShouldHaveMetadataValue("missing", "v"));
+        Assert.True(
+            exMultiKey1.Message.Contains("Available keys: [k1, k2]", StringComparison.Ordinal) ||
+            exMultiKey1.Message.Contains("Available keys: [k2, k1]", StringComparison.Ordinal));
+
+        var exMultiKey2 = Assert.Throws<ResultAssertionException>(() => Result.Failure<int>(multiKeyError).ShouldHaveMetadataValue("missing", "v"));
+        Assert.True(
+            exMultiKey2.Message.Contains("Available keys: [k1, k2]", StringComparison.Ordinal) ||
+            exMultiKey2.Message.Contains("Available keys: [k2, k1]", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -404,7 +417,6 @@ public class ResultAssertionsComprehensiveTests
         Assert.Contains("Expected the Result<int> error to have 3 inner error(s), but found 2.", exCount4.Message);
     }
 
-    // --- Task Async Assertions (Fast Path & Slow Path) ---
 
     [Fact]
     public async Task Task_Async_Assertions_Fast_And_SlowPath()
@@ -578,7 +590,6 @@ public class ResultAssertionsComprehensiveTests
         Assert.Equal(TestError, em2s);
     }
 
-    // --- ValueTask Async Assertions (Fast Path & Slow Path) ---
 
     [Fact]
     public async Task ValueTask_Async_Assertions_Fast_And_SlowPath()

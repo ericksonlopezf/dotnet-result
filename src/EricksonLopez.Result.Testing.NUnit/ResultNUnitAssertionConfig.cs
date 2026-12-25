@@ -12,10 +12,10 @@ namespace EricksonLopez.Result.Testing.NUnit;
 /// <remarks>
 /// <para>
 /// By default, assertion failures thrown by <c>EricksonLopez.Result.Testing</c> derive from
-/// <see cref="Exception"/> and appear as <b>Errors</b> in NUnit output. Calling
+/// <see cref="Exception"/> and appear as Errors in NUnit output. Calling
 /// <see cref="UseNUnitExceptions"/> redirects exception creation to
 /// <see cref="ResultAssertionNUnitException"/>, which derives from <c>AssertionException</c>
-/// and displays as a clean <b>Failed</b> with only the assertion message.
+/// and displays as a clean Failed outcome with only the assertion message.
 /// </para>
 /// </remarks>
 public static class ResultNUnitAssertionConfig

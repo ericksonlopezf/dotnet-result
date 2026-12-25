@@ -1,21 +1,21 @@
-# EricksonLopez.Result Comprehensive Technical Audit
+﻿# EricksonLopez.Result Comprehensive Technical Audit
 
-> **Audited Version:** 3.0.0 | **Ecosystem:** `EricksonLopez.Result v3.0.0` | **Status:** Enterprise Production Ready | **Language:** English
+> **Target Baseline:** `EricksonLopez.Result 4.0.0` (`3.0.0` published NuGet baseline) | **Status:** Enterprise Production Ready | **Language:** English
 
 ---
 
 ## 1. Executive Summary
 
-`EricksonLopez.Result` is an enterprise-grade .NET Result Pattern and Railway-Oriented Programming (ROP) ecosystem engineered specifically for high-throughput distributed systems, Clean Architecture, and Domain-Driven Design (DDD).
+`EricksonLopez.Result` is a .NET Result Pattern and Railway-Oriented Programming (ROP) library suite targeting Clean Architecture and Domain-Driven Design (DDD).
 
 ### Architectural Invariants & Guarantees
 
 1. **Zero-Allocation Happy Path**: `Result` and `Result<TValue>` are defined as `readonly struct` value types, eliminating heap allocations for successful domain operations.
 2. **Rich Error Taxonomy**: Sealed, immutable `Error` model encompassing multi-dimensional metadata (`Code`, `Description`, `Type`, `Severity`, `Retryability`, `DescriptionKey`, lazy ambient `TraceId`, `CorrelationId`, `Metadata`, and `InnerErrors`).
 3. **Zero-Dependency Core**: The core package (`EricksonLopez.Result`) relies exclusively on the .NET Base Class Library (BCL) with zero transitive third-party dependencies.
-4. **Native AOT & Trimming-First**: Every component is strictly validated against Native AOT compilation, trimming analyzers (`EnableTrimAnalyzer=true`), and AOT smoke tests.
+4. **Native AOT & Trimming-First**: Core and 12 runtime `net10.0` packages set `IsAotCompatible=true` and `EnableTrimAnalyzer=true` (verified by `EricksonLopez.Result.AotSmokeTest`), while 5 reflection-bound adapter/runner packages (`EntityFrameworkCore`, `MassTransit`, `MediatR`, `Testing.XUnit`, `Testing.NUnit`) declare explicit `EX-AOT-PARTIAL` exemptions (`IsAotCompatible=false`) and 3 compiler-tooling packages target `netstandard2.0`.
 5. **Closure-Free Monadic Pipelines**: Monadic operators support `TState` overloads to eliminate compiler-generated closure display classes and delegate allocations in critical hot paths.
-6. **Compile-Time Governance**: Comprehensive Roslyn diagnostic analyzers and CodeFix providers (RESULT001–RESULT013, RESULT_OTEL_001, RESULT_GEN_001) enforce correct monadic usage at build time.
+6. **Compile-Time Governance**: Comprehensive Roslyn diagnostic analyzers and CodeFix providers (`RESULT001`, `RESULT003`–`RESULT010`, `RESULT012`–`RESULT014`, `RESULT_OTEL_001`, `RESULT_GEN_001`, and `RESULT_DOM_001`–`RESULT_DOM_004`) enforce correct monadic usage at build time.
 
 ---
 
@@ -25,26 +25,26 @@ The repository consists of modular, single-responsibility assemblies adhering to
 
 ```mermaid
 graph TD
-    subgraph "Core Contracts & Engine"
-        Core["EricksonLopez.Result<br/><i>(readonly struct Result, Error, Monads)</i>"]
-        Maybe["EricksonLopez.Result.Maybe<br/><i>(struct Maybe&lt;T&gt;)</i>"]
-        Generic["EricksonLopez.Result.Generic<br/><i>(Result&lt;TValue, TError&gt;)</i>"]
-        Core --> Maybe
-        Core --> Generic
+    subgraph CoreContracts ["Core Contracts and Engine"]
+        Core["EricksonLopez.Result (readonly struct Result, Error, Monads)"]
+        Maybe["EricksonLopez.Result.Maybe (struct Maybe&lt;T&gt;)"]
+        Generic["EricksonLopez.Result.Generic (Result&lt;TValue, TError&gt;)"]
+        Maybe --> Core
+        Generic --> Core
     end
 
-    subgraph "Framework & Platform Adapters"
-        AspNetCore["EricksonLopez.Result.AspNetCore<br/><i>(ProblemDetails, Minimal APIs)</i>"]
-        OpenApi["EricksonLopez.Result.OpenApi<br/><i>(OpenAPI Schema Transformers)</i>"]
-        FV["EricksonLopez.Result.FluentValidation<br/><i>(ValidationResult mapping)</i>"]
-        MediatR["EricksonLopez.Result.MediatR<br/><i>(Pipeline Behaviors)</i>"]
-        OTel["EricksonLopez.Result.OpenTelemetry<br/><i>(ActivitySource & Metrics)</i>"]
-        EF["EricksonLopez.Result.EntityFrameworkCore<br/><i>(EF Core Interceptors & Converters)</i>"]
-        Polly["EricksonLopez.Result.Polly<br/><i>(Resilience Pipelines)</i>"]
-        MT["EricksonLopez.Result.MassTransit<br/><i>(Consumer Filters & Faults)</i>"]
-        Dapr["EricksonLopez.Result.Dapr<br/><i>(Dapr Client & State Store)</i>"]
-        Grpc["EricksonLopez.Result.Grpc<br/><i>(gRPC Status Mapping & RpcException)</i>"]
-        Serialization["EricksonLopez.Result.Serialization<br/><i>(System.Text.Json Converters)</i>"]
+    subgraph Adapters ["Framework and Platform Adapters"]
+        AspNetCore["EricksonLopez.Result.AspNetCore (ProblemDetails, Minimal APIs)"]
+        OpenApi["EricksonLopez.Result.OpenApi (OpenAPI Schema Transformers)"]
+        FV["EricksonLopez.Result.FluentValidation (ValidationResult, Security)"]
+        MediatR["EricksonLopez.Result.MediatR (Pipeline Behaviors)"]
+        OTel["EricksonLopez.Result.OpenTelemetry (ActivitySource and Metrics)"]
+        EF["EricksonLopez.Result.EntityFrameworkCore (EF Core Extensions)"]
+        Polly["EricksonLopez.Result.Polly (Resilience Pipelines)"]
+        MT["EricksonLopez.Result.MassTransit (Consumer Filters and Faults)"]
+        Dapr["EricksonLopez.Result.Dapr (Dapr Client and State Store)"]
+        Grpc["EricksonLopez.Result.Grpc (gRPC Status Mapping and RpcException)"]
+        Serialization["EricksonLopez.Result.Serialization (System.Text.Json Converters)"]
 
         AspNetCore --> Core
         OpenApi --> Core
@@ -59,18 +59,18 @@ graph TD
         Serialization --> Core
     end
 
-    subgraph "Compiler Tooling & Code Generation"
-        Analyzers["EricksonLopez.Result.Analyzers<br/><i>(Roslyn Rules & CodeFixes)</i>"]
-        SerializationGen["EricksonLopez.Result.Serialization.Generators<br/><i>(AOT Serializer Generator)</i>"]
-        DomainErrorsGen["EricksonLopez.Result.DomainErrors.Generators<br/><i>(Domain Error Catalog Generator)</i>"]
+    subgraph Tooling ["Compiler Tooling and Code Generation"]
+        Analyzers["EricksonLopez.Result.Analyzers (Roslyn Rules and CodeFixes)"]
+        SerializationGen["EricksonLopez.Result.Serialization.Generators (AOT Serializer Generator)"]
+        DomainErrorsGen["EricksonLopez.Result.DomainErrors.Generators (Domain Error Catalog Generator)"]
 
         Analyzers -.-> Core
-        SerializationGen --> Serialization
+        Serialization -.-> SerializationGen
         DomainErrorsGen -.-> Core
     end
 
-    subgraph "Testing & Assertions"
-        Testing["EricksonLopez.Result.Testing<br/><i>(Fluent Assertions)</i>"]
+    subgraph Testing ["Testing and Assertions"]
+        Testing["EricksonLopez.Result.Testing (Fluent Assertions)"]
         TestingXUnit["EricksonLopez.Result.Testing.XUnit"]
         TestingNUnit["EricksonLopez.Result.Testing.NUnit"]
 
@@ -93,7 +93,7 @@ graph TD
 
 ### 3.2 `EricksonLopez.Result.Maybe`
 - **Option Monad**: `readonly struct Maybe<T>` representing optional presence of domain values.
-- **Interop**: Seamless conversion between `Maybe<T>` and `Result<T>` via `.ToResult(error)`.
+- **Interop**: Direct conversion between `Maybe<T>` and `Result<T>` via `.ToResult(error)`.
 - **Pattern Matching**: `Match`, `Execute`, `Bind`, `Map`, `GetValueOrDefault`, and `Ensure`.
 
 ### 3.3 `EricksonLopez.Result.Generic`
@@ -113,7 +113,7 @@ graph TD
 
 ### 3.7 `EricksonLopez.Result.DomainErrors.Generators`
 - **Source Generator**: Roslyn `IIncrementalGenerator` monitoring `*.errors.json` additional files declared in the project.
-- **Catalog Synthesis**: Emits compile-time static error factory classes with type-safe methods, standardized error codes, localized description keys, and zero-allocation static caching. Certified 100% Native AOT compatible.
+- **Catalog Synthesis**: Emits compile-time static error factory classes with type-safe methods, standardized error codes, localized description keys, and zero-allocation static caching. The generated code is 100% Native AOT compatible.
 
 ### 3.8 `EricksonLopez.Result.EntityFrameworkCore`
 - **Persistence Extensions**: `SaveChangesAsyncToResult` on `DbContext` safely mapping `DbUpdateConcurrencyException` to `Error.Conflict`, `DbUpdateException` to `Error.Failure`, and `TimeoutException` to `Error.Unavailable(Transient)`.
@@ -132,7 +132,7 @@ graph TD
 
 ### 3.12 `EricksonLopez.Result.Grpc`
 - **gRPC Status Mapping**: Bidirectional status code conversion between `StatusCode` and `ErrorType`.
-- **RpcException Integration**: `ToRpcException(this Error)` and `ToResult<T>(this RpcException)` for seamless boundary translation.
+- **RpcException Integration**: `ToRpcException(this Error)` and `ToResult<T>(this RpcException)` for boundary translation.
 - **Unary Call Extensions**: `ExecuteResultAsync` extensions for `AsyncUnaryCall<TResponse>`.
 
 ### 3.13 `EricksonLopez.Result.Analyzers`
@@ -155,21 +155,17 @@ graph TD
 
 ## 4. Performance & Allocation Benchmarks
 
-BenchmarkDotNet measurements executed under .NET 10.0 (x64, RyuJIT):
+Committed BenchmarkDotNet v0.15.8 measurements executed under `.NET 10.0.12` (Ubuntu 24.04.5 LTS, AMD EPYC 7763 2.45GHz, X64 RyuJIT x86-64-v3) from `benchmarks/results/results/`:
 
 | Scenario | Operation | Mean Latency | Allocated Bytes |
 |---|---|---:|---:|
-| **Happy Path Creation** | `Result<int>.Success(42)` | `0.31 ns` | **0 B** |
-| **Monadic Binding (3 steps)** | `r.Bind(f1).Bind(f2).Map(f3)` | `1.42 ns` | **0 B** |
-| **Closure-Free Tap** | `r.TapOnSuccess(state, static (s, v) => ...)` | `0.85 ns` | **0 B** |
-| **Compound ValidateAll (5 rules)** | `Result.ValidateAll(rules)` (All Pass) | `3.10 ns` | **0 B** |
-| **Failure Creation** | `Result<int>.Failure(Error.NotFound(...))` | `4.20 ns` | **~80 B** (single Error instance) |
-| **Exception Flow Baseline** | `throw new DomainException(...)` | `4,850.00 ns` | **1,520 B** + StackTrace Capture |
+| **Happy Path Creation** | `Result<int>.Success(42)` (`Success_Int`) | `0.0000 ns` | **0 B** |
+| **Monadic Map (TState)** | `Map_Success_TState` | `1.2053 ns` | **0 B** |
+| **Monadic Bind (TState)** | `Bind_Success_TState` | `4.7037 ns` | **0 B** |
+| **Compound ValidateAll (4 rules)** | `ValidateAll_AllSuccess` (`FieldCount=4`) | `12.33 ns` | **0 B** |
+| **Failure Creation** | `ErrorBenchmarks.Factory_Failure` | `23.38 ns` | **104 B** (single `Error` instance) |
 
-> **Throughput Impact**: `EricksonLopez.Result` executes happy path workflows over **15,000x faster** than exception-based control flow while eliminating all heap allocation.
-> 
-> **Derivation**: Happy Path Creation latency (`0.31 ns`) vs Exception Flow Baseline (`4,850 ns`): `4,850 / 0.31 ≈ 15,645x`. Rounded conservatively to 15,000x.
-> Note: The `0.31 ns` figure represents a full single-step monadic happy path (struct creation + state check) measured in isolation. For bare struct construction only, see `ResultConstructionBenchmarks` in `benchmarks/results/results/` (`Success(42) = 0.0032 ns`); that ratio is even higher.
+> See [Performance Optimization & Benchmarks Guide](performance.md) and `benchmarks/results/baseline.json` (`231` committed benchmark measurements) for full suite breakdowns across construction, monadic pipelines, validation, error builders, and JSON serialization.
 
 ---
 
@@ -183,4 +179,4 @@ BenchmarkDotNet measurements executed under .NET 10.0 (x64, RyuJIT):
 
 ## 6. Audit Conclusion
 
-`EricksonLopez.Result` satisfies all architectural and governance criteria for modern .NET 8 / 9 / 10 cloud-native applications. It combines zero-allocation execution profiles with state-of-the-art developer ergonomics and full Native AOT compatibility.
+`EricksonLopez.Result` satisfies all architectural and governance criteria for `.NET 10.0 LTS` cloud-native applications (`net10.0` runtime packages plus `netstandard2.0` Roslyn analyzers and source generators). It combines zero-allocation execution profiles with ergonomic railway-oriented APIs and verified Native AOT compatibility across its core and primary adapters.

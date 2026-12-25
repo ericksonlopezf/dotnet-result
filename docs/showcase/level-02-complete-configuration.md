@@ -19,10 +19,16 @@ public sealed class Error : IEquatable<Error>
     public ErrorRetryability Retryability { get; }
     public string? TraceId { get; }
     public string? CorrelationId { get; }
-    public IReadOnlyList<Error>? InnerErrors { get; }
-    public IReadOnlyDictionary<string, object>? Metadata { get; }
+    public ImmutableArray<Error> InnerErrors { get; }
+    public IReadOnlyDictionary<string, object> Metadata { get; }
+    public string Category { get; }
+    public bool IsRetryable { get; }
+    public TimeSpan? RetryAfter { get; }
+    public DateTimeOffset? Timestamp { get; }
 }
 ```
+
+> Use `Error.Sentinel(...)` for `static readonly Error` definitions to prevent ambient `Activity.Current` capture, `Error.EntityNotFound<TKey>(entityName, key)` for canonical lookup failures, and `ErrorEnumStrings` for allocation-free enum-to-string conversions.
 
 ---
 
@@ -102,7 +108,7 @@ Attach non-intrusive logging, metrics, or auditing hooks to the pipeline without
 Result<Order> result = ProcessOrder()
     .TapOnSuccess(order => _logger.LogInformation("Order {Id} processed successfully", order.Id))
     .TapOnFailure(error => _logger.LogWarning("Order processing failed: [{Code}] {Desc}", error.Code, error.Description))
-    .Inspect(r => _metrics.RecordOutcome(r.IsSuccess));
+    .Inspect(r => ResultMetrics.StaticTrackSuccess($"Order.{r.IsSuccess}"));
 ```
 
 ---

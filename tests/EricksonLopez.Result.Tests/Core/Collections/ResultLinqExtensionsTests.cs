@@ -33,7 +33,7 @@ public class ResultLinqExtensionsTests : ResultExtensionsTestsBase
         Result<int> uninitialized = default;
         var ex = Assert.Throws<InvalidOperationException>(() =>
             uninitialized.Select(x => x * 2));
-        ex.Message.Should().Contain("Cannot use LINQ Select on an uninitialized default Result<TSource>");
+        ex.Message.Should().Be("Cannot use LINQ Select on an uninitialized default Result<TSource>. Always construct Result<TSource> via Result.Success(value) or Result.Failure(error).");
     }
 
     [Fact]
@@ -72,7 +72,10 @@ public class ResultLinqExtensionsTests : ResultExtensionsTestsBase
         Result<int> uninitialized = default;
         var ex = Assert.Throws<InvalidOperationException>(() =>
             uninitialized.SelectMany(x => Result.Success(x), (x, y) => x + y));
-        ex.Message.Should().Contain("Cannot use LINQ SelectMany on an uninitialized default Result<TSource>");
+        ex.Message.Should().Be("Cannot use LINQ SelectMany on an uninitialized default Result<TSource>. Always construct Result<TSource> via Result.Success(value) or Result.Failure(error).");
+
+        Assert.Throws<InvalidOperationException>(() =>
+            Result.Success(10).SelectMany(_ => default(Result<int>), (x, y) => x + y));
     }
 
     [Fact]
@@ -113,8 +116,34 @@ public class ResultLinqExtensionsTests : ResultExtensionsTestsBase
         Result<int> uninitialized = default;
         var ex = Assert.Throws<InvalidOperationException>(() =>
             uninitialized.Where(x => x > 0));
-        ex.Message.Should().Contain("Cannot use LINQ Where on an uninitialized default Result<TSource>");
+        ex.Message.Should().Be("Cannot use LINQ Where on an uninitialized default Result<TSource>. Always construct Result<TSource> via Result.Success(value) or Result.Failure(error).");
+    }
+
+    [Fact]
+    public void Select_SelectMany_Where_WhenDelegateIsNull_ThrowArgumentNullExceptionRegardlessOfState()
+    {
+        var success = Result.Success(10);
+        var failure = Result.Failure<int>(TestError);
+        Result<int> uninitialized = default;
+
+        Assert.Throws<ArgumentNullException>("selector", () => _ = success.Select<int, int>(null!));
+        Assert.Throws<ArgumentNullException>("selector", () => _ = failure.Select<int, int>(null!));
+        Assert.Throws<ArgumentNullException>("selector", () => _ = uninitialized.Select<int, int>(null!));
+
+        Assert.Throws<ArgumentNullException>("collectionSelector", () => _ = success.SelectMany<int, int, int>(null!, (a, b) => a + b));
+        Assert.Throws<ArgumentNullException>("collectionSelector", () => _ = failure.SelectMany<int, int, int>(null!, (a, b) => a + b));
+        Assert.Throws<ArgumentNullException>("collectionSelector", () => _ = uninitialized.SelectMany<int, int, int>(null!, (a, b) => a + b));
+
+        Assert.Throws<ArgumentNullException>("resultSelector", () => _ = success.SelectMany<int, int, int>(x => Result.Success(x), null!));
+        Assert.Throws<ArgumentNullException>("resultSelector", () => _ = success.SelectMany<int, int, int>(_ => Result.Failure<int>(TestError), null!));
+        Assert.Throws<ArgumentNullException>("resultSelector", () => _ = failure.SelectMany<int, int, int>(x => Result.Success(x), null!));
+        Assert.Throws<ArgumentNullException>("resultSelector", () => _ = uninitialized.SelectMany<int, int, int>(x => Result.Success(x), null!));
+
+        Assert.Throws<ArgumentNullException>("predicate", () => _ = success.Where(null!));
+        Assert.Throws<ArgumentNullException>("predicate", () => _ = failure.Where(null!));
+        Assert.Throws<ArgumentNullException>("predicate", () => _ = uninitialized.Where(null!));
     }
 }
+
 
 

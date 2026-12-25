@@ -1,48 +1,7 @@
 # Copyright © Erickson Lopez. MIT License.
 name: Mutation Testing (Stryker)
 
-# ─── Purpose ─────────────────────────────────────────────────────────────────
-# Runs Stryker.NET mutation testing across EricksonLopez.Result packages:
-#   • Core Library (EricksonLopez.Result)
-#   • Generic (EricksonLopez.Result.Generic)
-#   • Maybe (EricksonLopez.Result.Maybe)
-#   • AspNetCore (EricksonLopez.Result.AspNetCore)
-#   • FluentValidation (EricksonLopez.Result.FluentValidation)
-#   • MediatR (EricksonLopez.Result.MediatR)
-#   • OpenApi (EricksonLopez.Result.OpenApi)
-#   • OpenTelemetry (EricksonLopez.Result.OpenTelemetry)
-#   • Serialization (EricksonLopez.Result.Serialization)
-#   • Serialization Generators (EricksonLopez.Result.Serialization.Generators)
-#   • Analyzers (EricksonLopez.Result.Analyzers)
-#   • Testing Harness (EricksonLopez.Result.Testing)
-#   • Testing NUnit Adapter (EricksonLopez.Result.Testing.NUnit)
-#   • Testing XUnit Adapter (EricksonLopez.Result.Testing.XUnit)
-#   • Domain Errors Generators (EricksonLopez.Result.DomainErrors.Generators)
-#   • Entity Framework Core (EricksonLopez.Result.EntityFrameworkCore)
-#   • Polly (EricksonLopez.Result.Polly)
-#   • MassTransit (EricksonLopez.Result.MassTransit)
-#   • Dapr (EricksonLopez.Result.Dapr)
-#   • Grpc (EricksonLopez.Result.Grpc)
-#
-# Threshold policy (single source of truth defined in stryker-*.json):
-#   • high  (≥100%) — ✅ HIGH
-#   • low   (≥ 98%) — 🟡 LOW
-#   • warn  (≥ 95%) — 🟠 WARNING (approaching break threshold)
-#   • break (< 95%) — ❌ FAILED (Stryker exits with non-zero code)
-#
-# Execution Strategy:
-#   • In Pull Requests: Dynamically detects changed packages via scripts/detect-affected-projects.ps1
-#     running Stryker ONLY against affected packages (skips if docs-only).
-#   • On main, release, or schedule: Runs all 20 packages in parallel to guarantee complete evidence.
-# ─────────────────────────────────────────────────────────────────────────────
-
 on:
-  push:
-    branches: [ main ]
-    paths:
-      - "src/**"
-      - "tests/**"
-      - "stryker-*.json"
   workflow_dispatch:
     inputs:
       mutation-level:
@@ -59,6 +18,11 @@ on:
         required: false
         default: true
         type: boolean
+      base-ref:
+        description: "Git base reference for incremental change detection when run-all is false"
+        required: false
+        default: "origin/main"
+        type: string
   workflow_call:
     inputs:
       mutation-level:
@@ -81,7 +45,6 @@ on:
         required: false
         default: "HEAD"
         type: string
-  # Weekly scheduled execution (Monday 04:00 UTC) to catch regressions early
   schedule:
     - cron: "0 4 * * 1"
 
@@ -92,15 +55,18 @@ concurrency:
 env:
   DOTNET_NOLOGO: true
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+  STRYKER_MUTATION_RUN: true
+  StrykerMutationRun: true
 
 permissions:
   contents: read
 
 jobs:
-  # ─── Job 1: Detect Affected Packages (Targeted PR Optimization) ─────────────
   detect-changes:
     name: Detect Affected Packages
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     outputs:
       has_code_changes: ${{ steps.detect.outputs.has_code_changes }}
       has_affected_packages: ${{ steps.detect.outputs.has_affected_packages }}
@@ -108,53 +74,57 @@ jobs:
       matrix: ${{ steps.detect.outputs.matrix }}
     steps:
       - name: Checkout Code
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
       - name: Run Package Detection
         id: detect
         shell: pwsh
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref }}
+          BEFORE_SHA: ${{ github.event.before }}
+          INPUT_RUN_ALL: ${{ inputs.run-all }}
+          INPUT_BASE_REF: ${{ inputs.base-ref }}
+          INPUT_HEAD_REF: ${{ inputs.head-ref }}
         run: |
-          $isScheduled = "${{ github.event_name == 'schedule' }}"
-          $isDispatch = "${{ github.event_name == 'workflow_dispatch' }}"
-          $forceRunAll = "${{ inputs.run-all }}" -eq "true" -or $isScheduled -eq "true" -or ($isDispatch -eq "true" -and "${{ inputs.run-all }}" -ne "false")
-          $forceRunAllStr = if ($forceRunAll) { "true" } else { "false" }
+          $isScheduled = ($env:EVENT_NAME -eq 'schedule')
+          $isDispatch  = ($env:EVENT_NAME -eq 'workflow_dispatch')
+          $forceRunAll = ($env:INPUT_RUN_ALL -eq 'true') -or $isScheduled -or ($isDispatch -and $env:INPUT_RUN_ALL -ne 'false')
+          $forceRunAllStr = if ($forceRunAll) { 'true' } else { 'false' }
 
-          Write-Host "Running detect-affected-projects with RunAllMode: $forceRunAllStr"
+          $baseRef = if (-not [string]::IsNullOrWhiteSpace($env:INPUT_BASE_REF)) {
+            $env:INPUT_BASE_REF
+          } elseif ($env:EVENT_NAME -eq 'push' -and -not [string]::IsNullOrWhiteSpace($env:BEFORE_SHA) -and $env:BEFORE_SHA -notmatch '^0+$') {
+            $env:BEFORE_SHA
+          } else {
+            'origin/main'
+          }
+          $headRef = if (-not [string]::IsNullOrWhiteSpace($env:INPUT_HEAD_REF)) { $env:INPUT_HEAD_REF } else { 'HEAD' }
+
+          Write-Host "Running detect-affected-projects with RunAllMode: $forceRunAllStr (BaseRef=$baseRef, HeadRef=$headRef)"
           ./scripts/detect-affected-projects.ps1 `
-            -BaseRef "${{ inputs.base-ref || 'origin/main' }}" `
-            -HeadRef "${{ inputs.head-ref || 'HEAD' }}" `
-            -RunAllMode "$forceRunAllStr"
+            -BaseRef $baseRef `
+            -HeadRef $headRef `
+            -RunAllMode $forceRunAllStr
 
-  # ─── Job 2: Stryker Mutation Testing (Dynamic Matrix) ──────────────────────
-  # Package Configuration Manifest (1:1 per-package synchronization):
-  #   • Core: stryker-config.json
-  #   • Generic: stryker-generic-config.json
-  #   • Maybe: stryker-maybe-config.json
-  #   • AspNetCore: stryker-aspnetcore-config.json
-  #   • FluentValidation: stryker-fluentvalidation-config.json
-  #   • MediatR: stryker-mediatr-config.json
-  #   • OpenApi: stryker-openapi-config.json
-  #   • OpenTelemetry: stryker-opentelemetry-config.json
-  #   • Serialization: stryker-serialization-config.json
-  #   • SerializationGenerators: stryker-serialization-generators-config.json
-  #   • Analyzers: stryker-analyzers-config.json
-  #   • Testing: stryker-testing-config.json
-  #   • TestingNUnit: stryker-testing-nunit-config.json
-  #   • TestingXUnit: stryker-testing-xunit-config.json
-  #   • DomainErrorsGenerators: stryker-domainerrors-generators-config.json
-  #   • EntityFrameworkCore: stryker-efcore-config.json
-  #   • Polly: stryker-polly-config.json
-  #   • MassTransit: stryker-masstransit-config.json
-  #   • Dapr: stryker-dapr-config.json
-  #   • Grpc: stryker-grpc-config.json
+  # ─── Job 2: Stryker Mutation Testing (Dynamic Matrix across 20 profiles) ───
+  # Profiles: stryker-config.json, stryker-generic-config.json, stryker-maybe-config.json,
+  # stryker-aspnetcore-config.json, stryker-fluentvalidation-config.json, stryker-mediatr-config.json,
+  # stryker-openapi-config.json, stryker-opentelemetry-config.json, stryker-serialization-config.json,
+  # stryker-serialization-generators-config.json, stryker-analyzers-config.json, stryker-testing-config.json,
+  # stryker-testing-nunit-config.json, stryker-testing-xunit-config.json,
+  # stryker-domainerrors-generators-config.json, stryker-efcore-config.json, stryker-polly-config.json,
+  # stryker-masstransit-config.json, stryker-dapr-config.json, stryker-grpc-config.json
   mutation-test:
     name: Stryker — ${{ matrix.name }}
     runs-on: ubuntu-latest
     needs: detect-changes
     if: needs.detect-changes.outputs.has_affected_packages == 'true'
     timeout-minutes: 480
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
@@ -162,20 +132,16 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          dotnet-version: "10.0.x"
+          dotnet-version: |
+            10.0.x
 
-      - name: Restore Strong Name key
-        env:
-          SNK_KEY: ${{ secrets.SNK_KEY }}
-        run: |
-          if [ -n "$SNK_KEY" ]; then
-            echo "$SNK_KEY" | tr -d '\n\r ' | base64 --decode > EricksonLopez.Result.snk
-          fi
+      - name: Restore Pinned CLI Tools
+        run: dotnet tool restore
 
       - name: Restore dependencies
         run: dotnet restore EricksonLopez.Result.slnx
@@ -183,20 +149,30 @@ jobs:
       - name: Build (Release)
         run: dotnet build EricksonLopez.Result.slnx --no-restore --configuration Release
 
-      - name: Install Stryker
-        run: dotnet tool install --global dotnet-stryker
-
       - name: Run Stryker (${{ matrix.name }})
         id: stryker
+        env:
+          MATRIX_CONFIG: ${{ matrix.config }}
+          MATRIX_TEST_DIR: ${{ matrix.test-dir }}
+          MATRIX_OUTPUT: ${{ matrix.output-dir }}
+          INPUT_LEVEL: ${{ inputs.mutation-level || 'Standard' }}
+          STRYKER_MUTATION_RUN: "true"
+          StrykerMutationRun: "true"
         run: |
+          LEVEL="${INPUT_LEVEL:-Standard}"
+          case "$LEVEL" in
+            Basic|Standard|Advanced) ;;
+            *) echo "::error::Invalid mutation-level '$LEVEL'"; exit 1 ;;
+          esac
           set +e
-          dotnet stryker \
-            --config-file ${{ matrix.config }} \
-            --mutation-level ${{ inputs.mutation-level || 'Standard' }} \
-            --output ${{ matrix.output-dir }}
+          pushd "$MATRIX_TEST_DIR" > /dev/null
+          dotnet tool run dotnet-stryker \
+            --config-file "$GITHUB_WORKSPACE/$MATRIX_CONFIG" \
+            --mutation-level "$LEVEL" \
+            --output "$GITHUB_WORKSPACE/$MATRIX_OUTPUT"
           STRYKER_EXIT_CODE=$?
-          echo "exit_code=$STRYKER_EXIT_CODE" >> $GITHUB_OUTPUT
-          echo "Stryker finished with exit code: $STRYKER_EXIT_CODE"
+          popd > /dev/null
+          echo "exit_code=$STRYKER_EXIT_CODE" >> "$GITHUB_OUTPUT"
           if [ $STRYKER_EXIT_CODE -ne 0 ] && [ $STRYKER_EXIT_CODE -ne 2 ]; then
             echo "::error::Stryker execution failed fatally with exit code $STRYKER_EXIT_CODE"
             exit $STRYKER_EXIT_CODE
@@ -205,47 +181,57 @@ jobs:
 
       - name: Upload Stryker report (${{ matrix.name }})
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: ${{ matrix.artifact-name }}-${{ github.run_id }}
           path: ${{ matrix.output-dir }}/
           retention-days: 30
 
-      # ─── Extract and report mutation score ───────────────────────────────
       - name: Extract and report mutation score (${{ matrix.name }})
         id: report
         if: always()
-        run: node scripts/record-stryker-result.js "${{ matrix.output-dir }}" "${{ matrix.name }}" "${{ matrix.config }}"
+        env:
+          MATRIX_OUTPUT: ${{ matrix.output-dir }}
+          MATRIX_NAME: ${{ matrix.name }}
+          MATRIX_CONFIG: ${{ matrix.config }}
+        run: node scripts/record-stryker-result.js "$MATRIX_OUTPUT" "$MATRIX_NAME" "$MATRIX_CONFIG"
 
       - name: Upload summary JSON (${{ matrix.name }})
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: stryker-summary-${{ matrix.name }}
           path: StrykerOutput/summary-${{ matrix.name }}.json
           retention-days: 30
 
-  # ─── Job 3: Consolidated Gate Aggregation & Commit Status ───────────────────
+      - name: Enforce Stryker Gate (${{ matrix.name }})
+        if: always()
+        env:
+          PASSED_GATE: ${{ steps.report.outputs.passed_gate }}
+          STRYKER_EXIT: ${{ steps.stryker.outputs.exit_code }}
+        run: |
+          if [ "$PASSED_GATE" != "true" ]; then
+            echo "::error::Stryker mutation gate failed for ${{ matrix.name }} (exit=$STRYKER_EXIT)"
+            exit 1
+          fi
+
   mutation-gate-summary:
     name: Consolidated Quality Gate & Commit Status
     runs-on: ubuntu-latest
     needs: [detect-changes, mutation-test]
     if: always()
     permissions:
-      contents: write
+      contents: read
       statuses: write
       actions: read
 
     steps:
       - name: Checkout
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with:
-          fetch-depth: 0
-          token: ${{ secrets.GITHUB_TOKEN }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Download all summary artifacts
         if: needs.detect-changes.outputs.has_affected_packages == 'true'
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: stryker-summary-*
           path: ./all-summaries
@@ -253,67 +239,57 @@ jobs:
 
       - name: Evaluate Consolidated Mutation Quality Gate
         id: eval-gate
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
+        env:
+          HAS_AFFECTED: ${{ needs.detect-changes.outputs.has_affected_packages }}
+          EXPECTED_COUNT: ${{ needs.detect-changes.outputs.affected_count }}
+          MATRIX_RESULT: ${{ needs.mutation-test.result }}
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
             const fs = require('fs');
             const path = require('path');
 
-            const hasAffected = '${{ needs.detect-changes.outputs.has_affected_packages }}' === 'true';
+            const hasAffected = process.env.HAS_AFFECTED === 'true';
+            const expectedCount = Number.parseInt(process.env.EXPECTED_COUNT || '0', 10);
+            const matrixResult = process.env.MATRIX_RESULT || '';
+
             if (!hasAffected) {
-              console.log('ℹ️ No packages affected by this commit/PR (docs or non-code diff). Quality gate skipped with SUCCESS.');
-              let md = `\n# 🛡️ Consolidated Stryker Mutation Testing Gate\n\n`;
-              md += `| Status | Reason |\n`;
-              md += `|--------|--------|\n`;
-              md += `| ⏭️ **SKIPPED (SUCCESS)** | No production C# code or tests were modified in this PR/commit. |\n\n`;
-              md += `**Gate Verdict**: ✅ PASSED (No affected packages)\n`;
-
-              const summaryPath = process.env.GITHUB_STEP_SUMMARY;
-              if (summaryPath && fs.existsSync(path.dirname(summaryPath))) {
-                fs.appendFileSync(summaryPath, md, 'utf8');
-              }
-
-              // Post GitHub Commit Status
-              const targetSha = context.sha;
-              try {
-                await github.rest.repos.createCommitStatus({
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
-                  sha: targetSha,
-                  state: 'success',
-                  context: 'mutation-testing/stryker',
-                  description: 'Skipped - No packages affected by changes',
-                  target_url: `https://github.com/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`
-                });
-                console.log('✅ Successfully created commit status mutation-testing/stryker (Skipped/Success)');
-              } catch (err) {
-                console.error('⚠️ Failed to create commit status:', err.message);
-              }
+              console.log('No packages affected by this PR/commit. Skipping commit status forgery on main.');
               return;
             }
 
             const summariesDir = path.join(process.cwd(), 'all-summaries');
-            let summaryFiles = [];
-            if (fs.existsSync(summariesDir)) {
-              summaryFiles = fs.readdirSync(summariesDir).filter(f => f.startsWith('summary-') && f.endsWith('.json'));
+            function findSummaryFiles(dir) {
+              let results = [];
+              if (!fs.existsSync(dir)) return results;
+              for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+                const fullPath = path.join(dir, entry.name);
+                if (entry.isDirectory()) {
+                  results = results.concat(findSummaryFiles(fullPath));
+                } else if (entry.isFile() && entry.name.startsWith('summary-') && entry.name.endsWith('.json')) {
+                  results.push(fullPath);
+                }
+              }
+              return results;
             }
 
+            const summaryFiles = findSummaryFiles(summariesDir);
             console.log(`Found ${summaryFiles.length} summary files in ${summariesDir}`);
 
             const packages = [];
             let totalKilled = 0;
             let totalMutants = 0;
-            let allPassed = summaryFiles.length > 0;
+            let allPassed = (matrixResult === 'success') && summaryFiles.length > 0 && summaryFiles.length >= expectedCount;
             let breakThreshold = 95;
 
             for (const file of summaryFiles) {
               try {
-                const data = JSON.parse(fs.readFileSync(path.join(summariesDir, file), 'utf8'));
+                const data = JSON.parse(fs.readFileSync(file, 'utf8'));
                 packages.push(data);
-                totalKilled += data.mutants_killed || data.killed || 0;
-                totalMutants += data.total_mutants || data.total || 0;
-                if (!data.passed_break && !data.passed) {
+                totalKilled += data.mutants_killed ?? data.killed ?? 0;
+                totalMutants += data.total_mutants ?? data.total ?? 0;
+                const pkgPassed = Boolean(data.passed_break || data.passed || data.passed_gate);
+                if (!pkgPassed) {
                   allPassed = false;
                 }
                 if (data.threshold_break || data.break) {
@@ -325,15 +301,15 @@ jobs:
               }
             }
 
-            const overallScore = totalMutants > 0 ? ((totalKilled / totalMutants) * 100).toFixed(2) : "0.00";
+            const overallScore = totalMutants > 0 ? ((totalKilled / totalMutants) * 100).toFixed(2) : (packages.length > 0 ? "100.00" : "0.00");
             const numScore = parseFloat(overallScore);
 
             let statusLabel = '❌ FAILED';
-            if (allPassed && totalMutants > 0 && numScore >= 100) {
+            if (allPassed && numScore >= 100) {
               statusLabel = '✅ HIGH';
-            } else if (allPassed && totalMutants > 0 && numScore >= 98) {
+            } else if (allPassed && numScore >= 98) {
               statusLabel = '🟡 LOW';
-            } else if (allPassed && totalMutants > 0 && numScore >= breakThreshold) {
+            } else if (allPassed && numScore >= breakThreshold) {
               statusLabel = '🟠 WARNING';
             } else {
               statusLabel = '❌ FAILED';
@@ -341,48 +317,18 @@ jobs:
             }
 
             console.log(`Consolidated Score: ${overallScore}%`);
-            const execDate = new Date().toISOString();
+            console.log(`Overall Status   : ${statusLabel}`);
+            console.log(`Passed Gate      : ${allPassed}`);
 
-            // Append Consolidated Summary Table to Step Summary
-            let md = `\n# 🛡️ Consolidated Stryker Mutation Testing Gate\n\n`;
-            md += `| Metric | Value |\n`;
-            md += `|--------|-------|\n`;
-            md += `| **Overall Mutation Score** | **${overallScore}%** |\n`;
-            md += `| **Mutants Killed** | ${totalKilled} |\n`;
-            md += `| **Total Mutants** | ${totalMutants} |\n`;
-            md += `| **Threshold High** | ≥100% |\n`;
-            md += `| **Threshold Low** | ≥98% |\n`;
-            md += `| **Threshold Break** | ≥${breakThreshold}% |\n`;
-            md += `| **Overall Status** | ${statusLabel} |\n`;
-            md += `| **Commit SHA** | \`${context.sha.substring(0, 7)}\` (\`${context.sha}\`) |\n`;
-            md += `| **Execution Date** | ${execDate} |\n\n`;
-
-            md += `### Package Breakdown\n\n`;
-            md += `| Package | Score | Killed / Total | Status |\n`;
-            md += `|---------|-------|----------------|--------|\n`;
-            for (const p of packages) {
-              md += `| **${p.package}** | **${p.mutation_score || p.score}%** | ${p.mutants_killed || p.killed}/${p.total_mutants || p.total} | ${p.status} |\n`;
-            }
-            md += `| **OVERALL** | **${overallScore}%** | **${totalKilled}/${totalMutants}** | **${statusLabel}** |\n\n`;
-            md += `**Gate Verdict**: ${allPassed ? '✅ PASSED' : '❌ FAILED'} (Break Threshold: ≥${breakThreshold}%)\n`;
-
-            const summaryPath = process.env.GITHUB_STEP_SUMMARY;
-            if (summaryPath && fs.existsSync(path.dirname(summaryPath))) {
-              fs.appendFileSync(summaryPath, md, 'utf8');
-            }
-
-            // Post GitHub Commit Status
-            const targetSha = context.sha;
             const state = allPassed ? 'success' : 'failure';
-            const description = `Score: ${overallScore}% (${packages.filter(p => p.passed_break || p.passed).length}/${packages.length} packages >= ${breakThreshold}%) - ${statusLabel}`;
-
-            console.log(`Publishing commit status for ${targetSha}: state=${state}, description="${description}"`);
+            const passedCount = packages.filter(p => Boolean(p.passed_break || p.passed || p.passed_gate)).length;
+            const description = `Score: ${overallScore}% (${passedCount}/${expectedCount} packages >= ${breakThreshold}%) - ${statusLabel}`;
 
             try {
               await github.rest.repos.createCommitStatus({
                 owner: context.repo.owner,
                 repo: context.repo.repo,
-                sha: targetSha,
+                sha: context.sha,
                 state: state,
                 context: 'mutation-testing/stryker',
                 description: description.substring(0, 140),
@@ -393,38 +339,6 @@ jobs:
               console.error('⚠️ Failed to create commit status:', err.message);
             }
 
-            // Update README.md badge only on main when full suite (all 20 packages) passed
-            if (allPassed && context.ref === 'refs/heads/main' && packages.length >= 20) {
-              const roundedScore = Math.ceil(parseFloat(overallScore));
-              const badgeColor = roundedScore >= 98 ? 'brightgreen' : (roundedScore >= 90 ? 'green' : 'yellow');
-              const readmePath = 'README.md';
-              if (fs.existsSync(readmePath)) {
-                const readme = fs.readFileSync(readmePath, 'utf8');
-                const updatedReadme = readme.replace(
-                  /(img\.shields\.io\/badge\/Mutation_Score-)[^?-]+-[a-z]+(\?[^)\s]*)/g,
-                  (m, p1, p2) => `${p1}${roundedScore}%25-${badgeColor}${p2}`
-                );
-
-                if (updatedReadme !== readme) {
-                  fs.writeFileSync(readmePath, updatedReadme, 'utf8');
-                  console.log(`📝 Updated README.md with Mutation Score: ${roundedScore}%`);
-                  try {
-                    const { execSync } = require('child_process');
-                    execSync('git config user.name "github-actions[bot]"', { stdio: 'inherit' });
-                    execSync('git config user.email "github-actions[bot]@users.noreply.github.com"', { stdio: 'inherit' });
-                    execSync('git add README.md', { stdio: 'inherit' });
-                    execSync(`git commit -m "docs: update mutation score badge to ${roundedScore}% [skip ci]"`, { stdio: 'inherit' });
-                    execSync('git push origin HEAD:main', { stdio: 'inherit' });
-                    console.log(`🚀 Successfully committed and pushed README.md mutation score badge (${roundedScore}%)`);
-                  } catch (gitErr) {
-                    console.error('⚠️ Could not push README update:', gitErr.message);
-                  }
-                } else {
-                  console.log(`ℹ️ README.md already contains mutation score badge for ${roundedScore}%`);
-                }
-              }
-            }
-
             if (!allPassed) {
-              core.setFailed(`Consolidated Stryker Mutation Testing Gate failed: score=${overallScore}%, passed=${allPassed}`);
+              core.setFailed(`Consolidated Stryker Gate failed: score=${overallScore}%, summaries=${summaryFiles.length}/${expectedCount}, matrixResult=${matrixResult}`);
             }

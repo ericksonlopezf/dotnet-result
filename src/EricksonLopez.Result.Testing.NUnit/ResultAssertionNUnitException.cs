@@ -7,7 +7,7 @@ namespace EricksonLopez.Result.Testing.NUnit;
 
 /// <summary>
 /// Represents an exception thrown when a Result assertion fails, using NUnit's <see cref="AssertionException"/>
-/// as the base class so that failures appear as <b>Failed</b> in NUnit's
+/// as the base class so that failures appear as Failed in NUnit's
 /// test output — producing clean assertion messages.
 /// </summary>
 public sealed class ResultAssertionNUnitException : AssertionException

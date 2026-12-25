@@ -3,10 +3,10 @@
   <PropertyGroup>
     <!-- Multi-target so BenchmarkDotNet can spawn worker processes for each TFM.
          net10.0 is required for RuntimeMoniker.Net100 in BDN 0.15.x.
-         net8.0 is included for cross-version comparison when installed. -->
-    <TargetFrameworks>net8.0;net9.0;net10.0</TargetFrameworks>
+         Pure net10.0 LTS benchmark suite. -->
+    <TargetFramework>net10.0</TargetFramework>
     <OutputType>Exe</OutputType>
-    <LangVersion>latest</LangVersion>
+    <LangVersion>14.0</LangVersion>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
     <!-- Benchmarks are not AOT-compatible due to BenchmarkDotNet internals -->
@@ -24,6 +24,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\EricksonLopez.Result\EricksonLopez.Result.csproj" />
+    <ProjectReference Include="..\..\src\EricksonLopez.Result.Maybe\EricksonLopez.Result.Maybe.csproj" />
     <ProjectReference Include="..\..\src\EricksonLopez.Result.Serialization\EricksonLopez.Result.Serialization.csproj" />
     <ProjectReference Include="..\..\src\EricksonLopez.Result.MediatR\EricksonLopez.Result.MediatR.csproj" />
   </ItemGroup>

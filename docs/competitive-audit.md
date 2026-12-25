@@ -1,6 +1,6 @@
 # Competitive Audit & Market Analysis — EricksonLopez.Result v3
 
-> **Document Version:** 3.0.0 | **Ecosystem:** `EricksonLopez.Result v3.0.0` | **Audited Baseline:** Q3 2026 (.NET 10 Ecosystem)
+> **Document Version:** 4.0.0 | **Ecosystem:** `EricksonLopez.Result v4.0.0` | **Audited Baseline:** Q4 2026 (.NET 10 Ecosystem)
 
 ---
 
@@ -31,7 +31,7 @@ In the .NET ecosystem, the Result Pattern has evolved through several design gen
 - **Architectural Trade-offs**: Emphasizes simplicity with a fixed enum-based error taxonomy (e.g., `Validation`, `NotFound`, `Conflict`); lacks multi-dimensional error metadata, BCL-native OpenTelemetry tracing, closure-free `TState` monadic combinators, or bundled Roslyn analyzers.
 
 ### 2.4 `Ardalis.Result`
-- **Primary Strengths**: Seamless integration with ASP.NET Core MVC controllers, MediatR pipeline behaviors, and standard Clean Architecture templates.
+- **Primary Strengths**: Direct integration with ASP.NET Core MVC controllers, MediatR pipeline behaviors, and standard Clean Architecture templates.
 - **Architectural Trade-offs**: Focused on controller/mediator boundary status mapping rather than monadic pipelining (`Bind`/`Tap`/`Ensure`); uses a class-based envelope; does not include dedicated compile-time Roslyn analyzers or JSON AOT source generators.
 
 ### 2.5 `LanguageExt`
@@ -55,7 +55,7 @@ In the .NET ecosystem, the Result Pattern has evolved through several design gen
 | **RFC 9457 ProblemDetails Integration** | ✅ Native Minimal APIs | ⚠️ Manual | ⚠️ Manual | ⚠️ Controller | ⚠️ Controller | ❌ None |
 | **Native AOT & Trimming Certified** | ✅ 100% Certified | ⚠️ Warnings | ❌ Incompatible | ✅ Compatible | ⚠️ Warnings | ⚠️ Warnings |
 | **Roslyn Source Generator (JSON AOT)** | ✅ Built-in | ❌ None | ❌ None | ❌ None | ❌ None | ❌ None |
-| **Roslyn Diagnostic Analyzers** | ✅ 13 Analyzers | ❌ None | ❌ None | ❌ None | ❌ None | ❌ None |
+| **Roslyn Diagnostic Analyzers** | ✅ 13 Analyzers + 2 Generators | ❌ None | ❌ None | ❌ None | ❌ None | ❌ None |
 | **Option Type (`Maybe<T>`) Interop** | ✅ Struct Monad | ✅ Struct Monad | ❌ None | ❌ None | ❌ None | ✅ Option Monad |
 | **Strongly-Typed Error (`Result<T, E>`)** | ✅ Supported | ✅ Supported | ❌ None | ❌ None | ❌ None | ✅ Either<R, L> |
 | **Testing Assertion Library** | ✅ Agnostic + xUnit/NUnit | ❌ None | ❌ None | ❌ None | ❌ None | ❌ None |
@@ -64,7 +64,9 @@ In the .NET ecosystem, the Result Pattern has evolved through several design gen
 
 ## 4. Benchmark & Allocation Profiles
 
-Benchmarks executed using `BenchmarkDotNet v0.15.8` (.NET 10.0, x64 RyuJIT):
+Benchmarks executed using `BenchmarkDotNet v0.15.8` (.NET 10.0, x64 RyuJIT; see `benchmarks/EricksonLopez.Result.Benchmarks/ParadigmsBenchmark.cs`).
+
+> **Methodology & Trade-Off Note:** Figures below reflect synthetic micro-benchmarks isolating envelope creation and synchronous monadic chaining (`0 B` on happy paths and pre-allocated static errors; fresh failure construction allocates a single `Error` reference instance on the heap, benchmarked via `ResultT_FreshError`). Peer libraries remain strong choices when their primary design goals (such as full effect systems in `LanguageExt` or rich object-oriented reason trees in `FluentResults`) outweigh hot-path zero-allocation constraints.
 
 ### 4.1 Success Path Creation & Value Retrieval
 

@@ -12,30 +12,6 @@ namespace EricksonLopez.Result.Serialization;
 /// Represents a <see cref="JsonConverter{T}"/> for generic <see cref="Result{T}"/> instances.
 /// </summary>
 /// <typeparam name="T">The result value type.</typeparam>
-/// <remarks>
-/// <para>
-/// Uses manual <see cref="Utf8JsonReader"/> traversal with case-insensitive property matching,
-/// consistent with <see cref="ErrorJsonConverter"/>. The <c>isFailure</c> property is accepted
-/// during deserialization for backward compatibility but is not required.
-/// </para>
-/// <para>
-/// <b>NativeAOT / Trimming — two construction modes:</b>
-/// <list type="number">
-/// <item>
-///   <b>Reflection-based (default):</b> <c>new ResultOfTJsonConverter&lt;MyDto&gt;()</c> — uses
-///   <see cref="JsonSerializer.Deserialize{TValue}(ref Utf8JsonReader, JsonSerializerOptions)"/>.
-///   Requires <c>T</c> to be preserved by trimming and registered in a <see cref="System.Text.Json.Serialization.JsonSerializerContext"/>
-///   for NativeAOT.
-/// </item>
-/// <item>
-///   <b>AOT-safe:</b> <c>new ResultOfTJsonConverter&lt;MyDto&gt;(MyContext.Default.MyDto)</c> — uses
-///   <see cref="JsonSerializer.Deserialize{TValue}(ref Utf8JsonReader, JsonTypeInfo{TValue})"/>.
-///   No reflection, fully compatible with NativeAOT and aggressive trimming. Recommended for
-///   all NativeAOT applications.
-/// </item>
-/// </list>
-/// </para>
-/// </remarks>
 public sealed class ResultOfTJsonConverter<T> : JsonConverter<Result<T>>
 {
     private static readonly ErrorJsonConverter DefaultErrorConverter = new();
@@ -45,7 +21,10 @@ public sealed class ResultOfTJsonConverter<T> : JsonConverter<Result<T>>
     /// Initializes a new instance of the <see cref="ResultOfTJsonConverter{T}"/> class using reflection-based serialization.
     /// </summary>
     /// <remarks>
-    /// For NativeAOT or trimmed applications, use <see cref="ResultOfTJsonConverter{T}(JsonTypeInfo{T})"/> instead.
+    /// This parameterless constructor is incompatible with trimming and Native AOT because deserializing
+    /// and serializing <typeparamref name="T"/> falls back to reflection. Prefer
+    /// <see cref="ResultOfTJsonConverter{T}(JsonTypeInfo{T})"/> or the source-generated converter extensions
+    /// in Native AOT and trimmed applications.
     /// </remarks>
     [RequiresUnreferencedCode(
         "ResultOfTJsonConverter<T>() uses reflection-based JSON serialization which is not trim-safe. " +
@@ -59,32 +38,29 @@ public sealed class ResultOfTJsonConverter<T> : JsonConverter<Result<T>>
     /// <summary>
     /// Initializes a new instance of the <see cref="ResultOfTJsonConverter{T}"/> class using the specified <see cref="JsonTypeInfo{T}"/>.
     /// </summary>
-    /// <param name="typeInfo">
-    /// The compile-time generated type info for <typeparamref name="T"/>, typically obtained from
-    /// a <see cref="System.Text.Json.Serialization.JsonSerializerContext"/> (e.g.,
-    /// <c>MyAppJsonContext.Default.MyDto</c>).
-    /// This overload requires no reflection and is safe for NativeAOT and aggressive trimming.
-    /// </param>
-    /// <exception cref="ArgumentNullException"><paramref name="typeInfo"/> is <see langword="null"/></exception>
-    /// <example>
-    /// <code>
-    /// // Preferred AOT-safe registration:
-    /// options.Converters.Add(new ResultOfTJsonConverter&lt;MyDto&gt;(MyAppJsonContext.Default.MyDto));
-    /// </code>
-    /// </example>
+    /// <param name="typeInfo">The compile-time generated type info for <typeparamref name="T"/>.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="typeInfo"/> is <see langword="null"/>.</exception>
     public ResultOfTJsonConverter(JsonTypeInfo<T> typeInfo)
     {
         ArgumentNullException.ThrowIfNull(typeInfo);
+
         _typeInfo = typeInfo;
     }
 
-    /// <inheritdoc/>
+    /// <summary>
+    /// Reads and converts a JSON object into a <see cref="Result{T}"/> instance.
+    /// </summary>
+    /// <param name="reader">The UTF-8 JSON reader positioned at the start of the object.</param>
+    /// <param name="typeToConvert">The target type to convert.</param>
+    /// <param name="options">Serializer options used when <see cref="JsonTypeInfo{T}"/> was not supplied and for error deserialization.</param>
+    /// <returns>The deserialized <see cref="Result{T}"/> instance.</returns>
+    /// <exception cref="JsonException">The JSON payload is malformed, contradictory, represents an uninitialized state, or omits required fields.</exception>
     [UnconditionalSuppressMessage("ReflectionAnalysis", "IL2026",
-        Justification = "Reflection path: T value deserialization requires the caller to ensure T is preserved. " +
-                        "Use the ResultOfTJsonConverter<T>(JsonTypeInfo<T>) constructor for AOT-safe serialization.")]
+        Justification = "Reflection path is only reachable when constructed via the [RequiresUnreferencedCode]-annotated parameterless constructor; " +
+                        "when constructed via ResultOfTJsonConverter<T>(JsonTypeInfo<T>), _typeInfo is guaranteed non-null.")]
     [UnconditionalSuppressMessage("AOT", "IL3050",
-        Justification = "Reflection path: T value deserialization requires the caller to register T in their JsonSerializerContext for NativeAOT. " +
-                        "Use the ResultOfTJsonConverter<T>(JsonTypeInfo<T>) constructor for AOT-safe serialization.")]
+        Justification = "Reflection path is only reachable when constructed via the [RequiresDynamicCode]-annotated parameterless constructor; " +
+                        "when constructed via ResultOfTJsonConverter<T>(JsonTypeInfo<T>), _typeInfo is guaranteed non-null.")]
     public override Result<T> Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
         if (reader.TokenType != JsonTokenType.StartObject)
@@ -99,34 +75,42 @@ public sealed class ResultOfTJsonConverter<T> : JsonConverter<Result<T>>
         bool hasValue = false;
         Error? error = null;
 
+        bool closedObject = false;
         while (reader.Read())
         {
             if (reader.TokenType == JsonTokenType.EndObject)
             {
+                closedObject = true;
                 break;
+            }
+
+            if (reader.TokenType == JsonTokenType.Comment)
+            {
+                continue;
             }
 
             if (reader.TokenType == JsonTokenType.PropertyName)
             {
                 var propertyName = reader.GetString();
-                reader.Read();
+                if (!ErrorJsonConverter.TryReadNextSignificantToken(ref reader))
+                {
+                    throw new JsonException($"Unexpected end of JSON while reading property '{propertyName}'.");
+                }
 
                 if (string.Equals(propertyName, "isUninitialized", StringComparison.OrdinalIgnoreCase))
                 {
-                    isUninitialized = reader.GetBoolean();
+                    isUninitialized = ReadBoolean(ref reader, "isUninitialized");
                 }
                 else if (string.Equals(propertyName, "isSuccess", StringComparison.OrdinalIgnoreCase))
                 {
-                    isSuccess = reader.GetBoolean();
+                    isSuccess = ReadBoolean(ref reader, "isSuccess");
                 }
                 else if (string.Equals(propertyName, "isFailure", StringComparison.OrdinalIgnoreCase))
                 {
-                    isFailure = reader.GetBoolean();
+                    isFailure = ReadBoolean(ref reader, "isFailure");
                 }
                 else if (string.Equals(propertyName, "value", StringComparison.OrdinalIgnoreCase))
                 {
-                    // Use AOT-safe path when JsonTypeInfo<T> was provided; fall back to options-based
-                    // reflection path when constructed via the parameterless constructor.
                     value = _typeInfo is not null
                         ? JsonSerializer.Deserialize<T>(ref reader, _typeInfo)
                         : JsonSerializer.Deserialize<T>(ref reader, options);
@@ -139,16 +123,31 @@ public sealed class ResultOfTJsonConverter<T> : JsonConverter<Result<T>>
                         error = DefaultErrorConverter.Read(ref reader, typeof(Error), options);
                     }
                 }
-                else
+                else if (!reader.TrySkip())
                 {
-                    reader.Skip();
+                    throw new JsonException($"Unexpected end of JSON while skipping property '{propertyName}'.");
                 }
             }
         }
 
-        if (isUninitialized || (isSuccess == false && isFailure == false && error is null))
+        if (!closedObject)
         {
-            return default;
+            throw new JsonException("Unexpected end of JSON while reading Result<T> object.");
+        }
+
+        if (isUninitialized)
+        {
+            throw new JsonException("Uninitialized Result<T> state ('isUninitialized': true) is not valid in JSON payloads.");
+        }
+
+        if (isSuccess == true && isFailure == true)
+        {
+            throw new JsonException("Contradictory 'isSuccess' and 'isFailure' values in Result<T> JSON.");
+        }
+
+        if (isSuccess == false && isFailure == false)
+        {
+            throw new JsonException("Contradictory 'isSuccess' and 'isFailure' values in Result<T> JSON.");
         }
 
         if (isSuccess is null)
@@ -165,45 +164,61 @@ public sealed class ResultOfTJsonConverter<T> : JsonConverter<Result<T>>
 
         if (isSuccess.Value)
         {
+            if (error is not null)
+            {
+                throw new JsonException("Contradictory Result<T> JSON: 'isSuccess' is true while 'error' is non-null.");
+            }
+
             if (!hasValue)
             {
                 throw new JsonException("Missing required property 'value' in successful Result<T> JSON.");
             }
+
             return Result.Success(value!);
+        }
+
+        if (hasValue && value is not null)
+        {
+            throw new JsonException("Contradictory Result<T> JSON: 'isSuccess' is false while 'value' is non-null.");
         }
 
         return Result.Failure<T>(error ?? Error.Failure("Serialization.Error", "Invalid Result<T> JSON structure: failure without error."));
     }
 
-    /// <inheritdoc/>
+    /// <summary>
+    /// Writes a <see cref="Result{T}"/> instance as JSON.
+    /// </summary>
+    /// <param name="writer">The UTF-8 JSON writer to emit into.</param>
+    /// <param name="value">The <see cref="Result{T}"/> instance to serialize.</param>
+    /// <param name="options">Serializer options used when <see cref="JsonTypeInfo{T}"/> was not supplied and for error serialization.</param>
+    /// <exception cref="JsonException"><paramref name="value"/> is an uninitialized <see langword="default"/> <see cref="Result{T}"/>, or its error exceeds recursion depth limits.</exception>
     [UnconditionalSuppressMessage("ReflectionAnalysis", "IL2026",
-        Justification = "Reflection path: T value serialization requires the caller to ensure T is preserved or registered in their JsonSerializerContext. " +
-                        "Use the ResultOfTJsonConverter<T>(JsonTypeInfo<T>) constructor for AOT-safe serialization.")]
+        Justification = "Reflection path is only reachable when constructed via the [RequiresUnreferencedCode]-annotated parameterless constructor; " +
+                        "when constructed via ResultOfTJsonConverter<T>(JsonTypeInfo<T>), _typeInfo is guaranteed non-null.")]
     [UnconditionalSuppressMessage("AOT", "IL3050",
-        Justification = "Reflection path: T value serialization requires the caller to register T in their JsonSerializerContext for NativeAOT. " +
-                        "Use the ResultOfTJsonConverter<T>(JsonTypeInfo<T>) constructor for AOT-safe serialization.")]
+        Justification = "Reflection path is only reachable when constructed via the [RequiresDynamicCode]-annotated parameterless constructor; " +
+                        "when constructed via ResultOfTJsonConverter<T>(JsonTypeInfo<T>), _typeInfo is guaranteed non-null.")]
     public override void Write(Utf8JsonWriter writer, Result<T> value, JsonSerializerOptions options)
     {
-        writer.WriteStartObject();
         if (value.IsUninitialized)
         {
-            writer.WriteBoolean("isUninitialized", true);
-            writer.WriteBoolean("isSuccess", false);
-            writer.WriteBoolean("isFailure", false);
-            writer.WriteEndObject();
-            return;
+            throw new JsonException("Cannot serialize an uninitialized Result<T>.");
         }
 
+        writer.WriteStartObject();
         writer.WriteBoolean("isSuccess", value.IsSuccess);
         writer.WriteBoolean("isFailure", value.IsFailure);
         if (value.IsSuccess)
         {
             writer.WritePropertyName("value");
-            // Use AOT-safe path when JsonTypeInfo<T> was provided; fall back to options-based reflection path.
             if (_typeInfo is not null)
+            {
                 JsonSerializer.Serialize(writer, value.Value, _typeInfo);
+            }
             else
+            {
                 JsonSerializer.Serialize(writer, value.Value, options);
+            }
         }
         else if (value.IsFailure)
         {
@@ -211,5 +226,15 @@ public sealed class ResultOfTJsonConverter<T> : JsonConverter<Result<T>>
             DefaultErrorConverter.Write(writer, value.Error, options);
         }
         writer.WriteEndObject();
+    }
+
+    private static bool ReadBoolean(ref Utf8JsonReader reader, string propertyName)
+    {
+        if (reader.TokenType != JsonTokenType.True && reader.TokenType != JsonTokenType.False)
+        {
+            throw new JsonException($"Expected boolean token for property '{propertyName}', but found {reader.TokenType}.");
+        }
+
+        return reader.GetBoolean();
     }
 }

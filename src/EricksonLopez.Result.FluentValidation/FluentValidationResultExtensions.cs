@@ -1,5 +1,4 @@
 // Copyright © Erickson Lopez. MIT License.
-// Stryker disable Boolean : ConfigureAwait(false) equivalent mutation
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
@@ -18,17 +17,17 @@ namespace EricksonLopez.Result.FluentValidation;
 /// <para>
 /// Converts validation failures into structured <see cref="Error"/> instances with:
 /// <list type="bullet">
-///   <item><see cref="ErrorType.Validation"/> type</item>
-///   <item>Error code from <see cref="ValidationFailure.ErrorCode"/> (or property name fallback)</item>
-///   <item>Description from <see cref="ValidationFailure.ErrorMessage"/></item>
-///   <item>Inner errors for each individual validation failure</item>
-///   <item>Metadata with property name, attempted value, and severity</item>
+///   <item><description><see cref="ErrorType.Validation"/> type.</description></item>
+///   <item><description>Error code from <see cref="ValidationFailure.ErrorCode"/> (or property name fallback).</description></item>
+///   <item><description>Description from <see cref="ValidationFailure.ErrorMessage"/>.</description></item>
+///   <item><description>Inner errors for each individual validation failure.</description></item>
+///   <item><description>Metadata with property name, attempted value, and severity.</description></item>
 /// </list>
 /// </para>
 /// <para>
-/// <b>? ErrorCode behavior:</b> FluentValidation sets <see cref="ValidationFailure.ErrorCode"/>
-/// to the <i>validator type name</i> by default (e.g., <c>"NotEmptyValidator"</c>,
-/// <c>"GreaterThanValidator"</c>). This does NOT follow the <c>"Domain.Property"</c>
+/// ErrorCode behavior: FluentValidation sets <see cref="ValidationFailure.ErrorCode"/>
+/// to the validator type name by default (for example, <c>"NotEmptyValidator"</c>,
+/// <c>"GreaterThanValidator"</c>). This does not follow the <c>"Domain.Property"</c>
 /// naming convention used by the rest of this library. When using default FluentValidation
 /// validators, the generated error codes will be validator type names, not domain codes.
 /// </para>
@@ -45,7 +44,7 @@ namespace EricksonLopez.Result.FluentValidation;
 /// but still not a fully qualified domain code.
 /// </para>
 /// <para>
-/// <b>Note:</b> <see cref="ValidationFailure.CustomState"/> is not propagated to error
+/// Note: <see cref="ValidationFailure.CustomState"/> is not propagated to error
 /// metadata. Use <c>ValidationFailure.CustomState</c> if you need structured data from
 /// validators and access it before conversion, or set metadata via <c>.WithState()</c>
 /// with a <see cref="Dictionary{TKey,TValue}"/> and
@@ -60,6 +59,7 @@ public static class FluentValidationResultExtensions
     /// </summary>
     /// <param name="validationResult">The FluentValidation result to convert.</param>
     /// <returns>A <see cref="Result"/> representing the validation outcome.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="validationResult"/> is <see langword="null"/>.</exception>
     /// <example>
     /// <code>
     /// var validator = new OrderValidator();
@@ -73,6 +73,7 @@ public static class FluentValidationResultExtensions
     /// </example>
     public static Result ToValidationResult(this ValidationResult validationResult)
     {
+        ArgumentNullException.ThrowIfNull(validationResult);
         if (validationResult.IsValid)
             return Result.Success();
 
@@ -88,6 +89,7 @@ public static class FluentValidationResultExtensions
     /// <param name="validationResult">The FluentValidation result to convert.</param>
     /// <param name="value">The value to wrap in the result if validation succeeds.</param>
     /// <returns>A <see cref="Result{T}"/> representing the validation outcome.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="validationResult"/> is <see langword="null"/>.</exception>
     /// <example>
     /// <code>
     /// var validator = new OrderValidator();
@@ -98,6 +100,7 @@ public static class FluentValidationResultExtensions
     /// </example>
     public static Result<T> ToValidationResult<T>(this ValidationResult validationResult, T value)
     {
+        ArgumentNullException.ThrowIfNull(validationResult);
         if (validationResult.IsValid)
             return Result.Success(value);
 
@@ -154,6 +157,7 @@ public static class FluentValidationResultExtensions
         T instance,
         CancellationToken cancellationToken = default)
     {
+        // Stryker disable once Boolean : ConfigureAwait(false) equivalent mutation
         var validationResult = await validator.ValidateAsync(instance, cancellationToken).ConfigureAwait(false);
         return validationResult.ToValidationResult();
     }
@@ -172,6 +176,7 @@ public static class FluentValidationResultExtensions
         T instance,
         CancellationToken cancellationToken = default)
     {
+        // Stryker disable once Boolean : ConfigureAwait(false) equivalent mutation
         var validationResult = await validator.ValidateAsync(instance, cancellationToken).ConfigureAwait(false);
         return validationResult.ToValidationResult(instance);
     }
@@ -184,7 +189,7 @@ public static class FluentValidationResultExtensions
     /// <param name="result">The result containing the value to validate, passed by readonly reference.</param>
     /// <param name="validator">The FluentValidation validator.</param>
     /// <returns>The original result if valid, or a validation failure result.</returns>
-    /// <exception cref="InvalidOperationException"><paramref name="result"/> is an uninitialized default value</exception>
+    /// <exception cref="InvalidOperationException"><paramref name="result"/> is an uninitialized <see langword="default"/> value.</exception>
     /// <example>
     /// <code>
     /// var result = await GetOrderAsync()
@@ -211,23 +216,24 @@ public static class FluentValidationResultExtensions
     /// <param name="validator">The FluentValidation validator.</param>
     /// <param name="cancellationToken">A token that can be used to cancel the validation operation.</param>
     /// <returns>A task representing the asynchronous operation. The task result contains the original result if valid, or a validation failure result.</returns>
-    /// <exception cref="InvalidOperationException">The awaited result is an uninitialized default value</exception>
+    /// <exception cref="InvalidOperationException">The awaited result is an uninitialized <see langword="default"/> value.</exception>
     public static async Task<Result<T>> EnsureValidAsync<T>(
         this Task<Result<T>> resultTask,
         global::FluentValidation.IValidator<T> validator,
         CancellationToken cancellationToken = default)
     {
+        // Stryker disable once Boolean : ConfigureAwait(false) equivalent mutation
         var result = await resultTask.ConfigureAwait(false);
         if (result.IsUninitialized) throw new System.InvalidOperationException("Cannot operate on an uninitialized default Result<TValue>. Always construct Result<TValue> via Result.Success(value) or Result.Failure(error).");
         if (result.IsFailure) return result;
 
+        // Stryker disable once Boolean : ConfigureAwait(false) equivalent mutation
         var validationResult = await validator.ValidateAsync(result.Value, cancellationToken).ConfigureAwait(false);
         if (validationResult.IsValid) return result;
 
         return Result.Failure<T>(CreateValidationError(validationResult));
     }
 
-    // --- Internal helpers ------------------------------------------------------
 
     private static Error CreateValidationError(ValidationResult validationResult)
     {
@@ -239,26 +245,36 @@ public static class FluentValidationResultExtensions
             var failure = failures[i];
             var errorCode = !string.IsNullOrWhiteSpace(failure.ErrorCode)
                 ? failure.ErrorCode
-                : $"Validation.{failure.PropertyName}";
+                : string.IsNullOrWhiteSpace(failure.PropertyName)
+                    ? "Validation.Model"
+                    : $"Validation.{failure.PropertyName}";
 
+            bool sensitiveProperty = IsSensitivePropertyName(failure.PropertyName);
             var builder = Error.Create(errorCode, failure.ErrorMessage)
                 .WithType(ErrorType.Validation)
                 .WithSeverity(MapSeverity(failure.Severity))
-                .WithMetadata("propertyName", failure.PropertyName);
+                .WithMetadata("propertyName", failure.PropertyName ?? string.Empty);
 
             if (failure.AttemptedValue is not null)
             {
-                var value = IsSensitivePropertyName(failure.PropertyName) ? "[REDACTED]" : failure.AttemptedValue;
+                var value = sensitiveProperty ? "[REDACTED]" : failure.AttemptedValue;
                 builder = builder.WithMetadata("attemptedValue", value);
             }
 
             if (failure.FormattedMessagePlaceholderValues != null)
             {
+                bool sensitiveComparison = failure.FormattedMessagePlaceholderValues.TryGetValue("ComparisonProperty", out var comparisonProp)
+                    && IsSensitivePropertyName(comparisonProp?.ToString());
+
                 foreach (var kvp in failure.FormattedMessagePlaceholderValues)
                 {
                     if (kvp.Value is not null && kvp.Key is not ("PropertyName" or "PropertyValue"))
                     {
-                        builder = builder.WithMetadata($"placeholder.{kvp.Key}", kvp.Value);
+                        object safePlaceholderValue = (kvp.Key == "ComparisonValue" && (sensitiveProperty || sensitiveComparison))
+                            || IsSensitivePropertyName(kvp.Key)
+                            ? "[REDACTED]"
+                            : kvp.Value;
+                        builder = builder.WithMetadata($"placeholder.{kvp.Key}", safePlaceholderValue);
                     }
                 }
             }
@@ -287,6 +303,8 @@ public static class FluentValidationResultExtensions
     {
         if (string.IsNullOrEmpty(propertyName)) return false;
         return propertyName.Contains("password", StringComparison.OrdinalIgnoreCase)
+            || propertyName.Contains("passwd", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(propertyName, "pwd", StringComparison.OrdinalIgnoreCase)
             || propertyName.Contains("token", StringComparison.OrdinalIgnoreCase)
             || propertyName.Contains("secret", StringComparison.OrdinalIgnoreCase)
             || propertyName.Contains("creditcard", StringComparison.OrdinalIgnoreCase)
@@ -295,6 +313,10 @@ public static class FluentValidationResultExtensions
             || propertyName.Contains("ssn", StringComparison.OrdinalIgnoreCase)
             || propertyName.Contains("pin", StringComparison.OrdinalIgnoreCase)
             || propertyName.Contains("apikey", StringComparison.OrdinalIgnoreCase)
+            || propertyName.Contains("api_key", StringComparison.OrdinalIgnoreCase)
+            || propertyName.Contains("credential", StringComparison.OrdinalIgnoreCase)
+            || propertyName.Contains("connectionstring", StringComparison.OrdinalIgnoreCase)
+            || propertyName.Contains("privatekey", StringComparison.OrdinalIgnoreCase)
             || propertyName.Contains("auth", StringComparison.OrdinalIgnoreCase);
     }
 }

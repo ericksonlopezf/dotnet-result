@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using EricksonLopez.Result.Analyzers;
+using Microsoft.CodeAnalysis.Diagnostics;
 using Xunit;
 
 namespace EricksonLopez.Result.Analyzers.Tests;
@@ -37,7 +38,7 @@ public class TestClass
 
 public struct SmallStruct
 {
-    public long A, B, C; // 3 * 8 = 24 bytes (<= 32)
+    public long A, B; // 2 * 8 = 16 bytes -> Result<SmallStruct> = 32 bytes (<= 32)
 }
 
 public class TestClass
@@ -91,7 +92,7 @@ public class TestClass
 
 public struct LargeStruct
 {
-    public long A, B, C, D, E; // 40 bytes
+    public long A, B, C, D, E; // 40 bytes payload -> 56 bytes Result<LargeStruct>
 }
 
 public class TestClass
@@ -99,9 +100,8 @@ public class TestClass
     public Result<LargeStruct> Property { get; set; }
 }";
         var diagnostics = await AnalyzerTestHelper.GetDiagnosticsAsync<LargeResultValueAnalyzer>(source);
-        // Expecting 3 diagnostics: 1 for property symbol, 1 for getter return type, 1 for setter parameter
         var matching = diagnostics.Where(d => d.Id == "RESULT001").ToList();
-        Assert.Equal(3, matching.Count);
+        Assert.Single(matching);
         Assert.All(matching, d => Assert.True(d.Location.IsInSource));
     }
 
@@ -145,7 +145,7 @@ public class TestClass
 }";
         var diagnostics = await AnalyzerTestHelper.GetDiagnosticsAsync<LargeResultValueAnalyzer>(source);
         var diag = Assert.Single(diagnostics, d => d.Id == "RESULT001");
-        Assert.Contains("40+ bytes", diag.GetMessage());
+        Assert.Contains("56+ bytes", diag.GetMessage());
         Assert.True(diag.Location.IsInSource);
     }
 
@@ -158,7 +158,7 @@ public struct MaxAlignStruct
 {
     public byte B;              // 1 byte (aligned to 1)
     public long L1, L2, L3, L4; // 32 bytes (padded to 8, then 32 bytes = 40)
-    public int I;               // 4 bytes (offset 44 -> padded to 48 bytes due to maxAlignment 8)
+    public int I;               // 4 bytes (offset 44 -> padded to 48 bytes payload -> 64 bytes envelope)
 }
 
 public class TestClass
@@ -167,7 +167,7 @@ public class TestClass
 }";
         var diagnostics = await AnalyzerTestHelper.GetDiagnosticsAsync<LargeResultValueAnalyzer>(source);
         var diag = Assert.Single(diagnostics, d => d.Id == "RESULT001");
-        Assert.Contains("48+ bytes", diag.GetMessage());
+        Assert.Contains("64+ bytes", diag.GetMessage());
         Assert.True(diag.Location.IsInSource);
     }
 
@@ -315,22 +315,23 @@ public class TestClass
     }
 
     [Fact]
-    public async Task RESULT001_DoesNotTrigger_On_Struct_Exactly32Bytes_Boundary()
+    public async Task RESULT001_DoesNotTrigger_On_Envelope_Exactly32Bytes_Boundary()
     {
-        // 4 long fields = 32 bytes exactly, should NOT trigger (threshold is > 32)
+        // 16-byte structs (Guid, decimal, DateTimeOffset, 2 longs) produce a 32-byte Result<T> envelope (<= 32)
         const string source = @"
 
-public struct Exactly32BytesStruct
+public struct SixteenBytePayload
 {
     public long A;
     public long B;
-    public long C;
-    public long D;
 }
 
 public class TestClass
 {
-    public Result<Exactly32BytesStruct> Method() => default;
+    public Result<SixteenBytePayload> Method() => default;
+    public Result<Guid> GetGuid() => default;
+    public Result<decimal> GetDecimal() => default;
+    public Result<DateTimeOffset> GetTimestamp() => default;
 }";
         var diagnostics = await AnalyzerTestHelper.GetDiagnosticsAsync<LargeResultValueAnalyzer>(source);
         Assert.DoesNotContain(diagnostics, d => d.Id == "RESULT001");
@@ -343,7 +344,7 @@ public class TestClass
 
 public struct FortyByteStruct
 {
-    public long A, B, C, D, E; // 40 bytes
+    public long A, B, C, D, E; // 40 bytes payload -> 56 bytes Result<T> envelope
 }
 
 public class TestClass
@@ -354,7 +355,7 @@ public class TestClass
         var diag = Assert.Single(diagnostics, d => d.Id == "RESULT001");
         var message = diag.GetMessage();
         Assert.Contains("Result<FortyByteStruct>", message);
-        Assert.Contains("40+ bytes", message);
+        Assert.Contains("56+ bytes", message);
     }
 
     [Fact]
@@ -367,10 +368,10 @@ public class TestClass
         Assert.Equal("Performance", descriptor.Category);
         Assert.Equal(Microsoft.CodeAnalysis.DiagnosticSeverity.Warning, descriptor.DefaultSeverity);
         Assert.True(descriptor.IsEnabledByDefault);
-        Assert.Equal("https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/performance.md#large-struct-warning", descriptor.HelpLinkUri);
+        Assert.Equal("https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/analyzers.md#result001", descriptor.HelpLinkUri);
         Assert.NotNull(descriptor.Description.ToString());
         Assert.Contains("Result<T> is a readonly struct", descriptor.Description.ToString());
-        Assert.Contains("Result<{0}> uses a struct value type estimated at {1}+ bytes", descriptor.MessageFormat.ToString());
+        Assert.Contains("Result<{0}> has an estimated envelope size of {1}+ bytes", descriptor.MessageFormat.ToString());
     }
 
     [Fact]
@@ -422,6 +423,97 @@ public class TestClass
 }";
         var diagnostics = await AnalyzerTestHelper.GetDiagnosticsAsync<LargeResultValueAnalyzer>(source);
         Assert.DoesNotContain(diagnostics, d => d.Id == "RESULT001");
+    }
+
+    [Fact]
+    public async Task RESULT001_DoesNotStackOverflow_On_CyclicStruct()
+    {
+        const string source = @"
+using EricksonLopez.Result;
+
+public struct CyclicStruct
+{
+    public CyclicStruct Self;
+    public long A, B, C, D, E;
+}
+
+public class TestClass
+{
+    public Result<CyclicStruct> Method() => default;
+}";
+        var syntaxTree = Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(source);
+        var compilation = Microsoft.CodeAnalysis.CSharp.CSharpCompilation.Create(
+            "CyclicTestAssembly",
+            new[] { syntaxTree },
+            new[]
+            {
+                Microsoft.CodeAnalysis.MetadataReference.CreateFromFile(typeof(object).Assembly.Location),
+                Microsoft.CodeAnalysis.MetadataReference.CreateFromFile(typeof(EricksonLopez.Result.Result).Assembly.Location)
+            },
+            new Microsoft.CodeAnalysis.CSharp.CSharpCompilationOptions(Microsoft.CodeAnalysis.OutputKind.DynamicallyLinkedLibrary));
+
+        var compilationWithAnalyzer = compilation.WithAnalyzers(
+            System.Collections.Immutable.ImmutableArray.Create<Microsoft.CodeAnalysis.Diagnostics.DiagnosticAnalyzer>(new LargeResultValueAnalyzer()));
+
+        var diagnostics = await compilationWithAnalyzer.GetAnalyzerDiagnosticsAsync(CancellationToken.None);
+        Assert.Contains(diagnostics, d => d.Id == "RESULT001");
+    }
+
+    [Fact]
+    public async Task RESULT001_MeasuresReferenceTypeFieldsInStructAsPointerSize_NotClassBodySize()
+    {
+        const string source = @"
+using EricksonLopez.Result;
+
+public class VeryLargeClass
+{
+    public long A, B, C, D, E, F, G, H; // 64 bytes on heap, 8-byte reference in struct
+}
+
+public class EmptyClass
+{
+}
+
+public struct SmallStructWithLargeClassRef
+{
+    public VeryLargeClass Ref; // 8 bytes
+    public long X;             // 8 bytes -> 16B payload -> 32B Result<T> envelope (<= 32)
+}
+
+public struct LargeStructWithFiveEmptyClassRefs
+{
+    public EmptyClass C1, C2, C3, C4, C5; // 5 * 8 = 40 bytes payload -> 56B envelope (> 32)
+}
+
+public class Service
+{
+    public Result<SmallStructWithLargeClassRef> GetSmall() => default;
+    public Result<LargeStructWithFiveEmptyClassRefs> GetLarge() => default;
+}";
+        var diagnostics = await AnalyzerTestHelper.GetDiagnosticsAsync<LargeResultValueAnalyzer>(source);
+        var diag = Assert.Single(diagnostics, d => d.Id == "RESULT001");
+        Assert.Contains("Result<LargeStructWithFiveEmptyClassRefs>", diag.GetMessage());
+        Assert.Contains("56+ bytes", diag.GetMessage());
+    }
+
+    [Fact]
+    public async Task RESULT001_Detects_40Byte_TupleEnvelope_AsyncTaskValueTask_And_InlineArray()
+    {
+        const string source = @"
+[System.Runtime.CompilerServices.InlineArray(8)]
+public struct Buffer8Longs
+{
+    private long _element0;
+}
+
+public class AsyncService
+{
+    public Result<(Guid Id, long Version)> GetTupleEnvelope() => default;
+    public Task<Result<(Guid Id, long Version)>> GetTaskEnvelopeAsync() => Task.FromResult<Result<(Guid, long)>>(default);
+    public ValueTask<Result<Buffer8Longs>> GetInlineArrayAsync() => default;
+}";
+        var diagnostics = await AnalyzerTestHelper.GetDiagnosticsAsync<LargeResultValueAnalyzer>(source);
+        Assert.Equal(3, diagnostics.Count(d => d.Id == "RESULT001"));
     }
 }
 

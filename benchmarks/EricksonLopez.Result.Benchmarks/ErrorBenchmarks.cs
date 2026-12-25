@@ -43,9 +43,8 @@ public class ErrorBenchmarks
         { "key5", "val5" },
     };
 
-    // ─── Section 1: Factory vs Builder (baseline comparison) ─────────────────
 
-    /// <summary>Baseline: raw factory — the zero-allocation path for static errors.</summary>
+    /// <summary>Baseline: raw factory — allocates only the single Error instance (104 B, no builder or metadata overhead).</summary>
     [Benchmark(Baseline = true)]
     public Error Factory_Failure()
         => Error.Failure("ERR001", "Something failed");
@@ -71,7 +70,6 @@ public class ErrorBenchmarks
             .WithMetadata("key3", "val3");
     }
 
-    // ─── Section 3: Builder chains of increasing length ──────────────────────
     //
     // Each With*() call copies the entire ErrorBuilder struct (~96-104 bytes).
     // These benchmarks quantify the cumulative stack-copy cost at N=3,5,7,10.
@@ -140,7 +138,6 @@ public class ErrorBenchmarks
             .WithMetadata("key5", "val5")
             .Build();
 
-    // ─── Section 4: Batch metadata — recommended for 3+ metadata entries ─────
 
     /// <summary>
     /// BatchMetadata (single IReadOnlyDictionary call) vs N individual WithMetadata(k,v) calls.
@@ -152,7 +149,6 @@ public class ErrorBenchmarks
             .WithMetadata(_batchMetadata)
             .Build();
 
-    // ─── Section 5: Equality and hashing performance ──────────────────────────
 
     [Benchmark]
     public bool Error_Equality()
@@ -169,7 +165,6 @@ public class ErrorBenchmarks
         return a.GetHashCode();
     }
 
-    // ─── Section 6: Full featured Error (for real-world baseline) ─────────────
 
     [Benchmark]
     public Error Builder_Full()

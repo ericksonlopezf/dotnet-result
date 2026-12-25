@@ -5,8 +5,8 @@ using System.Collections.Immutable;
 using System.Linq;
 using System.Text;
 using System.Threading;
-using EricksonLopez.Result;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Text;
 
@@ -14,27 +14,12 @@ namespace EricksonLopez.Result.Serialization.Generators;
 
 /// <summary>
 /// Represents an incremental source generator that scans for <c>[JsonSerializable(typeof(Result&lt;T&gt;))]</c> attributes
-/// on <c>JsonSerializerContext</c> subclasses and generates a companion extension method that registers
-/// the required <c>ResultOfTJsonConverter&lt;T&gt;</c> instances — eliminating the reflection-based
-/// <c>MakeGenericType</c> + <c>Activator.CreateInstance</c> in <c>ResultJsonConverterFactory</c>.
+/// on <c>JsonSerializerContext</c> subclasses and generates companion extension methods that register
+/// the required <c>ResultOfTJsonConverter&lt;T&gt;</c> instances without runtime reflection.
 /// </summary>
 /// <remarks>
-/// <para>
-/// <b>Usage:</b> Consumers add <c>[JsonSerializable(typeof(Result&lt;MyDto&gt;))]</c> to their
-/// <c>JsonSerializerContext</c> subclass and this generator produces:
-/// </para>
-/// <code>
-/// public static class MyContextResultExtensions
-/// {
-///     public static JsonSerializerOptions AddResultConverters(this JsonSerializerOptions options)
-///     {
-///         options.Converters.Add(new ResultJsonConverter());
-///         options.Converters.Add(new ErrorJsonConverter());
-///         options.Converters.Add(new ResultOfTJsonConverter&lt;MyDto&gt;());
-///         return options;
-///     }
-/// }
-/// </code>
+/// Emits a warning diagnostic (<c>RESULT_GEN_001</c>) when <c>[JsonSerializable(typeof(Result))]</c>
+/// is applied to the non-generic <c>Result</c> type, which does not require source-generated converter registration.
 /// </remarks>
 [Generator(LanguageNames.CSharp)]
 public sealed class ResultJsonConverterGenerator : IIncrementalGenerator
@@ -44,23 +29,9 @@ public sealed class ResultJsonConverterGenerator : IIncrementalGenerator
     private const string JsonSerializableAttribute = "System.Text.Json.Serialization.JsonSerializableAttribute";
     private const string JsonSerializerContext = "System.Text.Json.Serialization.JsonSerializerContext";
 
-    /// <summary>
-    /// Gets the version of this generator assembly, read once at class initialization time.
-    /// Used in <c>[GeneratedCode]</c> attributes of generated files so consumers can identify
-    /// which version of the generator produced a given file.
-    /// </summary>
-    // Stryker disable all : Roslyn generator metadata
-    private static readonly string GeneratorVersion = typeof(ResultJsonConverterGenerator).Assembly.GetName().Version!.ToString();
-    // Stryker restore all
+    private static readonly string GeneratorVersion =
+        typeof(ResultJsonConverterGenerator).Assembly.GetName().Version!.ToString();
 
-    /// <summary>
-    /// Reported when [JsonSerializable(typeof(Result))] without a type argument is found on a
-    /// JsonSerializerContext subclass. The non-generic Result does not require generated converters
-    /// (it is handled by ResultJsonConverter, not ResultOfTJsonConverter), but the presence of
-    /// [JsonSerializable(typeof(Result))] alongside [JsonSerializable(typeof(Result&lt;T&gt;))] is
-    /// often a mistake: the developer likely intended Result&lt;T&gt;, not non-generic Result.
-    /// </summary>
-    // Stryker disable all : Roslyn diagnostic descriptor
     private static readonly DiagnosticDescriptor NonGenericResultWarning = new(
         id: "RESULT_GEN_001",
         title: "[JsonSerializable(typeof(Result))] has no effect for converter generation",
@@ -74,13 +45,11 @@ public sealed class ResultJsonConverterGenerator : IIncrementalGenerator
             "The source generator only generates ResultOfTJsonConverter<T> registrations for Result<T> types. " +
             "Non-generic Result is handled by ResultJsonConverter which is always registered by AddResultConverters(). " +
             "Add [JsonSerializable(typeof(Result<YourDto>))] to register the typed converter for Result<YourDto>.",
-        helpLinkUri: "https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/serialization.md");
-    // Stryker restore all
+        helpLinkUri: "https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/analyzers.md#result_gen_001");
 
     /// <inheritdoc/>
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
-        // Find all class declarations that derive from JsonSerializerContext
         var contextClasses = context.SyntaxProvider
             .CreateSyntaxProvider(
                 predicate: static (node, _) => IsCandidateClass(node),
@@ -88,174 +57,176 @@ public sealed class ResultJsonConverterGenerator : IIncrementalGenerator
             .Where(static info => info is not null)
             .Select(static (info, _) => info!.Value);
 
-        // Combine with compilation
-        var compilationAndContexts = context.CompilationProvider.Combine(contextClasses.Collect());
-
-        context.RegisterSourceOutput(compilationAndContexts, static (spc, source) =>
+        context.RegisterSourceOutput(contextClasses.Collect(), static (spc, contexts) =>
         {
-            var (compilation, contexts) = source;
-            Execute(compilation, contexts, spc);
+            Execute(contexts, spc);
         });
     }
 
     private static bool IsCandidateClass(SyntaxNode node)
     {
-        // Quick syntactic filter: must be a partial class with attributes
-        // Stryker disable once Equality : Syntactic fast-path filter
         return node is ClassDeclarationSyntax classDecl
             && classDecl.AttributeLists.Count > 0
-            && classDecl.Modifiers.Any(m => m.ValueText == "partial");
+            && classDecl.Modifiers.Any(static m => m.ValueText == "partial");
     }
 
     private static ContextInfo? GetContextInfo(GeneratorSyntaxContext context, CancellationToken ct)
     {
         var classDecl = (ClassDeclarationSyntax)context.Node;
-        var classSymbol = (INamedTypeSymbol)context.SemanticModel.GetDeclaredSymbol(classDecl, ct)!;
+        if (context.SemanticModel.GetDeclaredSymbol(classDecl, ct) is not INamedTypeSymbol classSymbol)
+        {
+            return null;
+        }
 
-        // Check if it inherits from JsonSerializerContext
-        if (!InheritsFrom(classSymbol, JsonSerializerContext)) return null;
+        if (!InheritsFrom(classSymbol, JsonSerializerContext))
+        {
+            return null;
+        }
 
-        // Collect all Result<T> types from [JsonSerializable] attributes
-        var resultTypes = ImmutableArray.CreateBuilder<ResultTypeInfo>();
+        // Map explicit [JsonSerializable(typeof(T), TypeInfoPropertyName = "Custom")] overrides when present on T directly.
+        var explicitTypeInfoNames = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var attrData in classSymbol.GetAttributes())
         {
-            if (attrData.AttributeClass!.ToDisplayString() != JsonSerializableAttribute)
+            if (attrData.AttributeClass?.ToDisplayString() != JsonSerializableAttribute ||
+                attrData.ConstructorArguments.Length == 0 ||
+                attrData.ConstructorArguments[0].Value is not ITypeSymbol directType)
+            {
                 continue;
+            }
 
-            if (attrData.ConstructorArguments.Length == 0)
+            foreach (var namedArg in attrData.NamedArguments)
+            {
+                if (namedArg.Key == "TypeInfoPropertyName" &&
+                    namedArg.Value.Value is string customProp &&
+                    SyntaxFacts.IsValidIdentifier(customProp))
+                {
+                    var fqDirect = directType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+                    explicitTypeInfoNames[fqDirect] = customProp;
+                }
+            }
+        }
+
+        var resultTypes = ImmutableArray.CreateBuilder<ResultTypeInfo>();
+        var seenTypes = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var attrData in classSymbol.GetAttributes())
+        {
+            if (attrData.AttributeClass?.ToDisplayString() != JsonSerializableAttribute ||
+                attrData.ConstructorArguments.Length == 0)
+            {
                 continue;
+            }
 
             if (attrData.ConstructorArguments[0].Value is INamedTypeSymbol typeSymbol)
             {
-                // Detect [JsonSerializable(typeof(Result))] without a generic type argument.
-                // This has no effect for converter generation and is likely a developer mistake.
-                // Emit RESULT_GEN_001 to guide them toward [JsonSerializable(typeof(Result<T>))].
-                if (typeSymbol.OriginalDefinition.ToDisplayString() == ResultFullName
-                    && !typeSymbol.IsGenericType)
+                if (typeSymbol.OriginalDefinition.ToDisplayString() == ResultFullName &&
+                    !typeSymbol.IsGenericType)
                 {
-                    // We cannot easily emit a Diagnostic from GetContextInfo (transform phase);
-                    // record a sentinel in resultTypes and handle it in Execute().
-                    // Use a special marker type name to signal the non-generic Result detection.
-                    resultTypes.Add(new ResultTypeInfo(
-                        "__NonGenericResult__",
-                        classSymbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
-                        attrData.ApplicationSyntaxReference!.GetSyntax(ct).GetLocation()));
+                    var attrSyntax = attrData.ApplicationSyntaxReference!.GetSyntax(ct);
+                    if (!IsSuppressedByPragma(attrSyntax, "RESULT_GEN_001", ct))
+                    {
+                        var location = attrSyntax.GetLocation();
+                        var lineSpan = location.GetLineSpan();
+                        resultTypes.Add(new ResultTypeInfo(
+                            "__NonGenericResult__",
+                            classSymbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
+                            lineSpan.Path,
+                            location.SourceSpan,
+                            lineSpan.Span));
+                    }
                 }
-                // Check if it's Result<T>
                 else if (typeSymbol.OriginalDefinition.MetadataName == ResultMetadataName &&
                          typeSymbol.ContainingNamespace.ToDisplayString() == "EricksonLopez.Result")
                 {
                     var innerType = typeSymbol.TypeArguments[0];
                     var fullyQualified = innerType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+                    if (!seenTypes.Add(fullyQualified))
+                    {
+                        continue;
+                    }
 
-                    // Compute the STJ-compatible JsonTypeInfo property name.
-                    // STJ generates the property name on the context class by mangling generic type names:
-                    //   - Simple types: use Name directly (e.g., "OrderDto")
-                    //   - Generic types: concatenate outer name + mangled inner names recursively
-                    //     (e.g., List<OrderDto> -> "ListOrderDto", Dictionary<string,int> -> "DictionaryStringInt32")
-                    //   - Nullable<T>: "NullableT" (e.g., Nullable<int> -> "NullableInt32")
-                    // innerType.Name alone is wrong for generics — it returns "List" instead of "ListOrderDto".
-                    var typeInfoPropertyName = GetStjTypeInfoPropertyName(innerType);
-                    resultTypes.Add(new ResultTypeInfo(fullyQualified, typeInfoPropertyName));
+                    string explicitOrEmpty = explicitTypeInfoNames.TryGetValue(fullyQualified, out var customName)
+                        ? customName
+                        : string.Empty;
+                    resultTypes.Add(new ResultTypeInfo(fullyQualified, explicitOrEmpty));
                 }
             }
         }
 
-        if (resultTypes.Count == 0) return null;
+        if (resultTypes.Count == 0)
+        {
+            return null;
+        }
 
         return new ContextInfo(
             ClassName: classSymbol.Name,
+            ExtensionClassPrefix: BuildExtensionClassPrefix(classSymbol),
             FullyQualifiedClassName: classSymbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
             Namespace: classSymbol.ContainingNamespace.IsGlobalNamespace
                 ? null
                 : classSymbol.ContainingNamespace.ToDisplayString(),
+            IsPublic: IsEffectivelyPublic(classSymbol),
             ResultValueTypes: resultTypes.ToImmutable());
     }
 
-    /// <summary>
-    /// Computes the name that System.Text.Json source generation uses for the JsonTypeInfo property
-    /// on the JsonSerializerContext subclass. STJ mangles generic type names by concatenating the
-    /// outer type's <see cref="ISymbol.Name"/> with each type argument's mangled name, recursively.
-    /// </summary>
-    /// <remarks>
-    /// Examples:
-    /// <list type="bullet">
-    ///   <item><c>OrderDto</c> → <c>"OrderDto"</c></item>
-    ///   <item><c>List&lt;OrderDto&gt;</c> → <c>"ListOrderDto"</c></item>
-    ///   <item><c>int?</c> (Nullable&lt;int&gt;) → <c>"NullableInt32"</c></item>
-    ///   <item><c>Dictionary&lt;string, int&gt;</c> → <c>"DictionaryStringInt32"</c></item>
-    /// </list>
-    /// <para>
-    /// <b>Namespace collision prevention:</b> When two types share the same simple name but live in
-    /// different namespaces (e.g., <c>MyNsA.OrderDto</c> and <c>MyNsB.OrderDto</c>), the simple name
-    /// <c>"OrderDto"</c> would collide. In that case, the fully-qualified name with dots replaced by
-    /// underscores is used as the property name suffix to guarantee uniqueness.
-    /// </para>
-    /// </remarks>
-    private static string GetStjTypeInfoPropertyName(ITypeSymbol typeSymbol)
+    private static string BuildExtensionClassPrefix(INamedTypeSymbol symbol)
     {
-        if (typeSymbol is INamedTypeSymbol named && named.IsGenericType)
+        if (symbol.ContainingType is null)
         {
-            // STJ concatenates outer name + each type argument's mangled name
-            var sb = new StringBuilder(named.Name);
-            foreach (var typeArg in named.TypeArguments)
-            {
-                sb.Append(GetStjTypeInfoPropertyName(typeArg));
-            }
-            return sb.ToString();
+            return SanitizeIdentifier(symbol.Name);
         }
 
-        // For arrays: STJ uses element type name + "Array" (e.g., int[] -> "Int32Array")
-        if (typeSymbol is IArrayTypeSymbol array)
+        var parts = new Stack<string>();
+        for (INamedTypeSymbol? current = symbol; current is not null; current = current.ContainingType)
         {
-            return GetStjTypeInfoPropertyName(array.ElementType) + "Array";
+            parts.Push(SanitizeIdentifier(current.Name));
         }
 
-        // For simple types and primitives: use the metadata name
-        // Special-case C# keyword type aliases to their CLR names (string -> String, int -> Int32, etc.)
-        // because STJ uses CLR names, not C# aliases.
-        return typeSymbol.MetadataName;
+        return string.Join("_", parts);
     }
 
-    /// <summary>
-    /// Computes a collision-safe, unique suffix for the generated STJ type info property name.
-    /// Uses the simple <see cref="GetStjTypeInfoPropertyName"/> as the primary name, and falls back to
-    /// a fully-qualified name (dots replaced with underscores) when a collision is detected
-    /// within the same <see cref="ContextInfo"/>.
-    /// </summary>
-    private static ImmutableArray<ResultTypeInfo> DeduplicateTypeInfoPropertyNames(ImmutableArray<ResultTypeInfo> types)
+    private static bool IsEffectivelyPublic(INamedTypeSymbol symbol)
     {
-        // Check if any two entries share the same TypeInfoPropertyName.
-        var seen = new Dictionary<string, int>(StringComparer.Ordinal);
-        bool hasCollision = false;
-        foreach (var t in types)
+        for (INamedTypeSymbol? current = symbol; current is not null; current = current.ContainingType)
         {
-            if (seen.TryGetValue(t.TypeInfoPropertyName, out _))
+            if (current.DeclaredAccessibility != Accessibility.Public)
             {
-                hasCollision = true;
-                // Stryker disable once Statement : Performance fast-path loop exit
-                break;
+                return false;
             }
-            seen[t.TypeInfoPropertyName] = 1;
         }
 
-        if (!hasCollision) return types;
+        return true;
+    }
 
-        // Rebuild with fully-qualified names (using underscores) as the property name to avoid collisions.
-        var builder = ImmutableArray.CreateBuilder<ResultTypeInfo>(types.Length);
-        foreach (var t in types)
+    private static string SanitizeIdentifier(string raw)
+    {
+        var sb = new StringBuilder(raw.Length);
+        foreach (var ch in raw)
         {
-            // Convert "global::MyNs.Sub.OrderDto" -> "MyNs_Sub_OrderDto" (valid C# identifier suffix).
-            var uniqueName = t.FullyQualifiedName
-                .Replace("global::", string.Empty)
-                .Replace('.', '_')
-                .Replace('<', '_')
-                .Replace('>', '_')
-                .Replace(',', '_')
-                .Replace(' ', '_');
-            builder.Add(new ResultTypeInfo(t.FullyQualifiedName, uniqueName, t.DiagnosticLocation));
+            sb.Append(SyntaxFacts.IsIdentifierPartCharacter(ch) ? ch : '_');
         }
-        return builder.ToImmutable();
+
+        return sb.ToString();
+    }
+
+    private static bool IsSuppressedByPragma(SyntaxNode node, string diagnosticId, CancellationToken ct)
+    {
+        var root = node.SyntaxTree.GetRoot(ct);
+        bool suppressed = false;
+        foreach (var trivia in root.DescendantTrivia(new TextSpan(0, node.SpanStart)))
+        {
+            if (trivia.IsKind(SyntaxKind.PragmaWarningDirectiveTrivia) &&
+                trivia.GetStructure() is PragmaWarningDirectiveTriviaSyntax pragma)
+            {
+                bool matchesId = pragma.ErrorCodes.Count == 0 ||
+                    pragma.ErrorCodes.Any(code => string.Equals(code.ToString().Trim(), diagnosticId, StringComparison.Ordinal));
+                if (matchesId)
+                {
+                    suppressed = pragma.DisableOrRestoreKeyword.IsKind(SyntaxKind.DisableKeyword);
+                }
+            }
+        }
+
+        return suppressed;
     }
 
     private static bool InheritsFrom(INamedTypeSymbol symbol, string baseFullName)
@@ -263,62 +234,80 @@ public sealed class ResultJsonConverterGenerator : IIncrementalGenerator
         for (var current = symbol.BaseType; current != null; current = current.BaseType)
         {
             if (current.ToDisplayString() == baseFullName)
+            {
                 return true;
+            }
         }
+
         return false;
     }
 
     private static void Execute(
-        Compilation compilation,
         ImmutableArray<ContextInfo> contexts,
         SourceProductionContext spc)
     {
-        // Stryker disable once Statement : Empty check guard
-        if (contexts.IsDefaultOrEmpty) return;
-
-        foreach (var info in contexts.Distinct())
+        if (contexts.IsDefaultOrEmpty)
         {
-            // Separate non-generic Result markers from actual Result<T> entries.
-            // Non-generic Result entries were detected in GetContextInfo() and stored with
-            // a sentinel FullyQualifiedName of "__NonGenericResult__" and the class name
-            // in TypeInfoPropertyName, plus the attribute location in DiagnosticLocation.
-            var realTypes = info.ResultValueTypes.Where(t => t.FullyQualifiedName != "__NonGenericResult__").ToImmutableArray();
-            var nonGenericMarkers = info.ResultValueTypes.Where(t => t.FullyQualifiedName == "__NonGenericResult__");
+            return;
+        }
+
+        var usedHintNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var seenContexts = new HashSet<string>(StringComparer.Ordinal);
+
+        foreach (var info in contexts)
+        {
+            if (!seenContexts.Add(info.FullyQualifiedClassName))
+            {
+                continue;
+            }
+
+            var realTypes = info.ResultValueTypes
+                .Where(static t => t.FullyQualifiedName != "__NonGenericResult__")
+                .ToImmutableArray();
+            var nonGenericMarkers = info.ResultValueTypes.Where(static t => t.FullyQualifiedName == "__NonGenericResult__");
 
             foreach (var marker in nonGenericMarkers)
             {
                 spc.ReportDiagnostic(Diagnostic.Create(
                     NonGenericResultWarning,
-                    marker.DiagnosticLocation!,
+                    marker.CreateDiagnosticLocation(),
                     info.ClassName));
             }
 
-            if (realTypes.IsDefaultOrEmpty) continue;
-
-            // Deduplicate TypeInfoPropertyNames to prevent CS0102 when two types share the same
-            // simple name but live in different namespaces (e.g. MyNsA.OrderDto + MyNsB.OrderDto).
-            var deduplicatedTypes = DeduplicateTypeInfoPropertyNames(realTypes);
+            if (realTypes.IsDefaultOrEmpty)
+            {
+                continue;
+            }
 
             var sourceInfo = new ContextInfo(
                 info.ClassName,
+                info.ExtensionClassPrefix,
                 info.FullyQualifiedClassName,
                 info.Namespace,
-                deduplicatedTypes);
+                info.IsPublic,
+                realTypes);
 
             var source = GenerateSource(sourceInfo);
-            var hintName = $"{info.ClassName}ResultConverters.g.cs";
+            var hintName = $"{info.ExtensionClassPrefix}ResultConverters.g.cs";
+            if (!usedHintNames.Add(hintName))
+            {
+                var qualifiedPrefix = SanitizeIdentifier(info.FullyQualifiedClassName.Replace("global::", string.Empty));
+                hintName = $"{qualifiedPrefix}ResultConverters.g.cs";
+                usedHintNames.Add(hintName);
+            }
+
             spc.AddSource(hintName, SourceText.From(source, Encoding.UTF8));
         }
     }
 
-    // Stryker disable all : Code generation template strings
     private static string GenerateSource(ContextInfo info)
     {
         var sb = new StringBuilder();
+        var accessibility = info.IsPublic ? "public" : "internal";
+        var specificMethodName = $"Add{info.ExtensionClassPrefix}ResultConverters";
+
         sb.AppendLine("// <auto-generated />");
         sb.AppendLine("#nullable enable");
-        // Note: this generator uses the AOT-safe ResultOfTJsonConverter<T> constructor that accepts JsonTypeInfo<T>,
-        // not the reflection-based parameterless constructor.
         sb.AppendLine();
 
         if (info.Namespace != null)
@@ -328,29 +317,54 @@ public sealed class ResultJsonConverterGenerator : IIncrementalGenerator
         }
 
         sb.AppendLine("/// <summary>");
-        sb.AppendLine($"/// Generated extension methods for <see cref=\"{info.ClassName}\"/> that register");
+        sb.AppendLine($"/// Generated extension methods for <see cref=\"{info.FullyQualifiedClassName}\"/> that register");
         sb.AppendLine("/// AOT-compatible Result JSON converters without reflection.");
         sb.AppendLine("/// </summary>");
         sb.AppendLine($"[System.CodeDom.Compiler.GeneratedCodeAttribute(\"EricksonLopez.Result.Serialization.Generators\", \"{GeneratorVersion}\")]");
-        sb.AppendLine($"public static class {info.ClassName}ResultExtensions");
+        sb.AppendLine($"{accessibility} static class {info.ExtensionClassPrefix}ResultExtensions");
         sb.AppendLine("{");
         sb.AppendLine("    /// <summary>");
-        sb.AppendLine("    /// Adds all required Result JSON converters to the specified options.");
-        sb.AppendLine("    /// Provides AOT-safe configuration without reflection.");
-        sb.AppendLine("    /// Uses the source-generated JsonTypeInfo from the context for each Result&lt;T&gt; type.");
+        sb.AppendLine("    /// Adds all required Result JSON converters to the specified options using the default context instance.");
         sb.AppendLine("    /// </summary>");
         sb.AppendLine("    /// <param name=\"options\">The serializer options to configure.</param>");
         sb.AppendLine("    /// <returns>The same options instance for chaining.</returns>");
-        sb.AppendLine("    public static System.Text.Json.JsonSerializerOptions AddResultConverters(this System.Text.Json.JsonSerializerOptions options)");
+        sb.AppendLine("    /// <exception cref=\"global::System.ArgumentNullException\"><paramref name=\"options\"/> is <see langword=\"null\"/>.</exception>");
+        sb.AppendLine($"    {accessibility} static System.Text.Json.JsonSerializerOptions AddResultConverters(this System.Text.Json.JsonSerializerOptions options)");
+        sb.AppendLine($"        => {specificMethodName}(options, {info.FullyQualifiedClassName}.Default);");
+        sb.AppendLine();
+        sb.AppendLine("    /// <summary>");
+        sb.AppendLine($"    /// Adds all required Result JSON converters for <see cref=\"{info.FullyQualifiedClassName}\"/> using its default context instance.");
+        sb.AppendLine("    /// Use this context-specific method to avoid overload ambiguity when multiple contexts share a namespace.");
+        sb.AppendLine("    /// </summary>");
+        sb.AppendLine("    /// <param name=\"options\">The serializer options to configure.</param>");
+        sb.AppendLine("    /// <returns>The same options instance for chaining.</returns>");
+        sb.AppendLine("    /// <exception cref=\"global::System.ArgumentNullException\"><paramref name=\"options\"/> is <see langword=\"null\"/>.</exception>");
+        sb.AppendLine($"    {accessibility} static System.Text.Json.JsonSerializerOptions {specificMethodName}(this System.Text.Json.JsonSerializerOptions options)");
+        sb.AppendLine($"        => {specificMethodName}(options, {info.FullyQualifiedClassName}.Default);");
+        sb.AppendLine();
+        sb.AppendLine("    /// <summary>");
+        sb.AppendLine($"    /// Adds all required Result JSON converters for <see cref=\"{info.FullyQualifiedClassName}\"/> using the specified context instance.");
+        sb.AppendLine("    /// </summary>");
+        sb.AppendLine("    /// <param name=\"options\">The serializer options to configure.</param>");
+        sb.AppendLine("    /// <param name=\"context\">The source-generated serializer context supplying <c>JsonTypeInfo&lt;T&gt;</c> metadata.</param>");
+        sb.AppendLine("    /// <returns>The same options instance for chaining.</returns>");
+        sb.AppendLine("    /// <exception cref=\"global::System.ArgumentNullException\"><paramref name=\"options\"/> or <paramref name=\"context\"/> is <see langword=\"null\"/>.</exception>");
+        sb.AppendLine("    /// <exception cref=\"global::System.InvalidOperationException\">A required <c>JsonTypeInfo&lt;T&gt;</c> entry is not registered on <paramref name=\"context\"/>.</exception>");
+        sb.AppendLine($"    {accessibility} static System.Text.Json.JsonSerializerOptions {specificMethodName}(this System.Text.Json.JsonSerializerOptions options, {info.FullyQualifiedClassName} context)");
         sb.AppendLine("    {");
+        sb.AppendLine("        if (options is null) throw new System.ArgumentNullException(nameof(options));");
+        sb.AppendLine("        if (context is null) throw new System.ArgumentNullException(nameof(context));");
+        sb.AppendLine();
         sb.AppendLine("        options.Converters.Add(new EricksonLopez.Result.Serialization.ResultJsonConverter());");
         sb.AppendLine("        options.Converters.Add(new EricksonLopez.Result.Serialization.ErrorJsonConverter());");
 
         foreach (var typeInfo in info.ResultValueTypes)
         {
-            // Use the AOT-safe constructor with JsonTypeInfo<T> from the context's Default instance.
-            // This avoids reflection-based serialization and ensures NativeAOT compatibility.
-            sb.AppendLine($"        options.Converters.Add(new EricksonLopez.Result.Serialization.ResultOfTJsonConverter<{typeInfo.FullyQualifiedName}>({info.FullyQualifiedClassName}.Default.{typeInfo.TypeInfoPropertyName}));");
+            string typeInfoExpr = !string.IsNullOrEmpty(typeInfo.TypeInfoPropertyName)
+                ? $"context.{typeInfo.TypeInfoPropertyName}"
+                : $"(System.Text.Json.Serialization.Metadata.JsonTypeInfo<{typeInfo.FullyQualifiedName}>)(context.GetTypeInfo(typeof({typeInfo.FullyQualifiedName})) ?? throw new System.InvalidOperationException(\"JsonTypeInfo for '{typeInfo.FullyQualifiedName}' is not registered on '{info.FullyQualifiedClassName}'.\"))";
+
+            sb.AppendLine($"        options.Converters.Add(new EricksonLopez.Result.Serialization.ResultOfTJsonConverter<{typeInfo.FullyQualifiedName}>({typeInfoExpr}));");
         }
 
         sb.AppendLine("        return options;");
@@ -359,5 +373,4 @@ public sealed class ResultJsonConverterGenerator : IIncrementalGenerator
 
         return sb.ToString();
     }
-    // Stryker restore all
 }

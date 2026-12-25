@@ -31,9 +31,9 @@ Targeting Native AOT compilation (`PublishAot=true`) in modern .NET requires zer
 ## Consequences
 
 ### Positive
-- Fully certified for Native AOT with 0 trim warnings.
-- Reflection-free serialization and deserialization in high-throughput environments.
-- Compile-time verification of serializable Result payloads.
+- Fully certified for Native AOT with 0 trim warnings (`<IsAotCompatible>true</IsAotCompatible>` and `<EnableTrimAnalyzer>true</EnableTrimAnalyzer>` enforced in `EricksonLopez.Result.Serialization.csproj`, with `EricksonLopez.Result.Serialization.Generators.dll` bundled under `analyzers/dotnet/cs/`).
+- Reflection-free serialization and deserialization using `context.GetTypeInfo(typeof(T))` in generated `AddResultConverters()` / `Add{Context}ResultConverters()` methods.
+- Compile-time verification of serializable Result payloads and deterministic rejection of uninitialized `default(Result)` / `default(Result<T>)` envelopes.
 
 ### Negative / Trade-Offs
 - Consumers using custom generic types in Native AOT must register `ResultOfTJsonConverter<T>` explicitly or configure their source-generated `JsonSerializerContext`.

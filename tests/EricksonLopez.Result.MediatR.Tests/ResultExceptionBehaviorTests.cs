@@ -50,7 +50,7 @@ public class ResultExceptionBehaviorTests
         var result = await behavior.Handle(new DummyRequest(), _ => throw new InvalidOperationException("Oops"), CancellationToken.None);
         result.ShouldBeFailure();
         result.Error.Type.Should().Be(ErrorType.Unexpected);
-        result.Error.Code.Should().Be("Handler.InvalidOperationException");
+        result.Error.Code.Should().Be("Handler.UnexpectedException");
         // Description is intentionally generic — exception.Message is NOT surfaced by default
         // to prevent sensitive data leakage in ProblemDetails responses.
         result.Error.Description.Should().Be("An unexpected handler error occurred.");
@@ -63,7 +63,7 @@ public class ResultExceptionBehaviorTests
         var result = await behavior.Handle(new DummyRequestOfT(), _ => throw new InvalidOperationException("Oops"), CancellationToken.None);
         result.ShouldBeFailure();
         result.Error.Type.Should().Be(ErrorType.Unexpected);
-        result.Error.Code.Should().Be("Handler.InvalidOperationException");
+        result.Error.Code.Should().Be("Handler.UnexpectedException");
         // Description is intentionally generic — exception.Message is NOT surfaced by default
         // to prevent sensitive data leakage in ProblemDetails responses.
         result.Error.Description.Should().Be("An unexpected handler error occurred.");
@@ -87,7 +87,7 @@ public class ResultExceptionBehaviorTests
         var result = await behavior.Handle(new DummyRequest(), _ => throw new ArgumentException("Bad arg"), CancellationToken.None);
         result.ShouldBeFailure();
         result.Error.Type.Should().Be(ErrorType.Unexpected);
-        result.Error.Code.Should().Be("Handler.ArgumentException");
+        result.Error.Code.Should().Be("Handler.UnexpectedException");
         result.Error.Description.Should().Be("An unexpected handler error occurred.");
     }
 
@@ -114,15 +114,15 @@ public class ResultExceptionBehaviorTests
     [Fact]
     public async Task Handle_NonGenericResult_WithCustomFactory_ReturnsCustomError()
     {
-        Func<Exception, Error> customFactory = ex => Error.NotFound("CUSTOM_NOT_FOUND", ex.Message);
+        Func<Exception, Error> customFactory = ex => Error.NotFound("CUSTOM.NOT_FOUND", ex.Message);
         var behavior = new ResultExceptionBehavior<DummyRequest, Result>(customFactory);
         var result = await behavior.Handle(new DummyRequest(), _ => throw new InvalidOperationException("Test custom non-generic factory"), CancellationToken.None);
         result.IsFailure.Should().BeTrue();
-        result.Error.Code.Should().Be("CUSTOM_NOT_FOUND");
+        result.Error.Code.Should().Be("CUSTOM.NOT_FOUND");
     }
 
     [Fact]
-    public void CallAllResultAssertionsMethods()
+    public void Invoke_WhenCallingAllAssertions_ExecutesWithoutException()
     {
         // Calling BuildFailureFactory directly via reflection for non-Result and generic types
         var method = typeof(ResultExceptionBehavior<NonResultRequest, string>).GetMethod("BuildFailureFactory", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
@@ -148,6 +148,24 @@ public class ResultExceptionBehaviorTests
     {
         var behavior = new ResultExceptionBehavior<DummyRequest, Result>();
         await Assert.ThrowsAsync<OperationCanceledException>(() => behavior.Handle(new DummyRequest(), _ => throw new OperationCanceledException(), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Handle_NextThrowsFatalException_PropagatesBadImageFormatException()
+    {
+        var behavior = new ResultExceptionBehavior<DummyRequest, Result>();
+        await Assert.ThrowsAsync<BadImageFormatException>(() => behavior.Handle(new DummyRequest(), _ => throw new BadImageFormatException("corrupt PE"), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Handle_NextThrowsOutOfMemoryAccessViolationOrStackOverflow_PropagatesFatalException()
+    {
+        var behavior = new ResultExceptionBehavior<DummyRequest, Result>();
+#pragma warning disable CA2201 // Intentional instantiation of reserved runtime exception types to verify fatal-exception pass-through
+        await Assert.ThrowsAsync<OutOfMemoryException>(() => behavior.Handle(new DummyRequest(), _ => throw new OutOfMemoryException("oom"), CancellationToken.None));
+        await Assert.ThrowsAsync<AccessViolationException>(() => behavior.Handle(new DummyRequest(), _ => throw new AccessViolationException("av"), CancellationToken.None));
+        await Assert.ThrowsAsync<StackOverflowException>(() => behavior.Handle(new DummyRequest(), _ => throw new StackOverflowException("so"), CancellationToken.None));
+#pragma warning restore CA2201
     }
 }
 

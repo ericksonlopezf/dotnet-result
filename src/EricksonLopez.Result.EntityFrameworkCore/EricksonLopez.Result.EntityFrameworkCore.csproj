@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Copyright © Erickson Lopez. MIT License. -->
   <PropertyGroup>
-    <TargetFrameworks>net8.0;net9.0;net10.0</TargetFrameworks>
-    <LangVersion>latest</LangVersion>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>14.0</LangVersion>
     <AssemblyName>EricksonLopez.Result.EntityFrameworkCore</AssemblyName>
     <RootNamespace>EricksonLopez.Result.EntityFrameworkCore</RootNamespace>
     <IsPackable>true</IsPackable>
@@ -12,10 +12,12 @@
     <RepositoryUrl>https://github.com/ericksonlopezf/dotnet-result</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <PackageTags>$(CommonPackageTags);result;efcore;entity-framework-core;orm;database;native-aot</PackageTags>
+    <PackageTags>$(CommonPackageTags);result;efcore;orm;database;dbcontext</PackageTags>
     <Nullable>enable</Nullable>
-    <IsAotCompatible>true</IsAotCompatible>
-    <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
+    <!-- EX-AOT-PARTIAL: Microsoft.EntityFrameworkCore dynamic IQueryable LINQ pipelines rely on unannotated runtime expression/reflection code (IL2026) -->
+    <IsAotCompatible>false</IsAotCompatible>
+    <IsTrimmable>false</IsTrimmable>
+    <EnableTrimAnalyzer>false</EnableTrimAnalyzer>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
 

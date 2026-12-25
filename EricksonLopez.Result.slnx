@@ -1,11 +1,6 @@
 <Solution>
   <Folder Name="/samples/">
-    <Project Path="samples/EricksonLopez.Result.AspNetCore.Sample/EricksonLopez.Result.AspNetCore.Sample.csproj" />
-    <Project Path="samples/EricksonLopez.Result.FluentValidation.Sample/EricksonLopez.Result.FluentValidation.Sample.csproj" />
-    <Project Path="samples/EricksonLopez.Result.MediatR.Sample/EricksonLopez.Result.MediatR.Sample.csproj" />
-    <Project Path="samples/EricksonLopez.Result.OpenTelemetry.Sample/EricksonLopez.Result.OpenTelemetry.Sample.csproj" />
-    <Project Path="samples/EricksonLopez.Result.Sample/EricksonLopez.Result.Sample.csproj" />
-    <Project Path="samples/EricksonLopez.Result.Serialization.Sample/EricksonLopez.Result.Serialization.Sample.csproj" />
+    <Project Path="samples/EricksonLopez.Result.Showcase/EricksonLopez.Result.Showcase.csproj" />
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/EricksonLopez.Result.Analyzers/EricksonLopez.Result.Analyzers.csproj" />

@@ -36,8 +36,8 @@
 
 ---
 
-### Q7: Is the library fully compatible with NativeAOT and Trimming in .NET 8, 9, and 10?
-**A:** Yes. 100% of the core `EricksonLopez.Result` codebase and its primary extension packages (`AspNetCore`, `OpenApi`, `OpenTelemetry`, `Testing`, `Serialization`) are certified for NativeAOT compilation (`PublishAot=true`). For `System.Text.Json`, `EricksonLopez.Result.Serialization` and `EricksonLopez.Result.Serialization.Generators` provide explicit converters and Roslyn source generators that eliminate reflection in runtime execution.
+### Q7: Is the library compatible with NativeAOT and Trimming in .NET 10.0 LTS?
+**A:** Yes for the core and primary integration packages. Twelve of the 17 `net10.0` packages (`Result`, `Generic`, `Maybe`, `AspNetCore`, `OpenApi`, `OpenTelemetry`, `Serialization`, `FluentValidation`, `Polly`, `Dapr`, `Grpc`, `Testing`) set `IsAotCompatible=true` and `EnableTrimAnalyzer=true` (verified by `EricksonLopez.Result.AotSmokeTest`), while 3 compiler-tooling packages target `netstandard2.0` (`NotApplicable`). The remaining 5 reflection-bound packages (`EntityFrameworkCore`, `MassTransit`, `MediatR`, `Testing.XUnit`, `Testing.NUnit`) declare explicit `EX-AOT-PARTIAL` exemptions (`IsAotCompatible=false`) because their upstream frameworks rely on runtime reflection. For `System.Text.Json`, `EricksonLopez.Result.Serialization` and `EricksonLopez.Result.Serialization.Generators` provide explicit converters and Roslyn source generators that eliminate reflection in runtime execution.
 
 ---
 

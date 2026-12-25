@@ -204,4 +204,38 @@ public class PollyResultTests
             .Build();
         Assert.NotNull(genericPipeline);
     }
+
+    [Fact]
+    public async Task AddResultRetry_AlsoRetriesTransientExceptions_AndSupportsTypedNonGenericAndTStateOverloads()
+    {
+        int exAttempts = 0;
+        var typedNonGeneric = new ResiliencePipelineBuilder<Result>()
+            .AddResultRetry(maxRetryAttempts: 2, delay: TimeSpan.FromMilliseconds(5))
+            .AddResultCircuitBreaker(minimumThroughput: 10)
+            .Build();
+
+        var res = await typedNonGeneric.ExecuteResultAsync(7, async (state, ct) =>
+        {
+            await Task.Yield();
+            exAttempts++;
+            if (exAttempts == 1)
+            {
+                throw new TimeoutException("Transient socket timeout");
+            }
+            return state == 7 ? Result.Success() : Result.Failure(Error.Failure("Bad", "State"));
+        });
+
+        exAttempts.Should().Be(2);
+        res.IsSuccess.Should().BeTrue();
+
+        var syncRes = typedNonGeneric.ExecuteResult(5, static s => s == 5 ? Result.Success() : Result.Failure(Error.Failure("E", "D")));
+        syncRes.IsSuccess.Should().BeTrue();
+
+        var typedGeneric = new ResiliencePipelineBuilder<Result<int>>()
+            .AddResultRetry(maxRetryAttempts: 1, delay: TimeSpan.FromMilliseconds(5))
+            .AddResultCircuitBreaker(minimumThroughput: 10)
+            .Build();
+        typedGeneric.ExecuteResult(21, static s => Result<int>.Success(s * 2)).Value.Should().Be(42);
+        (await typedGeneric.ExecuteResultAsync(21, static (s, _) => ValueTask.FromResult(Result<int>.Success(s * 2)))).Value.Should().Be(42);
+    }
 }

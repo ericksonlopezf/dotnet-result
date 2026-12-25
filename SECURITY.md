@@ -6,7 +6,8 @@ The following versions of `EricksonLopez.Result` are currently supported with se
 
 | Version | Status |
 |---|---|
-| 3.0.x | ✅ Supported (Active) |
+| 4.0.x | ✅ Upcoming / Candidate (Active) |
+| 3.0.x | ✅ Supported (Published Baseline) |
 | 2.0.x | ⚠️ Maintenance |
 | 1.0.x | ❌ End of Life |
 | < 1.0.0 | ❌ End of Life |
@@ -49,7 +50,7 @@ Package publishing to NuGet.org uses OpenID Connect (OIDC) authentication via `N
 
 ### Strong Name Signing
 
-All assemblies are signed with a strong name key (`EricksonLopez.Result.snk`). The public key is embedded directly in `Directory.Build.props` as `<PublicKey>` for verifiability without requiring a separate file. The private key is stored as the GitHub secret `SNK_KEY` (base64-encoded) and restored at build time.
+All assemblies are signed with a strong name key (`EricksonLopez.Result.snk`). Only the 160-byte `RSA1` public key blob is committed to the repository (`EricksonLopez.Result.snk`, matching `<PublicKey>` in `Directory.Build.props`) and builds use OSS public signing (`<PublicSign>true</PublicSign>`) by default. When the private key is provided via the GitHub secret `SNK_KEY` (base64-encoded) in CI, full strong-name signing (`PublicSign=false`) is used at build time.
 
 ### NuGet Dependency Auditing
 
@@ -57,99 +58,56 @@ All projects run NuGet security audits during restore (`NuGetAudit=true`, `NuGet
 
 ## Information Disclosure Risks
 
-### `ResultExceptionBehavior` + `IncludeDescription = true` (PII / Secret Exposure)
+### `ResultExceptionBehavior` Custom `errorFactory` + `IncludeDescription = true` (PII / Secret Exposure)
 
-**Severity: Medium — configuration-dependent**
+**Severity: Low — opt-in configuration only**
 
-`ResultExceptionBehavior<TRequest, TResponse>` (in `EricksonLopez.Result.MediatR`) catches unhandled exceptions and maps them to `Result.Failure` using the caught exception's message as the `Error.Description`:
+By default (`v4.0.0+`), `ResultExceptionBehavior<TRequest, TResponse>` (in `EricksonLopez.Result.MediatR`) catches unhandled non-fatal exceptions and maps them to a generic, opaque failure without exposing either `ex.Message` or the runtime CLR exception type name:
 
 ```csharp
-// Internally, the behavior does roughly:
-Error.Create(code: "Unexpected", description: ex.Message)
+Error.Unexpected(
+    code: "Handler.UnexpectedException",
+    description: "An unexpected handler error occurred.")
 ```
 
-`Exception.Message` may contain **sensitive information** including:
+However, if a caller supplies a custom `errorFactory` that embeds `ex.Message` or `ex.ToString()`, `Exception.Message` may contain **sensitive information** including:
 
 - Connection strings (e.g., `SqlException`: `"Login failed for user 'sa' at server 'prod-db-01'"`)
 - File system paths (e.g., `FileNotFoundException`: `"Could not find file 'C:\secrets\appsettings.prod.json'"`)
 - PII (e.g., validation errors with user data embedded in the message)
 - Internal infrastructure names (hostnames, service names, queue names)
 
-**If `IncludeDescription = true` is set in `ResultHttpOptions`**, this description will be included in the HTTP response body (via ProblemDetails `detail` field), potentially exposing the above information to API clients.
+**If `IncludeDescription = true` is also set in `ResultHttpOptions`**, that custom description will be included in the HTTP response body (via ProblemDetails `detail` field).
 
 #### Mitigations
 
-1. **Default is safe**: `IncludeDescription = false` by default. No description is sent over the wire unless explicitly opted in.
+1. **Defaults are secure-by-default**:
+   - `ResultHttpOptions.IncludeDescription = false`
+   - `ResultHttpOptions.IncludeTraceId = false`
+   - `ResultHttpOptions.IncludeMetadata = false` (use `ConfigureAllowedMetadataKey(...)` to expose specific safe keys; sensitive keys such as `password`, `token`, `secret`, `apiKey`, and `connectionString` are always redacted)
+   - `ResultTraceOptions.IncludeErrorDescriptionInStatus = false`
 
-2. **`RESULT009` analyzer** (`IncludeDescriptionSecurityAnalyzer`) warns at compile time when `IncludeDescription = true` is set as a literal without an environment guard.
+2. **`RESULT009` and `RESULT010` Roslyn analyzers**:
+   - `RESULT009` (`IncludeDescriptionSecurityAnalyzer`) warns at compile time when `IncludeDescription = true` is assigned without an `IsDevelopment()` environment guard.
+   - `RESULT010` (`ResultExceptionBehaviorMessageAnalyzer`) warns at compile time when a custom `errorFactory` passes `ex.Message`, `ex.StackTrace`, or `ex.ToString()` into an `Error`.
 
-3. **Use environment guards** when enabling description in non-production environments:
+3. **Use environment guards** when enabling descriptions in development:
    ```csharp
-   services.AddResultAspNetCore(options =>
+   builder.Services.AddResultProblemDetails(options =>
    {
-       // Only include description in Development — never in Production
-       options.IncludeDescription = builder.Environment.IsDevelopment();
+       options.IncludeDescriptionInDevelopment(builder.Environment);
    });
    ```
 
-4. **Custom error factory in `ResultExceptionBehavior`**: Use the `errorFactory` parameter to suppress or sanitize `ex.Message`:
+4. **Custom error factory in `ResultExceptionBehavior`**: Keep descriptions static and sanitized:
    ```csharp
-   services.AddResultExceptionBehavior(errorFactory: (ex, ct) =>
-       Error.Create("Unexpected", "An unexpected error occurred.") // no ex.Message
-   );
-   ```
-
-### `Error.Description` as a General PII Surface
-
-Any `Error.Description` set by the application developer can contain user data or system internals. The risk applies to all `Error` objects, not just those created by `ResultExceptionBehavior`. Apply the same `IncludeDescription` and environment guard discipline to all result failure paths that may carry sensitive descriptions.
-
----
-
-### `ResultExceptionBehavior` — `Error.Code` with Exception Type Name (Infrastructure Disclosure)
-
-**Severity: Low-Medium — always active when using the default errorFactory**
-
-The default `errorFactory` of `ResultExceptionBehavior<TRequest, TResponse>` generates an `Error.Code` using the exception's runtime type name:
-
-```csharp
-// Default error factory (ResultExceptionBehavior.cs ~line 107):
-Error.Unexpected(
-    $"Handler.{ex.GetType().Name}",     // ← always included in errorCode
-    "An unexpected handler error occurred.");
-```
-
-This produces codes like `"Handler.SqlException"`, `"Handler.HttpRequestException"`, `"Handler.SocketException"` which are **always serialized as `errorCode` in ProblemDetails responses**, regardless of the `IncludeDescription` setting.
-
-**Risk**: An observer can enumerate exception types from your backend by monitoring `errorCode` values in API responses, inferring:
-- Database technology (`SqlException` → SQL Server; `NpgsqlException` → PostgreSQL)
-- Network dependencies (`HttpRequestException` → downstream HTTP calls)
-- Queue technology (`RabbitMqClientException`, `ServiceBusException`)
-
-This is a **reconnaissance vector** in threat models that require full backend opacity.
-
-**Unlike `ex.Message` (controlled by `IncludeDescription`)**, `ex.GetType().Name` is not suppressed by any existing configuration option.
-
-#### Mitigations
-
-1. **Provide a custom `errorFactory`** that uses a fixed, generic `Error.Code`:
-   ```csharp
-   services.AddResultExceptionBehavior(errorFactory: (ex, ct) =>
+   builder.Services.AddResultExceptionBehavior(ex =>
        Error.Unexpected("Handler.Unexpected", "An unexpected error occurred."));
    ```
 
-2. **Category-based codes** (reveals less than type name, still useful for monitoring):
-   ```csharp
-   services.AddResultExceptionBehavior(errorFactory: (ex, ct) =>
-       Error.Unexpected(
-           ex is OperationCanceledException ? "Handler.Cancelled" : "Handler.Unexpected",
-           "An unexpected error occurred."));
-   ```
+### `Error.Description` and `Error.Metadata` as General PII Surfaces
 
-3. **Accept the default** if your API is internal-only or your threat model does not require backend opacity.
-
-#### Why the default is not changed
-
-The default `"Handler.{ex.GetType().Name}"` pattern is retained because it provides valuable signal for internal APM dashboards and error monitoring (e.g., grouping alerts by exception type) without requiring a custom factory. The trade-off between observability and opacity is explicitly left to the developer via the `errorFactory` parameter.
+Any `Error.Description` or `Error.Metadata` entry set by application code can carry user data or system internals. Keep `IncludeDescription = false` and `IncludeMetadata = false` in production HTTP pipelines, and prefer `ConfigureAllowedMetadataKey(...)` over blanket metadata exposure.
 
 
 ### `ErrorType` and `Severity` Implementation Detail Exposure

@@ -92,7 +92,7 @@ All architectural decisions are documented under [`docs/adr/`](adr/readme.md):
 | Assessment Dimension | Rating | Technical Evidence |
 |---|---|---|
 | **Performance & Latency** | ⭐⭐⭐⭐⭐ (5/5) | Sub-nanosecond happy paths, zero allocations, closure-free combinators. |
-| **Native AOT & Trimming** | ⭐⭐⭐⭐⭐ (5/5) | Strict trimming compatibility, zero reflection, verified by `AotSmokeTest`. |
+| **Native AOT & Trimming** | ⭐⭐⭐⭐⭐ (5/5) | Strict trimming compatibility (`IsAotCompatible=true`) across Core + 12 runtime packages (with explicit `EX-AOT-PARTIAL` on 5 reflection-bound adapters), verified by `AotSmokeTest`. |
 | **Observability** | ⭐⭐⭐⭐⭐ (5/5) | BCL-only `ActivitySource` tracing and metrics with ambient `TraceId`. |
 | **Developer Ergonomics** | ⭐⭐⭐⭐⭐ (5/5) | Fluent monadic API, LINQ query syntax, Roslyn code fixes, rich diagnostics. |
 | **Maintainability** | ⭐⭐⭐⭐⭐ (5/5) | Strict 1:1 test symmetry, 100% line coverage, ~99% mutation score. |

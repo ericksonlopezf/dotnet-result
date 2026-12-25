@@ -10,7 +10,7 @@
 |---|---|
 | **Ecosystem Name** | `EricksonLopez.Result` |
 | **Architectural Role** | High-Performance Railway-Oriented Programming & Error Domain Modeling Framework |
-| **Target Frameworks** | `net8.0`, `net9.0`, `net10.0` |
+| **Target Frameworks** | `net10.0` (Runtime & Testing), `netstandard2.0` (Roslyn Analyzers & Source Generators) |
 | **Source Projects** | 20 production assemblies (Core, Generic, Maybe, AspNetCore, OpenApi, FluentValidation, MediatR, OpenTelemetry, Serialization, Serialization.Generators, Analyzers, Testing, Testing.XUnit, Testing.NUnit, EntityFrameworkCore, Polly, MassTransit, Dapr, Grpc, DomainErrors.Generators) |
 | **Test Projects** | 21 test suites (Unit, Integration, Compiler Analyzers, Source Generators, Native AOT Smoke Tests) |
 | **Test Cases** | 2,400+ automated `[Fact]` and `[Theory]` tests |

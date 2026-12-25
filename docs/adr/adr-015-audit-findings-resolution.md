@@ -118,7 +118,7 @@ The reports indicated that `if (default(Result))` silently evaluates to `false` 
 - NUnit integration is fully resolved. A dedicated `EricksonLopez.Result.Testing.NUnit` package with a custom test runner adapter is now available and published alongside the XUnit integration.
 
 ### 8. API Noise (50+ Overloads in IntelliSense)
-- **Why the change is rejected:** The ARB audit noted that having 50+ extension methods for `Result<T>` creates noise in IDE autocomplete (API-04). While structurally true, splitting these extensions into nested categories (e.g., `result.Async.Map()`, `result.Http.ToResponse()`) harms the fundamental discoverability and ergonomics of the library. We explicitly choose a "flat" API design surface where every operation is a single dot away. We accept the noise as a fair tradeoff for seamless chaining and usability.
+- **Why the change is rejected:** The ARB audit noted that having 50+ extension methods for `Result<T>` creates noise in IDE autocomplete (API-04). While structurally true, splitting these extensions into nested categories (e.g., `result.Async.Map()`, `result.Http.ToResponse()`) harms the discoverability and ergonomics of the library. We explicitly choose a "flat" API design surface where every operation is a single dot away, accepting autocomplete noise as a deliberate tradeoff for direct chaining.
 
 ### 9. `in`-Parameter Sync Extensions (Resolved in preview.3 — second pass)
 - `ResultSyncExtensions.cs` created with `in`-parameter extension methods for `Map`, `Bind`, `Ensure`, `Match`, `TryGetValue`, and `GetValueOrDefault`. Eliminates struct copies for large value types (`Result<decimal>`, `Result<Guid>`, large tuples) in pipeline chains.
@@ -149,7 +149,7 @@ A comprehensive functional parity audit was conducted against direct competitors
 |----------------------|------------|
 | GAP-01: No cumulative validation in monadic pipelines | **Resolved in v1.1.0** — `Result.ValidateAll()` implemented with zero-alloc pooling for multi-field validation without breaking `Bind`/`Map` fail-fast semantics. |
 | GAP-02: No `Result<TValue, TError>` strongly-typed error | **Resolved in v1.2.0** — `EricksonLopez.Result.Generic` package created with `Result<TValue, TError>` for strict DDD domain layers. |
-| GAP-03: No `Maybe<T>` option type | **Resolved in v1.2.0** — `EricksonLopez.Result.Maybe` package created with `Maybe<T>` option type and seamless interop with `Result`. |
+| GAP-03: No `Maybe<T>` option type | **Resolved in v1.2.0** — `EricksonLopez.Result.Maybe` package created with `Maybe<T>` option type and direct interop with `Result`. |
 | DOC-01: Inconsistency between ADR-002 text and `sealed class Error` | **Resolved** — ADR-002 updated to document that `Error` is `sealed` to guarantee value equality semantics. |
 | DOC-02: Missing documentation for `DescriptionKey` i18n | **Resolved** — `docs/internationalization.md` and Cookbook recipes created for `IStringLocalizer` integration. |
 | API-06: `MatchError` alias redundancy | **Resolved** — `MatchError` marked with `[Obsolete]` in favor of `MapFailure`. |

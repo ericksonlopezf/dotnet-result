@@ -1,6 +1,8 @@
 // Copyright © Erickson Lopez. MIT License.
+using System.Linq;
+using System.Reflection;
 using AwesomeAssertions;
-using EricksonLopez.Result;
+using Microsoft.CodeAnalysis;
 using Xunit;
 
 namespace EricksonLopez.Result.Serialization.Generators.Tests;
@@ -8,103 +10,34 @@ namespace EricksonLopez.Result.Serialization.Generators.Tests;
 public class ResultMetricsVersionGeneratorTests
 {
     [Fact]
-    public void Emits_Version_From_AssemblyInformationalVersion_WithCommitHash()
+    public void SerializationGeneratorsAssembly_DoesNotExport_ResultMetricsVersionGenerator()
     {
-        var source = "// empty source";
-        var (sources, diagnostics) = GeneratorTestHelper.RunGenerator<ResultMetricsVersionGenerator>(
-            source,
-            informationalVersion: "2.3.4+abcdef123456");
+        var generatorTypes = typeof(ResultJsonConverterGenerator).Assembly
+            .GetTypes()
+            .Where(t => t.GetCustomAttributes<GeneratorAttribute>().Any())
+            .ToList();
 
-        diagnostics.Should().BeEmpty();
-        sources.Should().HaveCount(1);
-        sources[0].HintName.Should().Be("ResultMetricsVersionConstants.g.cs");
-
-        var text = sources[0].SourceText.ToString();
-        text.Should().Contain("namespace EricksonLopez.Result.OpenTelemetry");
-        text.Should().Contain("internal static class ResultMetricsVersionConstants");
-        text.Should().Contain("internal const string Version = \"2.3.4\";");
+        generatorTypes.Should().ContainSingle()
+            .Which.Should().Be<ResultJsonConverterGenerator>();
     }
 
     [Fact]
-    public void Emits_Version_From_AssemblyInformationalVersion_WithoutCommitHash()
-    {
-        var source = "// empty source";
-        var (sources, diagnostics) = GeneratorTestHelper.RunGenerator<ResultMetricsVersionGenerator>(
-            source,
-            informationalVersion: "3.1.0");
-
-        diagnostics.Should().BeEmpty();
-        sources.Should().HaveCount(1);
-
-        var text = sources[0].SourceText.ToString();
-        text.Should().Contain("internal const string Version = \"3.1.0\";");
-    }
-
-    [Fact]
-    public void Emits_Version_From_AssemblyVersion_WhenInformationalVersionMissing()
-    {
-        var source = "// empty source";
-        var (sources, diagnostics) = GeneratorTestHelper.RunGenerator<ResultMetricsVersionGenerator>(
-            source,
-            assemblyVersion: "4.5.6.0");
-
-        diagnostics.Should().BeEmpty();
-        sources.Should().HaveCount(1);
-
-        var text = sources[0].SourceText.ToString();
-        text.Should().Contain("internal const string Version = \"4.5.6\";");
-    }
-
-    [Fact]
-    public void Emits_Fallback_Version_WhenNoVersionAttributesPresent()
-    {
-        var source = "// empty source";
-        var (sources, diagnostics) = GeneratorTestHelper.RunGenerator<ResultMetricsVersionGenerator>(source);
-
-        diagnostics.Should().BeEmpty();
-        sources.Should().HaveCount(1);
-
-        var text = sources[0].SourceText.ToString();
-        text.Should().Contain("internal const string Version = \"0.0.0\";"); // Default assembly version in roslyn compilation without attribute is 0.0.0
-    }
-
-    [Fact]
-    public void Emits_Empty_Version_WhenInformationalVersion_StartsWithPlus()
-    {
-        var source = "// empty source";
-        var (sources, diagnostics) = GeneratorTestHelper.RunGenerator<ResultMetricsVersionGenerator>(
-            source,
-            informationalVersion: "+shaonly");
-
-        diagnostics.Should().BeEmpty();
-        sources.Should().HaveCount(1);
-
-        var text = sources[0].SourceText.ToString();
-        text.Should().Contain("internal const string Version = \"\";");
-    }
-
-    [Fact]
-    public void Falls_Back_To_Assembly_Version_When_InformationalVersion_Has_No_Arguments()
+    public void Running_ResultJsonConverterGenerator_DoesNotEmit_ResultMetricsVersionConstants()
     {
         var source = @"
-[assembly: CustomNamespace.AssemblyInformationalVersionAttribute]
+namespace MyApp;
 
-namespace CustomNamespace
+public class OrderDto { public int Id { get; set; } }
+
+[JsonSerializable(typeof(Result<OrderDto>))]
+public partial class AppJsonContext : JsonSerializerContext
 {
-    using System;
-    [AttributeUsage(AttributeTargets.Assembly)]
-    public class AssemblyInformationalVersionAttribute : Attribute
-    {
-        public AssemblyInformationalVersionAttribute() { }
-    }
 }
 ";
-        var (sources, diagnostics) = GeneratorTestHelper.RunGenerator<ResultMetricsVersionGenerator>(source);
-        diagnostics.Should().BeEmpty();
-        sources.Should().HaveCount(1);
+        var (sources, diagnostics) = GeneratorTestHelper.RunGenerator<ResultJsonConverterGenerator>(source);
 
-        var text = sources[0].SourceText.ToString();
-        text.Should().Contain("internal const string Version = \"0.0.0\";");
+        diagnostics.Should().BeEmpty();
+        sources.Should().NotContain(s => s.HintName == "ResultMetricsVersionConstants.g.cs");
     }
 }
 

@@ -2,10 +2,10 @@
   <!-- Copyright © Erickson Lopez. MIT License. -->
 
   <PropertyGroup>
-    <!-- Smoke test targets net8.0 (LTS) and net10.0 for broadest and latest compatibility. -->
-    <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
+    <!-- Smoke test targets net10.0 LTS for Native AOT verification. -->
+    <TargetFramework>net10.0</TargetFramework>
     <OutputType>Exe</OutputType>
-    <LangVersion>latest</LangVersion>
+    <LangVersion>14.0</LangVersion>
     <Nullable>enable</Nullable>
 
     <!-- NativeAOT publish settings -->
@@ -26,7 +26,18 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\EricksonLopez.Result\EricksonLopez.Result.csproj" />
+    <ProjectReference Include="..\..\src\EricksonLopez.Result.Generic\EricksonLopez.Result.Generic.csproj" />
+    <ProjectReference Include="..\..\src\EricksonLopez.Result.Maybe\EricksonLopez.Result.Maybe.csproj" />
     <ProjectReference Include="..\..\src\EricksonLopez.Result.AspNetCore\EricksonLopez.Result.AspNetCore.csproj" />
+    <ProjectReference Include="..\..\src\EricksonLopez.Result.OpenApi\EricksonLopez.Result.OpenApi.csproj" />
+    <ProjectReference Include="..\..\src\EricksonLopez.Result.OpenTelemetry\EricksonLopez.Result.OpenTelemetry.csproj" />
+    <ProjectReference Include="..\..\src\EricksonLopez.Result.Serialization\EricksonLopez.Result.Serialization.csproj" />
+    <ProjectReference Include="..\..\src\EricksonLopez.Result.FluentValidation\EricksonLopez.Result.FluentValidation.csproj" />
+    <ProjectReference Include="..\..\src\EricksonLopez.Result.EntityFrameworkCore\EricksonLopez.Result.EntityFrameworkCore.csproj" />
+    <ProjectReference Include="..\..\src\EricksonLopez.Result.Polly\EricksonLopez.Result.Polly.csproj" />
+    <ProjectReference Include="..\..\src\EricksonLopez.Result.Dapr\EricksonLopez.Result.Dapr.csproj" />
+    <ProjectReference Include="..\..\src\EricksonLopez.Result.Grpc\EricksonLopez.Result.Grpc.csproj" />
+    <ProjectReference Include="..\..\src\EricksonLopez.Result.Testing\EricksonLopez.Result.Testing.csproj" />
   </ItemGroup>
 
 </Project>

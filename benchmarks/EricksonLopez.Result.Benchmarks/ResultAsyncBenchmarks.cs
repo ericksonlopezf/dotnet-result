@@ -22,7 +22,6 @@ public class ResultAsyncBenchmarks
 {
     private static readonly Error BenchError = Error.Failure("Bench.Error", "fail");
 
-    // ─── Sync-completed Task (hot path) ────────────────────────────────────
 
     [Benchmark(Baseline = true)]
     public Task<Result<int>> Map_SyncCompleted()
@@ -55,7 +54,6 @@ public class ResultAsyncBenchmarks
     public Task<Result<int>> Failure_Map_SyncCompleted()
         => Task.FromResult(Result.Failure<int>(BenchError)).Map(x => x * 2);
 
-    // ─── Async-completed Task (slow path) ──────────────────────────────────
 
     [Benchmark]
     public Task<Result<int>> Map_AsyncCompleted()

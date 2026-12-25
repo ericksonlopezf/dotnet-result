@@ -1,12 +1,12 @@
 # Welcome to the EricksonLopez.Result Community!
 
-Thank you for checking out **EricksonLopez.Result** — a high-performance, struct-based Result Pattern ecosystem for modern .NET (`.NET 8`, `.NET 9`, `.NET 10`).
+Thank you for checking out **EricksonLopez.Result** — a high-performance, struct-based Result Pattern ecosystem for modern .NET (`.NET 10.0 LTS`).
 
 ---
 
 ## 🎯 What is EricksonLopez.Result?
 
-This library provides an enterprise-grade Railway-Oriented Programming (ROP) foundation for building resilient, zero-allocation domain models, minimal APIs, and microservices in .NET without using exceptions for business control flow.
+This library provides a Railway-Oriented Programming (ROP) foundation for zero-allocation domain models, minimal APIs, and microservices in .NET without using exceptions for business control flow.
 
 ---
 

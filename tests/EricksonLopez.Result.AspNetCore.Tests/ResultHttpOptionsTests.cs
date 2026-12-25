@@ -119,7 +119,7 @@ public class ResultHttpOptionsTests
         var lockHeld = new ManualResetEventSlim(false);
         var releaseLock = new ManualResetEventSlim(false);
         var lockField = typeof(ResultHttpOptions).GetField("_freezeLock", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
-        var lockObj = lockField.GetValue(options)!;
+        var lockObj = (Lock)lockField.GetValue(options)!;
 
         var thread = new Thread(() =>
         {
@@ -330,7 +330,6 @@ public class ResultHttpOptionsTests
         return options;
     }
 
-    // ─── Pre-freeze: all setters must accept values ────────────────────────────
 
     [Fact]
     public void DefaultSuccessStatusCode_WhenBeforeFreeze_Accepted()
@@ -372,7 +371,6 @@ public class ResultHttpOptionsTests
         options.TypeUriBase.Should().Be("https://api.example.com/errors/");
     }
 
-    // ─── Post-freeze: all setters must throw InvalidOperationException ─────────
 
     [Fact]
     public void DefaultSuccessStatusCode_WhenAfterFreeze_ThrowsInvalidOperationException()
@@ -456,7 +454,6 @@ public class ResultHttpOptionsTests
         ex.Message.Should().Contain("Configure all options during application startup before any requests are handled.");
     }
 
-    // ─── Post-freeze: getters must still work (read path is not frozen) ────────
 
     [Fact]
     public void AllScalarProperties_WhenAfterFreeze_GettersStillWork()
@@ -480,7 +477,6 @@ public class ResultHttpOptionsTests
         options.TypeUriBase.Should().Be("https://api.example.com/");
     }
 
-    // ─── Default values ────────────────────────────────────────────────────────
 
     [Fact]
     public void DefaultValues_WhenQueried_AreCorrect()
@@ -499,37 +495,34 @@ public class ResultHttpOptionsTests
     {
         var options = new ResultHttpOptions();
         var freezeLockField = typeof(ResultHttpOptions).GetField("_freezeLock", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-        var freezeLock = freezeLockField!.GetValue(options)!;
+        var freezeLock = (Lock)freezeLockField!.GetValue(options)!;
 
-        // Thread 1 holds the lock and initializes the dictionary
+        using var lockAcquired = new ManualResetEventSlim(false);
+        var t2Started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
         var t1 = Task.Run(() =>
         {
-            Monitor.Enter(freezeLock);
-            try
+            lock (freezeLock)
             {
-                // Give Thread 2 time to reach the lock block
-                Thread.Sleep(500);
-                // GetFrozenStatusCodeMap calls Monitor.Enter. Since Monitor is reentrant, Thread 1 can do this.
+                lockAcquired.Set();
+                t2Started.Task.GetAwaiter().GetResult();
                 options.GetFrozenStatusCodeMap();
-            }
-            finally
-            {
-                Monitor.Exit(freezeLock);
             }
         });
 
-        Thread.Sleep(50); // Ensure Thread 1 runs and holds lock before Thread 2 calls GetFrozenStatusCodeMap
-        
-        // Thread 2 will call GetFrozenStatusCodeMap().
-        // Thread 2's first check (outer) is null, so it proceeds to Monitor.Enter.
-        // But Thread 1 holds the lock! Thread 2 blocks.
-        // Thread 1 sets _frozenStatusCodeMap and releases lock.
-        // Thread 2 acquires lock, hits inner check: `if (_frozenStatusCodeMap != null) return _frozenStatusCodeMap;`
-        // It should evaluate to true and return immediately.
-        var map = options.GetFrozenStatusCodeMap();
-        
-        Assert.NotNull(map);
+        lockAcquired.Wait();
+        var t2 = Task.Run(() =>
+        {
+            t2Started.TrySetResult();
+            return options.GetFrozenStatusCodeMap();
+        });
+
+        var map = await t2;
         await t1;
+
+        map.Should().NotBeEmpty();
+        map[ErrorType.Validation].Should().Be(StatusCodes.Status400BadRequest);
+        ReferenceEquals(map, options.GetFrozenStatusCodeMap()).Should().BeTrue();
     }
 }
 

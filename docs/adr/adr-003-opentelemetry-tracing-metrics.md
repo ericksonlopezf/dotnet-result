@@ -23,7 +23,7 @@ We created a dedicated companion package `EricksonLopez.Result.OpenTelemetry` th
 ## Consequences
 
 ### Positive
-- Zero external third-party SDK dependencies (uses built-in `System.Diagnostics` APIs).
-- Seamless integration with OpenTelemetry exporters (OTLP, Jaeger, Prometheus, Azure Monitor).
-- Automatic tagging of `error.code`, `error.type`, `error.severity`, and `error.retryable` on active Activity spans.
-- Lazy stringification of `ActivityTraceId` avoids string allocations when tracing is inactive.
+- Zero external monitoring SDK dependencies (uses built-in `System.Diagnostics` BCL APIs, referencing only `Microsoft.Extensions.DependencyInjection.Abstractions` for `AddResultMetrics()` DI registration).
+- Direct integration with OpenTelemetry exporters (OTLP, Jaeger, Prometheus, Azure Monitor).
+- Automatic tagging of `error.type`, `ericksonlopez.result.error.code`, `ericksonlopez.result.error.severity`, and `ericksonlopez.result.error.retryability` on active `Activity` spans, with `ResultTraceOptions` (`IncludeDescriptionInStatus = false` by default, `SetErrorStatusOnClientErrors = false` keeping 4xx client outcomes `ActivityStatusCode.Unset`) and `ResultMetrics` bounded tag cardinality (`CardinalityGuard`, cap 256 + `"_OTHER"` overflow bucket).
+- Ambient `Activity.Current?.TraceId.ToHexString()` capture avoids trace-string allocations whenever tracing is inactive (`Activity.Current` is `null`) or when using `Error.Sentinel(...)`.

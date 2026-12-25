@@ -10,7 +10,7 @@ This document describes the code quality tools, test coverage strategies, mutati
 
 | Tool | Version / Configuration | Purpose |
 |---|---|---|
-| **Coverlet** | `coverlet.collector 10.0.1` | Collects code coverage in OpenCover and Cobertura formats during `dotnet test`. |
+| **Coverlet** | `coverlet.collector 10.1.1` | Collects code coverage in OpenCover and Cobertura formats during `dotnet test`. |
 | **Codecov** | `.codecov.yml` | Cloud coverage reporting, PR comment generation, and quality gating. |
 
 ### Configuration (`.codecov.yml`)
@@ -86,7 +86,7 @@ Stryker.NET validates test suite effectiveness by introducing logical mutations 
 
 | Scope | Trigger | Behavior | Quality Gate Policy |
 |---|---|---|---|
-| **Pull Requests** | `pull_request` to `main`, `develop` | Targeted execution via `detect-affected-projects.ps1`. | **Stryker runs dynamically** on modified packages only (skips automatically on docs-only diffs). Score $< 95\%$ fails PR gate. |
+| **Pull Requests** | `pull_request` to `main` | Targeted execution via `detect-affected-projects.ps1`. | **Stryker runs dynamically** on modified packages only (skips automatically on docs-only diffs). Score $< 95\%$ fails PR gate. |
 | **`main` Branch** | `push` to `main`, `workflow_dispatch`, weekly cron | Runs `mutation-testing.yml` across all 20 packages in parallel. Sets commit status. | Score $< 95\%$ fails the workflow job. Score $\ge 95\%$ passes. |
 | **Release** | Tag `v*.*.*`, `workflow_dispatch` | Validates the latest valid mutation score recorded for `main` via `verify-mutation-gate.js`. | **Score $\ge 95\%$ permits release**; score $< 95\%$ or missing evidence triggers inline Stryker run or blocks release. |
 
@@ -100,7 +100,7 @@ Stryker.NET validates test suite effectiveness by introducing logical mutations 
 |---|---|---|
 | `TreatWarningsAsErrors` | `true` | All compiler warnings fail the build. |
 | `WarningLevel` | `5` | Maximum compiler warning sensitivity. |
-| `AnalysisLevel` | `latest-recommended` | Enforces latest SDK Roslyn code quality analyzers. |
+| `AnalysisLevel` | `10.0-recommended` | Enforces .NET 10 SDK Roslyn code quality analyzers. |
 | `EnforceCodeStyleInBuild` | `true` | Enforces `.editorconfig` code style rules during compilation. |
 | `Nullable` | `enable` | Enforces nullable reference type annotations. |
 | `NuGetAudit` | `true` | Performs automated security vulnerability scans during package restore. |
@@ -131,8 +131,13 @@ The repository ships custom Roslyn analyzers in `EricksonLopez.Result.Analyzers`
 | `RESULT010` | Security | Warning | `ResultExceptionBehavior` default error factory may expose internal exception type names. | No |
 | `RESULT012` | Usage | Warning | Method returning `default(Result)` or `default(Result<T>)` — uninitialized state bug. | `DefaultResultReturnCodeFix` (Replace with `Result.Success` or `Result.Failure`) |
 | `RESULT013` | Usage | Warning | Avoid implicit bool conversion of `Result` in condition contexts. | `BoolOperatorUsageCodeFix` (Replace with `.IsSuccess` / `.IsFailure`) |
+| `RESULT014` | Reliability | Warning | Potentially uninitialized `default(Result)` evaluated in boolean condition. | No |
 | `RESULT_OTEL_001` | Observability | Info | `TraceOutcome()` called without `ResultMetrics` registered. | No |
 | `RESULT_GEN_001` | Usage | Warning | `[JsonSerializable(typeof(Result))]` on serializer context has no effect (non-generic Result is handled automatically). | No |
+| `RESULT_DOM_001` | Usage | Warning | Invalid C# identifier, parameter type, or format placeholder in `*.errors.json`. | No |
+| `RESULT_DOM_002` | Usage | Warning | Duplicate domain error factory method in `*.errors.json`. | No |
+| `RESULT_DOM_003` | Usage | Warning | Malformed, deeply nested, or oversized JSON in `*.errors.json`. | No |
+| `RESULT_DOM_004` | Usage | Warning | Unrecognized `type`, `severity`, or `retryability` value in `*.errors.json`. | No |
 
 ---
 

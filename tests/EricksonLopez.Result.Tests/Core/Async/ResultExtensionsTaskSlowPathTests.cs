@@ -10,7 +10,6 @@ namespace EricksonLopez.Result.Tests.Core;
 
 public class ResultExtensionsTaskSlowPathTests : ResultExtensionsTestsBase
 {
-    // --- Task<Result<T>> Map Tests ---
     [Fact]
     public async Task Map_TaskOfResultT_WhenSlowPath_ReturnsMappedValue()
     {
@@ -47,7 +46,6 @@ public class ResultExtensionsTaskSlowPathTests : ResultExtensionsTestsBase
         f4.Error.Should().Be(TestError);
     }
 
-    // --- Task<Result<T>> Bind Tests ---
     [Fact]
     public async Task Bind_TaskOfResultT_WhenSlowPath_ChainsResults()
     {
@@ -99,7 +97,6 @@ public class ResultExtensionsTaskSlowPathTests : ResultExtensionsTestsBase
         f7.Error.Should().Be(TestError);
     }
 
-    // --- Task<Result<T>> Match and Execute Tests ---
     [Fact]
     public async Task MatchAndExecute_TaskOfResultT_WhenSlowPath_EvaluatesAppropriateBranch()
     {
@@ -130,7 +127,6 @@ public class ResultExtensionsTaskSlowPathTests : ResultExtensionsTestsBase
         execVal.Should().Be(-1);
     }
 
-    // --- Task<Result<T>> TapOnSuccess and TapOnFailure Tests ---
     [Fact]
     public async Task Tap_TaskOfResultT_WhenSlowPath_InvokesMatchingOutcome()
     {
@@ -192,7 +188,6 @@ public class ResultExtensionsTaskSlowPathTests : ResultExtensionsTestsBase
         failTapped.Should().BeTrue();
     }
 
-    // --- Task<Result<T>> Ensure Tests ---
     [Fact]
     public async Task Ensure_TaskOfResultT_WhenSlowPath_ValidatesPredicate()
     {
@@ -241,7 +236,6 @@ public class ResultExtensionsTaskSlowPathTests : ResultExtensionsTestsBase
         s4AlreadyFailed.Error.Should().Be(TestError2);
     }
 
-    // --- Task<Result<T>> Recover Tests ---
     [Fact]
     public async Task Recover_TaskOfResultT_WhenSlowPath_RecoversFromFailure()
     {
@@ -286,7 +280,6 @@ public class ResultExtensionsTaskSlowPathTests : ResultExtensionsTestsBase
         f6.Error.Should().Be(TestError2);
     }
 
-    // --- Task<Result<T>> MapError, Inspect, Finally Tests ---
     [Fact]
     public async Task MapErrorAndInspect_TaskOfResultT_WhenSlowPath_TransformsOrInspects()
     {
@@ -326,7 +319,6 @@ public class ResultExtensionsTaskSlowPathTests : ResultExtensionsTestsBase
         inspectedState.Should().Be(7);
     }
 
-    // --- Task<Result> Non-generic Bind, Match, Execute, Tap, Finally Tests ---
     [Fact]
     public async Task MonadicCombinators_TaskOfResult_WhenSlowPath_ExecutesCorrectly()
     {

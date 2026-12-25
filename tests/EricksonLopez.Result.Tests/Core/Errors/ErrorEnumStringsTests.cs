@@ -1,7 +1,5 @@
 // Copyright © Erickson Lopez. MIT License.
-using System;
 using AwesomeAssertions;
-using EricksonLopez.Result;
 using Xunit;
 
 namespace EricksonLopez.Result.Tests.Core;
@@ -46,36 +44,4 @@ public class ErrorEnumStringsTests
     {
         ErrorEnumStrings.ErrorRetryabilityToString(retryability).Should().Be(expected);
     }
-
-    [Theory]
-    [InlineData(ErrorType.Failure, "failure")]
-    [InlineData(ErrorType.Validation, "validation")]
-    [InlineData(ErrorType.NotFound, "not_found")]
-    [InlineData(ErrorType.Conflict, "conflict")]
-    [InlineData(ErrorType.Unauthorized, "unauthorized")]
-    [InlineData(ErrorType.Forbidden, "forbidden")]
-    [InlineData(ErrorType.Unavailable, "unavailable")]
-    [InlineData(ErrorType.Unexpected, "unexpected")]
-    [InlineData(ErrorType.Domain, "domain")]
-    [InlineData(ErrorType.Infrastructure, "infrastructure")]
-    [InlineData(ErrorType.Custom, "custom")]
-    [InlineData((ErrorType)255, "_OTHER")]
-    public void ErrorTypeToOTelString_ReturnsExpectedString(ErrorType type, string expected)
-    {
-        ErrorEnumStrings.ErrorTypeToOTelString(type).Should().Be(expected);
-    }
-
-    [Theory]
-    [InlineData(ErrorSeverity.Info, "info")]
-    [InlineData(ErrorSeverity.Warning, "warning")]
-    [InlineData(ErrorSeverity.Error, "error")]
-    [InlineData(ErrorSeverity.Critical, "critical")]
-    [InlineData((ErrorSeverity)255, "error")]
-    public void ErrorSeverityToOTelString_ReturnsExpectedString(ErrorSeverity severity, string expected)
-    {
-        ErrorEnumStrings.ErrorSeverityToOTelString(severity).Should().Be(expected);
-    }
 }
-
-
-

@@ -18,7 +18,6 @@ namespace EricksonLopez.Result.Analyzers.Tests;
 /// </summary>
 public class AnalyzerDiagnosticTests
 {
-    // ─── Helpers ──────────────────────────────────────────────────────────────
 
     private static ImmutableArray<Diagnostic> GetDiagnostics<TAnalyzer>(string source)
         where TAnalyzer : DiagnosticAnalyzer, new()
@@ -55,7 +54,6 @@ public class AnalyzerDiagnosticTests
             .GetResult();
     }
 
-    // ─── RESULT009: IncludeDescriptionSecurityAnalyzer ────────────────────────
 
     [Fact]
     public void RESULT009_TriggersOn_IncludeDescription_True_Literal()
@@ -168,7 +166,6 @@ namespace TestCode
         Assert.Equal("Security", rule.Category);
     }
 
-    // ─── RESULT007 metadata: HashSetErrorEqualityAnalyzer ────────────────────
 
     [Fact]
     public void RESULT007_DiagnosticId_IsCorrect()
@@ -201,7 +198,6 @@ namespace TestCode
         Assert.Equal("RESULT007", analyzer.SupportedDiagnostics[0].Id);
     }
 
-    // ─── RESULT013 metadata: BoolOperatorUsageAnalyzer ───────────────────────
 
     [Fact]
     public void RESULT013_DiagnosticId_IsCorrect()

@@ -16,7 +16,8 @@ namespace EricksonLopez.Result.Dapr;
 public static class DaprResultStateExtensions
 {
     /// <summary>
-    /// Asynchronously retrieves state from a Dapr state store, mapping missing keys to <see cref="Error.NotFound"/>.
+    /// Asynchronously retrieves state from a Dapr state store, mapping missing keys to <see cref="Error.NotFound(string, string)"/>.
+    /// Accurately detects missing keys for both reference types and value types by inspecting the returned Dapr ETag alongside the value.
     /// </summary>
     /// <typeparam name="T">The type of state value.</typeparam>
     /// <param name="daprClient">The Dapr client instance.</param>
@@ -26,6 +27,8 @@ public static class DaprResultStateExtensions
     /// <param name="metadata">Optional metadata for the state store operation.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns>A result containing the state value on success, or a mapped domain error on failure.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="daprClient"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="storeName"/> or <paramref name="key"/> is <see langword="null"/>, empty, or consists only of white-space characters.</exception>
     public static async Task<Result<T>> GetStateWithResultAsync<T>(
         this DaprClient daprClient,
         string storeName,
@@ -34,19 +37,45 @@ public static class DaprResultStateExtensions
         IReadOnlyDictionary<string, string>? metadata = null,
         CancellationToken cancellationToken = default)
     {
-        if (daprClient is null)
+        var stateAndETag = await GetStateAndETagWithResultAsync<T>(
+            daprClient, storeName, key, consistencyMode, metadata, cancellationToken).ConfigureAwait(false);
+
+        return stateAndETag.IsSuccess
+            ? Result<T>.Success(stateAndETag.Value.Value)
+            : Result<T>.Failure(stateAndETag.Error);
+    }
+
+    /// <summary>
+    /// Asynchronously retrieves state and its optimistic concurrency ETag from a Dapr state store,
+    /// mapping missing keys to <see cref="Error.NotFound(string, string)"/>.
+    /// </summary>
+    /// <typeparam name="T">The type of state value.</typeparam>
+    /// <param name="daprClient">The Dapr client instance.</param>
+    /// <param name="storeName">The name of the state store component.</param>
+    /// <param name="key">The key of the state to retrieve.</param>
+    /// <param name="consistencyMode">The optional consistency mode.</param>
+    /// <param name="metadata">Optional metadata for the state store operation.</param>
+    /// <param name="cancellationToken">A token to cancel the operation.</param>
+    /// <returns>A result containing the <c>(Value, ETag)</c> pair on success, or a mapped domain error on failure.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="daprClient"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="storeName"/> or <paramref name="key"/> is <see langword="null"/>, empty, or consists only of white-space characters.</exception>
+    public static async Task<Result<(T Value, string ETag)>> GetStateAndETagWithResultAsync<T>(
+        this DaprClient daprClient,
+        string storeName,
+        string key,
+        ConsistencyMode? consistencyMode = null,
+        IReadOnlyDictionary<string, string>? metadata = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(daprClient);
+        if (string.IsNullOrWhiteSpace(storeName))
         {
-            throw new ArgumentNullException(nameof(daprClient));
+            throw new ArgumentException("Store name cannot be null or whitespace.", nameof(storeName));
         }
 
-        if (string.IsNullOrEmpty(storeName))
+        if (string.IsNullOrWhiteSpace(key))
         {
-            throw new ArgumentException("Store name cannot be null or empty.", nameof(storeName));
-        }
-
-        if (string.IsNullOrEmpty(key))
-        {
-            throw new ArgumentException("Key cannot be null or empty.", nameof(key));
+            throw new ArgumentException("Key cannot be null or whitespace.", nameof(key));
         }
 
         try
@@ -54,41 +83,41 @@ public static class DaprResultStateExtensions
             var (value, etag) = await daprClient.GetStateAndETagAsync<T>(
                 storeName, key, consistencyMode, metadata, cancellationToken).ConfigureAwait(false);
 
-            if (value is null && string.IsNullOrEmpty(etag))
+            if (value is null || (string.IsNullOrEmpty(etag) && EqualityComparer<T>.Default.Equals(value, default!)))
             {
-                return Result<T>.Failure(
-                    Error.NotFound(DaprErrorCodes.StateNotFound, $"State entry with key '{key}' was not found in store '{storeName}'."));
+                return Result<(T Value, string ETag)>.Failure(
+                    Error.NotFound(DaprErrorCodes.StateNotFound, "The requested state store entry was not found."));
             }
 
-            return Result<T>.Success(value!);
+            return Result<(T Value, string ETag)>.Success((value, etag ?? string.Empty));
         }
-        catch (DaprException ex)
+        catch (DaprException)
         {
-            return Result<T>.Failure(
-                Error.Unavailable(DaprErrorCodes.SidecarUnavailable, ex.Message)
-                     .ToBuilder().WithRetryability(ErrorRetryability.Transient).Build());
+            return Result<(T Value, string ETag)>.Failure(
+                Error.Unavailable(DaprErrorCodes.SidecarUnavailable, "The Dapr sidecar or state store is currently unavailable."));
         }
-        catch (HttpRequestException ex)
+        catch (HttpRequestException)
         {
-            return Result<T>.Failure(
-                Error.Unavailable(DaprErrorCodes.SidecarUnavailable, ex.Message)
-                     .ToBuilder().WithRetryability(ErrorRetryability.Transient).Build());
+            return Result<(T Value, string ETag)>.Failure(
+                Error.Unavailable(DaprErrorCodes.SidecarUnavailable, "The Dapr sidecar or state store is currently unavailable."));
         }
     }
 
     /// <summary>
     /// Asynchronously saves state to a Dapr state store with optimistic concurrency checking via ETag.
     /// </summary>
-    /// <typeparam name="T">The type of state value.</typeparam>
+    /// <typeparam name="T">The type of state value to persist.</typeparam>
     /// <param name="daprClient">The Dapr client instance.</param>
     /// <param name="storeName">The name of the state store component.</param>
-    /// <param name="key">The key of the state to save.</param>
-    /// <param name="value">The value of the state to save.</param>
-    /// <param name="etag">The expected ETag for optimistic concurrency verification.</param>
-    /// <param name="stateOptions">Optional state options controlling concurrency and consistency.</param>
-    /// <param name="metadata">Optional metadata for the state store operation.</param>
-    /// <param name="cancellationToken">A token to cancel the operation.</param>
-    /// <returns>A result containing the saved value on success, or a concurrency conflict error on failure.</returns>
+    /// <param name="key">The key of the state entry to save.</param>
+    /// <param name="value">The state value to persist.</param>
+    /// <param name="etag">The optimistic concurrency ETag expected in the store.</param>
+    /// <param name="stateOptions">Optional state consistency and concurrency options.</param>
+    /// <param name="metadata">Optional metadata passed to the state store operation.</param>
+    /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
+    /// <returns>A <see cref="Task{TResult}"/> representing the asynchronous operation. The task result contains the saved value on success, or a conflict or unavailability <see cref="Error"/> on failure.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="daprClient"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="storeName"/> or <paramref name="key"/> is <see langword="null"/>, empty, or consists only of white-space characters.</exception>
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters", Justification = "Mirrors DaprClient.TrySaveStateAsync signature with etag and options")]
     public static async Task<Result<T>> SaveStateWithResultAsync<T>(
         this DaprClient daprClient,
@@ -100,19 +129,15 @@ public static class DaprResultStateExtensions
         IReadOnlyDictionary<string, string>? metadata = null,
         CancellationToken cancellationToken = default)
     {
-        if (daprClient is null)
+        ArgumentNullException.ThrowIfNull(daprClient);
+        if (string.IsNullOrWhiteSpace(storeName))
         {
-            throw new ArgumentNullException(nameof(daprClient));
+            throw new ArgumentException("Store name cannot be null or whitespace.", nameof(storeName));
         }
 
-        if (string.IsNullOrEmpty(storeName))
+        if (string.IsNullOrWhiteSpace(key))
         {
-            throw new ArgumentException("Store name cannot be null or empty.", nameof(storeName));
-        }
-
-        if (string.IsNullOrEmpty(key))
-        {
-            throw new ArgumentException("Key cannot be null or empty.", nameof(key));
+            throw new ArgumentException("Key cannot be null or whitespace.", nameof(key));
         }
 
         try
@@ -123,23 +148,21 @@ public static class DaprResultStateExtensions
             if (!success)
             {
                 return Result<T>.Failure(
-                    Error.Conflict(DaprErrorCodes.EtagMismatch, $"Concurrency conflict saving state for key '{key}' in store '{storeName}' with ETag '{etag}'.")
-                         .ToBuilder().WithRetryability(ErrorRetryability.Transient).Build());
+                    Error.Conflict(DaprErrorCodes.EtagMismatch, "Optimistic concurrency ETag conflict occurred while saving state.")
+                        .WithRetryability(ErrorRetryability.Transient));
             }
 
             return Result<T>.Success(value);
         }
-        catch (DaprException ex)
+        catch (DaprException)
         {
             return Result<T>.Failure(
-                Error.Unavailable(DaprErrorCodes.SidecarUnavailable, ex.Message)
-                     .ToBuilder().WithRetryability(ErrorRetryability.Transient).Build());
+                Error.Unavailable(DaprErrorCodes.SidecarUnavailable, "The Dapr sidecar or state store is currently unavailable."));
         }
-        catch (HttpRequestException ex)
+        catch (HttpRequestException)
         {
             return Result<T>.Failure(
-                Error.Unavailable(DaprErrorCodes.SidecarUnavailable, ex.Message)
-                     .ToBuilder().WithRetryability(ErrorRetryability.Transient).Build());
+                Error.Unavailable(DaprErrorCodes.SidecarUnavailable, "The Dapr sidecar or state store is currently unavailable."));
         }
     }
 
@@ -148,12 +171,14 @@ public static class DaprResultStateExtensions
     /// </summary>
     /// <param name="daprClient">The Dapr client instance.</param>
     /// <param name="storeName">The name of the state store component.</param>
-    /// <param name="key">The key of the state to delete.</param>
-    /// <param name="etag">The expected ETag for optimistic concurrency verification.</param>
-    /// <param name="stateOptions">Optional state options controlling concurrency and consistency.</param>
-    /// <param name="metadata">Optional metadata for the state store operation.</param>
-    /// <param name="cancellationToken">A token to cancel the operation.</param>
-    /// <returns>A result indicating success or a concurrency conflict error on failure.</returns>
+    /// <param name="key">The key of the state entry to delete.</param>
+    /// <param name="etag">The optimistic concurrency ETag expected in the store.</param>
+    /// <param name="stateOptions">Optional state consistency and concurrency options.</param>
+    /// <param name="metadata">Optional metadata passed to the state store operation.</param>
+    /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
+    /// <returns>A <see cref="Task{TResult}"/> representing the asynchronous operation. The task result contains a successful <see cref="Result"/>, or a conflict or unavailability <see cref="Error"/> on failure.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="daprClient"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="storeName"/> or <paramref name="key"/> is <see langword="null"/>, empty, or consists only of white-space characters.</exception>
     public static async Task<Result> DeleteStateWithResultAsync(
         this DaprClient daprClient,
         string storeName,
@@ -163,19 +188,15 @@ public static class DaprResultStateExtensions
         IReadOnlyDictionary<string, string>? metadata = null,
         CancellationToken cancellationToken = default)
     {
-        if (daprClient is null)
+        ArgumentNullException.ThrowIfNull(daprClient);
+        if (string.IsNullOrWhiteSpace(storeName))
         {
-            throw new ArgumentNullException(nameof(daprClient));
+            throw new ArgumentException("Store name cannot be null or whitespace.", nameof(storeName));
         }
 
-        if (string.IsNullOrEmpty(storeName))
+        if (string.IsNullOrWhiteSpace(key))
         {
-            throw new ArgumentException("Store name cannot be null or empty.", nameof(storeName));
-        }
-
-        if (string.IsNullOrEmpty(key))
-        {
-            throw new ArgumentException("Key cannot be null or empty.", nameof(key));
+            throw new ArgumentException("Key cannot be null or whitespace.", nameof(key));
         }
 
         try
@@ -186,23 +207,21 @@ public static class DaprResultStateExtensions
             if (!success)
             {
                 return Result.Failure(
-                    Error.Conflict(DaprErrorCodes.EtagMismatch, $"Concurrency conflict deleting state for key '{key}' in store '{storeName}' with ETag '{etag}'.")
-                         .ToBuilder().WithRetryability(ErrorRetryability.Transient).Build());
+                    Error.Conflict(DaprErrorCodes.EtagMismatch, "Optimistic concurrency ETag conflict occurred while deleting state.")
+                        .WithRetryability(ErrorRetryability.Transient));
             }
 
             return Result.Success();
         }
-        catch (DaprException ex)
+        catch (DaprException)
         {
             return Result.Failure(
-                Error.Unavailable(DaprErrorCodes.SidecarUnavailable, ex.Message)
-                     .ToBuilder().WithRetryability(ErrorRetryability.Transient).Build());
+                Error.Unavailable(DaprErrorCodes.SidecarUnavailable, "The Dapr sidecar or state store is currently unavailable."));
         }
-        catch (HttpRequestException ex)
+        catch (HttpRequestException)
         {
             return Result.Failure(
-                Error.Unavailable(DaprErrorCodes.SidecarUnavailable, ex.Message)
-                     .ToBuilder().WithRetryability(ErrorRetryability.Transient).Build());
+                Error.Unavailable(DaprErrorCodes.SidecarUnavailable, "The Dapr sidecar or state store is currently unavailable."));
         }
     }
 }

@@ -1,6 +1,6 @@
 # EricksonLopez.Result
 
-High-performance, struct-based, enterprise-grade Result Pattern and Railway-Oriented Programming ecosystem for modern .NET.
+Struct-based, zero-allocation Result Pattern and Railway-Oriented Programming libraries for .NET 10.
 
 [![CI](https://img.shields.io/github/actions/workflow/status/ericksonlopezf/dotnet-result/ci.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI)](https://github.com/ericksonlopezf/dotnet-result/actions)
 [![Coverage](https://img.shields.io/codecov/c/github/ericksonlopezf/dotnet-result?style=for-the-badge&logo=codecov&logoColor=white)](https://codecov.io/gh/ericksonlopezf/dotnet-result)
@@ -9,12 +9,12 @@ High-performance, struct-based, enterprise-grade Result Pattern and Railway-Orie
 [![NuGet](https://img.shields.io/nuget/v/EricksonLopez.Result?style=for-the-badge&logo=nuget&logoColor=white&color=512BD4)](https://www.nuget.org/packages/EricksonLopez.Result)
 [![NuGet Downloads](https://img.shields.io/nuget/dt/EricksonLopez.Result?style=for-the-badge&logo=nuget&logoColor=white&color=004880)](https://www.nuget.org/packages/EricksonLopez.Result)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](https://github.com/ericksonlopezf/dotnet-result/blob/main/LICENSE)
-[![.NET](https://img.shields.io/badge/.NET_8_%7C_9_%7C_10-512BD4?style=for-the-badge&logo=dotnet&logoColor=white)](https://dotnet.microsoft.com)
+[![.NET](https://img.shields.io/badge/.NET_10_LTS-512BD4?style=for-the-badge&logo=dotnet&logoColor=white)](https://dotnet.microsoft.com)
 [![NativeAOT](https://img.shields.io/badge/NativeAOT-Compatible-brightgreen?style=for-the-badge)](https://learn.microsoft.com/en-us/dotnet/core/deploying/native-aot)
 
 ---
 
-**EricksonLopez.Result** is a high-performance, struct-based, enterprise-grade **Result Pattern** and Railway-Oriented Programming ecosystem for modern .NET (`.NET 8`, `.NET 9`, `.NET 10`). Designed for mission-critical, high-throughput systems, it eliminates the CPU latency and heap allocation overhead of exception-driven control flow while providing a rich domain error taxonomy, RFC 9457 HTTP ProblemDetails mapping, distributed OpenTelemetry tracing, NativeAOT compliance, Roslyn compile-time analyzers, and fluent unit testing assertions.
+**EricksonLopez.Result** is a struct-based **Result Pattern** and Railway-Oriented Programming library suite for `.NET 10.0 LTS` (with `.NET Standard 2.0` targets for Roslyn Analyzers and Source Generators). It replaces exception-driven control flow on expected failure paths with `readonly record struct` outcomes, a structured domain error taxonomy, RFC 9457 HTTP ProblemDetails mapping, OpenTelemetry tracing, NativeAOT trimming compatibility, compile-time Roslyn analyzers, and test assertion extensions.
 
 ---
 
@@ -24,7 +24,7 @@ High-performance, struct-based, enterprise-grade Result Pattern and Railway-Orie
 - [Key Features](#-key-features)
 - [Ecosystem](#-ecosystem)
 - [Documentation](#-documentation)
-  - [Interactive Showcase (Levels 00 to 10)](#-step-by-step-interactive-showcase-levels-00-to-10)
+  - [Step-by-Step Interactive Showcase (Levels 00 to 11)](#-step-by-step-interactive-showcase-levels-00-to-11)
   - [Technical Reference & Architecture Guides](#-technical-reference--architecture-guides)
 - [Installation](#-installation)
 - [Quick Start](#-quick-start)
@@ -64,6 +64,7 @@ High-performance, struct-based, enterprise-grade Result Pattern and Railway-Orie
 - [Architecture & Design Principles](#-architecture--design-principles)
   - [Railway-Oriented Programming (ROP) Flow](#railway-oriented-programming-rop-flow)
   - [Struct Memory Layout & State Lifecycle](#struct-memory-layout--state-lifecycle)
+  - [Architectural Boundaries & Non-Goals](#architectural-boundaries--non-goals)
 - [Best Practices & Anti-Patterns](#-best-practices--anti-patterns)
   - [Recommended vs Avoid](#recommended-vs-avoid)
 - [Troubleshooting & Common Pitfalls](#-troubleshooting--common-pitfalls)
@@ -88,23 +89,23 @@ In enterprise .NET applications, managing business rule violations, input valida
 
 ### How `EricksonLopez.Result` Solves This
 
-- **Zero-Allocation Execution:** Core `Result` and `Result<TValue>` are `readonly struct` value types — generating **0 bytes of heap allocation** on happy paths.
+- **Zero-Allocation Happy-Path Execution:** Core `Result` and `Result<TValue>` are `readonly struct` value types — generating **0 bytes of heap allocation** on success (`IsSuccess`) paths (while failure paths allocate a single immutable `Error` descriptor or reuse static sentinel `Error` instances).
 - **Closure-Free Monadic Pipelines:** Every combinator (`Map`, `Bind`, `Ensure`, `Tap`, `Match`, `Recover`) includes `TState` overloads to completely eliminate lambda closure allocations.
-- **Rich Domain Error Taxonomy:** Sealed `Error` class encapsulates `ErrorType`, `ErrorSeverity`, `ErrorRetryability`, lazy zero-allocation ambient `TraceId`, and localized resource keys (`DescriptionKey`).
-- **Seamless Framework Integrations:** Native mapping to ASP.NET Core RFC 9457 ProblemDetails, OpenTelemetry `ActivitySource` tracing, System.Text.Json source generation, and Roslyn compile-time analyzers.
+- **Rich Domain Error Taxonomy:** Sealed `Error` class encapsulates `ErrorType`, `ErrorSeverity`, `ErrorRetryability`, ambient `TraceId` capture (`Activity.Current?.TraceId.ToHexString()`, zero allocation when no `Activity` is active or via `Error.Sentinel(...)`), and localized resource keys (`DescriptionKey`).
+- **Framework Integrations:** Native mapping to ASP.NET Core RFC 9457 ProblemDetails, OpenTelemetry `ActivitySource` tracing, System.Text.Json source generation, and Roslyn compile-time analyzers.
 
 ---
 
 ## ⚡ Key Features
 
-- 🚀 **Zero-Allocation Envelope**: Core `Result` and `Result<TValue>` are `readonly struct` value types — zero heap allocation for success results.
+- 🚀 **Zero-Allocation Happy-Path Envelope**: Core `Result` and `Result<TValue>` are `readonly struct` value types — zero heap allocation for success results (and zero additional allocation when returning cached static `Error` sentinels).
 - ⚡ **Closure-Free `TState` Pipeline**: All monadic operators (`Map`, `Bind`, `TapOnSuccess`, `TapOnFailure`, `Match`, `Execute`, `Ensure`, `Recover`) offer `TState` overloads to completely eliminate lambda closure allocations in hot execution paths.
-- 🔒 **Rich Enterprise Error Taxonomy**: Sealed `Error` class featuring `ErrorType`, `ErrorSeverity`, `ErrorRetryability`, lazy zero-alloc `TraceId` (ambient `Activity`), `CorrelationId`, localized keys (`DescriptionKey` - see [i18n guide](https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/internationalization.md)), and immutable `Metadata`.
+- 🔒 **Rich Enterprise Error Taxonomy**: Sealed `Error` class featuring `ErrorType`, `ErrorSeverity`, `ErrorRetryability`, ambient `TraceId` capture (`Activity.Current`), `CorrelationId`, localized keys (`DescriptionKey` - see [i18n guide](https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/internationalization.md)), and immutable `Metadata`.
 - 🧩 **Span-Based `Result.Combine` & `Result.ValidateAll`**: Aggregates multiple validation failures or typed tuple results using `ArrayPool<Error>` to eliminate temporary array allocations.
 - 🌐 **ASP.NET Core RFC 9457 Integration**: Automatic mapping of `Result` to HTTP responses (`200 OK`, `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Found`, `409 Conflict`, `503 Unavailable`, `500 Server Error`).
 - 📊 **First-Class OpenTelemetry**: BCL-only ambient trace capture (`Error.TraceId`) and optional `ActivitySource` metrics counters via `EricksonLopez.Result.OpenTelemetry`.
 - ⚡ **NativeAOT & Trimming Safe**: Designed with zero reflection in hot paths, featuring source-generated `JsonSerializerContext` definitions (`IsAotCompatible=true`).
-- 🛡️ **Bundled Roslyn Diagnostic Analyzers**: 13+ compile-time diagnostic rules (`RESULT001`, `RESULT003`–`RESULT010`, `RESULT012`, `RESULT013`, `RESULT_OTEL_001` bundled with core; `RESULT_GEN_001` with `EricksonLopez.Result.Serialization`) preventing performance degradation, uninitialized structs, and sensitive data leakage.
+- 🛡️ **Bundled Roslyn Diagnostic Analyzers**: 14+ compile-time diagnostic rules (`RESULT001`, `RESULT003`–`RESULT010`, `RESULT012`–`RESULT014`, `RESULT_OTEL_001` bundled with core; `RESULT_GEN_001` with `EricksonLopez.Result.Serialization`) preventing performance degradation, uninitialized structs, and sensitive data leakage.
 - 🧪 **Fluent Test Assertions**: Declarative assertion API for unit testing with standard test frameworks (xUnit, NUnit, MSTest). Fully supports asynchronous `ValueTask` validation avoiding testing framework deadlocks.
 
 ---
@@ -115,7 +116,7 @@ In enterprise .NET applications, managing business rule violations, input valida
 |---|---|---|
 | [`EricksonLopez.Result`](https://www.nuget.org/packages/EricksonLopez.Result) | [![NuGet](https://img.shields.io/nuget/v/EricksonLopez.Result?style=flat-square)](https://www.nuget.org/packages/EricksonLopez.Result) | Core struct-based `Result`, `Error` domain model, monadic pipeline, cumulative `ValidateAll`, LINQ support, and bundled Roslyn analyzers |
 | [`EricksonLopez.Result.Generic`](https://www.nuget.org/packages/EricksonLopez.Result.Generic) | [![NuGet](https://img.shields.io/nuget/v/EricksonLopez.Result.Generic?style=flat-square)](https://www.nuget.org/packages/EricksonLopez.Result.Generic) | Strongly-typed `Result<TValue, TError>` with compile-time error types for strict domain model pipelines |
-| [`EricksonLopez.Result.Maybe`](https://www.nuget.org/packages/EricksonLopez.Result.Maybe) | [![NuGet](https://img.shields.io/nuget/v/EricksonLopez.Result.Maybe?style=flat-square)](https://www.nuget.org/packages/EricksonLopez.Result.Maybe) | Struct-based `Maybe<T>` option type for DDD repositories and query layers with seamless `Result` interop |
+| [`EricksonLopez.Result.Maybe`](https://www.nuget.org/packages/EricksonLopez.Result.Maybe) | [![NuGet](https://img.shields.io/nuget/v/EricksonLopez.Result.Maybe?style=flat-square)](https://www.nuget.org/packages/EricksonLopez.Result.Maybe) | Struct-based `Maybe<T>` option type for DDD repositories and query layers with direct `Result` interop |
 | [`EricksonLopez.Result.AspNetCore`](https://www.nuget.org/packages/EricksonLopez.Result.AspNetCore) | [![NuGet](https://img.shields.io/nuget/v/EricksonLopez.Result.AspNetCore?style=flat-square)](https://www.nuget.org/packages/EricksonLopez.Result.AspNetCore) | ASP.NET Core Minimal APIs filter & RFC 9457 ProblemDetails HTTP response mapper |
 | [`EricksonLopez.Result.OpenApi`](https://www.nuget.org/packages/EricksonLopez.Result.OpenApi) | [![NuGet](https://img.shields.io/nuget/v/EricksonLopez.Result.OpenApi?style=flat-square)](https://www.nuget.org/packages/EricksonLopez.Result.OpenApi) | Minimal API OpenAPI metadata extensions (`ProducesResult<T>()`) for automated schema documentation |
 | [`EricksonLopez.Result.OpenTelemetry`](https://www.nuget.org/packages/EricksonLopez.Result.OpenTelemetry) | [![NuGet](https://img.shields.io/nuget/v/EricksonLopez.Result.OpenTelemetry?style=flat-square)](https://www.nuget.org/packages/EricksonLopez.Result.OpenTelemetry) | OpenTelemetry `ActivitySource` tracing integration and `System.Diagnostics.Metrics` counters (BCL-only) |
@@ -132,15 +133,15 @@ In enterprise .NET applications, managing business rule violations, input valida
 | [`EricksonLopez.Result.Testing`](https://www.nuget.org/packages/EricksonLopez.Result.Testing) | [![NuGet](https://img.shields.io/nuget/v/EricksonLopez.Result.Testing?style=flat-square)](https://www.nuget.org/packages/EricksonLopez.Result.Testing) | Framework-agnostic fluent testing assertion library (`ShouldBeSuccess()`, `ShouldHaveError()`) |
 | [`EricksonLopez.Result.Testing.XUnit`](https://www.nuget.org/packages/EricksonLopez.Result.Testing.XUnit) | [![NuGet](https://img.shields.io/nuget/v/EricksonLopez.Result.Testing.XUnit?style=flat-square)](https://www.nuget.org/packages/EricksonLopez.Result.Testing.XUnit) | xUnit-specific test helpers — assertion failures surface as `XunitException` |
 | [`EricksonLopez.Result.Testing.NUnit`](https://www.nuget.org/packages/EricksonLopez.Result.Testing.NUnit) | [![NuGet](https://img.shields.io/nuget/v/EricksonLopez.Result.Testing.NUnit?style=flat-square)](https://www.nuget.org/packages/EricksonLopez.Result.Testing.NUnit) | NUnit-specific test helpers — assertion failures surface as `AssertionException` |
-| [`EricksonLopez.Result.Analyzers`](https://www.nuget.org/packages/EricksonLopez.Result.Analyzers) | [![NuGet](https://img.shields.io/nuget/v/EricksonLopez.Result.Analyzers?style=flat-square)](https://www.nuget.org/packages/EricksonLopez.Result.Analyzers) | Roslyn analyzers & code fixes (RESULT001–RESULT013) — bundled with Core, also available standalone |
+| [`EricksonLopez.Result.Analyzers`](https://www.nuget.org/packages/EricksonLopez.Result.Analyzers) | [![NuGet](https://img.shields.io/nuget/v/EricksonLopez.Result.Analyzers?style=flat-square)](https://www.nuget.org/packages/EricksonLopez.Result.Analyzers) | Roslyn analyzers & code fixes (RESULT001–RESULT014) — bundled with Core, also available standalone |
 
 ---
 
 ## 📚 Documentation
 
-> 🌐 **Official Documentation Hub:** [https://github.com/ericksonlopezf/dotnet-result/tree/main/docs](https://github.com/ericksonlopezf/dotnet-result/tree/main/docs) | **Web Portal:** [https://ericksonlopez.dev/result](https://ericksonlopez.dev/result)
+> 🌐 **Official Documentation Hub:** [https://github.com/ericksonlopezf/dotnet-result/tree/main/docs](https://github.com/ericksonlopezf/dotnet-result/tree/main/docs) | **Portal:** [Library Landing](https://ericksonlopez.dev/libraries/result/) · [Conceptual Docs](https://ericksonlopez.dev/docs/result/) · [API Reference](https://ericksonlopez.dev/api-reference/result/)
 
-### 🎓 Step-by-Step Interactive Showcase (Levels 00 to 10)
+### 🎓 Step-by-Step Interactive Showcase (Levels 00 to 11)
 
 | Level | Topic | Description |
 |---|---|---|
@@ -155,14 +156,16 @@ In enterprise .NET applications, managing business rule violations, input valida
 | [**Level 08**](https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/showcase/level-08-customization.md) | **Customization & Polymorphism** | `IResultOutcome` interface, `ErrorEqualityComparer.Default`/`Strict`, and custom error factories |
 | [**Level 09**](https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/showcase/level-09-extensions.md) | **Official Ecosystem Integrations** | ASP.NET Core, OpenAPI, FluentValidation, MediatR, EF Core, Polly, MassTransit, OpenTelemetry, Dapr, and gRPC |
 | [**Level 10**](https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/showcase/level-10-enterprise-architecture.md) | **Enterprise Architecture** | Clean Architecture, DDD aggregates, CQRS handlers, RFC 9457 ProblemDetails, and W3C tracing |
+| [**Level 11**](https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/showcase/level-11-comprehensive-api-coverage.md) | **Comprehensive API Coverage** | Exhaustive end-to-end execution across all 34 showcase modules and ecosystem adapters |
 
 ### 📖 Technical Reference & Architecture Guides
 
-- [**Interactive Showcase Hub**](https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/showcase/readme.md) — Master progressive showcase guide indexing all 11 levels and 34 runnable sample modules.
+- [**Interactive Showcase Hub**](https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/showcase/readme.md) — Master progressive showcase guide indexing all 12 levels (`00`–`11`) and 34 runnable sample modules.
+- [**Public API Inventory**](https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/showcase/api-inventory.md) — 9-column AST-extracted contract inventory across all 20 packages.
 - [**API Reference (Microsoft Learn Style)**](https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/api-reference.md) — Exhaustive method signatures, parameters, returns, and complexity specifications.
-- [**Functional Map & Component Architecture**](https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/functional-map.md) — Layer transitions, sequence diagrams, state machines, and Mermaid architecture maps.
+- [**Functional Map & Component Architecture**](https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/showcase/functional-map.md) — 5 formal invariant axes, Archetype I transitions, and Mermaid 12 architecture maps.
 - [**Frequently Asked Questions (FAQ)**](https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/faq.md) — Architectural rationale, zero-allocation mechanics, and common questions.
-- [**Troubleshooting & Diagnostics**](https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/troubleshooting.md) — Remediation steps for Roslyn analyzers RESULT001–RESULT013, runtime gotchas, and tracing setup.
+- [**Troubleshooting & Diagnostics**](https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/troubleshooting.md) — Remediation steps for Roslyn analyzers RESULT001–RESULT014, runtime gotchas, and tracing setup.
 - [**Cookbook & Recipes**](https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/cookbook.md) — 26 copy-pasteable enterprise recipes for ASP.NET Core, EF Core, MassTransit, Polly, OpenTelemetry, Dapr, gRPC, testing, and LINQ syntax.
 - [**Architecture & Invariants**](https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/architecture.md) — Complete architectural blueprint, memory layouts, and domain boundaries.
 - [**Architectural Decision Records (ADRs)**](https://github.com/ericksonlopezf/dotnet-result/tree/main/docs/adr) — 27 ADRs (ADR-001–ADR-027) plus 2 rejected proposals documenting design rationale.
@@ -173,9 +176,10 @@ In enterprise .NET applications, managing business rule violations, input valida
 - [**Testing & Quality Audit**](https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/quality-audit.md) — Verification topology, fast-path/slow-path testing, and mutation metrics.
 - [**Best Practices Guide**](https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/best-practices.md) — Recommended production patterns for microservices and domain logic.
 - [**Anti-Patterns Guide**](https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/anti-patterns.md) — Unsafe patterns, state bugs, and pitfalls to avoid.
-- [**Roslyn Analyzers Reference**](https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/analyzers.md) — Detailed specifications and remediation steps for diagnostic rules RESULT001–RESULT013.
+- [**Roslyn Analyzers Reference**](https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/analyzers.md) — Detailed specifications and remediation steps for diagnostic rules RESULT001–RESULT014.
 - [**Internationalization (i18n)**](https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/internationalization.md) — Multi-language localized error messages using `DescriptionKey`.
 - [**Migration Guide**](https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/migration-guide.md) — Step-by-step guide for migrating from raw exceptions, FluentResults, or ErrorOr.
+- [**v4.0.0 Upgrade & Migration Guide**](https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/migration-v4.md) — Breaking changes and upgrade path from `v3.0.0` to `v4.0.0`.
 - [**Package Reference**](https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/package-reference.md) — Full dependency graph and per-package metadata for all 20 NuGet packages.
 - [**CI/CD & Build Pipeline**](https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/cicd.md) — GitHub Actions workflows, automated releases, and supply chain security.
 
@@ -210,11 +214,13 @@ dotnet add package EricksonLopez.Result.OpenApi
 # OpenTelemetry Activity tracing & BCL Metrics counters
 dotnet add package EricksonLopez.Result.OpenTelemetry
 
-# System.Text.Json converters & NativeAOT trimming support
+# System.Text.Json converters & NativeAOT trimming support (bundles Serialization.Generators)
 dotnet add package EricksonLopez.Result.Serialization
 
-# Source generator for domain error classes (*.errors.json)
+# Standalone Roslyn source generators & analyzers (optional — Analyzers is bundled in Core; Serialization.Generators in Serialization)
+dotnet add package EricksonLopez.Result.Serialization.Generators
 dotnet add package EricksonLopez.Result.DomainErrors.Generators
+dotnet add package EricksonLopez.Result.Analyzers
 
 # FluentValidation validation result mapping
 dotnet add package EricksonLopez.Result.FluentValidation
@@ -268,11 +274,10 @@ public static class UserErrors
         Error.NotFound("User.NotFound", $"User with ID '{id}' was not found.");
 
     public static readonly Error InvalidEmail =
-        Error.Validation("User.InvalidEmail", "The email format is invalid.");
+        Error.Sentinel("User.InvalidEmail", "The email format is invalid.", ErrorType.Validation, ErrorSeverity.Warning);
 
     public static readonly Error Suspended =
-        Error.Forbidden("User.Suspended", "User account has been suspended.")
-             .WithRetryability(ErrorRetryability.Permanent);
+        Error.Sentinel("User.Suspended", "User account has been suspended.", ErrorType.Forbidden, ErrorSeverity.Error, ErrorRetryability.Permanent);
 }
 
 public class UserService
@@ -312,7 +317,7 @@ The sealed `Error` model provides semantic factory methods tailored for domain-d
 
 ### 2. Monadic Pipeline (Railway-Oriented)
 
-Chain synchronous and asynchronous operations effortlessly with automatic failure short-circuiting:
+Chain synchronous and asynchronous operations with automatic failure short-circuiting:
 
 ```csharp
 public async Task<Result<OrderDto>> ProcessOrderAsync(
@@ -412,16 +417,21 @@ public Result<Order> ValidateOrder(Order order)
 // Imperative accumulation with ErrorBuilder (Note: While ErrorBuilder struct is stack-allocated, its InnerErrors collection uses heap allocation)
 public Result<Customer> CreateCustomer(CreateCustomerCommand command)
 {
-    var builder = ErrorBuilder.Validation("Customer.InvalidPayload", "Customer validation failed.");
+    var innerErrors = new List<Error>();
 
     if (string.IsNullOrWhiteSpace(command.Name))
-        builder = builder.WithInnerError(Error.Validation("Customer.NameRequired", "Name is required."));
+        innerErrors.Add(Error.Validation("Customer.NameRequired", "Name is required."));
 
     if (command.Age < 18)
-        builder = builder.WithInnerError(Error.Validation("Customer.Underage", "Customer must be at least 18 years old."));
+        innerErrors.Add(Error.Validation("Customer.Underage", "Customer must be at least 18 years old."));
 
-    if (builder.HasInnerErrors)
-        return builder.Build();
+    if (innerErrors.Count > 0)
+    {
+        return Error.Create("Customer.InvalidPayload", "Customer validation failed.")
+            .WithType(ErrorType.Validation)
+            .WithInnerErrors(innerErrors)
+            .Build();
+    }
 
     return new Customer(command.Name, command.Age);
 }
@@ -474,7 +484,10 @@ Result<InvoiceDto> invoice =
 Encapsulate application business workflows where command and query handlers return domain outcomes with explicit status codes:
 
 ```csharp
-public class ConfirmPaymentCommandHandler : IRequestHandler<ConfirmPaymentCommand, Result<PaymentConfirmationDto>>
+using EricksonLopez.Mediator;
+using EricksonLopez.Result;
+
+public class ConfirmPaymentCommandHandler : ICommandHandler<ConfirmPaymentCommand, Result<PaymentConfirmationDto>>
 {
     private readonly IPaymentGateway _gateway;
     private readonly IOrderRepository _orders;
@@ -485,7 +498,7 @@ public class ConfirmPaymentCommandHandler : IRequestHandler<ConfirmPaymentComman
         _orders = orders;
     }
 
-    public async Task<Result<PaymentConfirmationDto>> Handle(
+    public async ValueTask<Result<PaymentConfirmationDto>> Handle(
         ConfirmPaymentCommand command, 
         CancellationToken cancellationToken)
     {
@@ -547,6 +560,13 @@ Express optional domain entities without relying on null references or nullable 
 ```csharp
 using EricksonLopez.Result.Maybe;
 
+// Direct conversion to Result when absence constitutes a domain failure:
+static async Task HandleCustomerLookupAsync(ICustomerRepository customerRepository, CancellationToken ct)
+{
+    Maybe<Customer> maybeCustomer = await customerRepository.FindByTaxIdAsync("TAX-12345", ct);
+    Result<Customer> result = maybeCustomer.ToResult(Error.NotFound("Customer.NotFound", "Customer not found."));
+}
+
 public class CustomerRepository : ICustomerRepository
 {
     public async Task<Maybe<Customer>> FindByTaxIdAsync(string taxId, CancellationToken ct)
@@ -555,10 +575,6 @@ public class CustomerRepository : ICustomerRepository
         return Maybe.From(entity);
     }
 }
-
-// Seamless conversion to Result when absence constitutes a domain failure:
-Maybe<Customer> maybeCustomer = await _customerRepository.FindByTaxIdAsync("TAX-12345", ct);
-Result<Customer> result = maybeCustomer.ToResult(Error.NotFound("Customer.NotFound", "Customer not found."));
 ```
 
 ### Use Case 5: Compile-Time Strongly-Typed Domain Error Hierarchies
@@ -568,20 +584,23 @@ Enforce exhaustive compile-time error handling with `Result<TValue, TError>`:
 ```csharp
 using EricksonLopez.Result.Generic;
 
+public sealed class OrderCheckoutService(IInventory inventory, IPaymentGateway payment)
+{
+    public Result<Order, OrderProcessingError> PlaceOrder(OrderRequest request)
+    {
+        if (!inventory.HasStock(request.Sku))
+            return new InventoryUnavailable(request.Sku);
+
+        if (!payment.Charge(request.Payment))
+            return new CardDeclined("Insufficient balance");
+
+        return new Order(request.Sku, request.Quantity);
+    }
+}
+
 public abstract record OrderProcessingError;
 public sealed record InventoryUnavailable(string Sku) : OrderProcessingError;
 public sealed record CardDeclined(string Reason) : OrderProcessingError;
-
-public Result<Order, OrderProcessingError> PlaceOrder(OrderRequest request)
-{
-    if (!_inventory.HasStock(request.Sku))
-        return new InventoryUnavailable(request.Sku);
-
-    if (!_payment.Charge(request.Payment))
-        return new CardDeclined("Insufficient balance");
-
-    return new Order(request.Sku, request.Quantity);
-}
 ```
 
 ---
@@ -664,7 +683,7 @@ builder.Services.Configure<ResultHttpOptions>(options =>
 {
     // Descriptions are included only in Development environments (Enforced by RESULT009)
     options.IncludeDescription = builder.Environment.IsDevelopment();
-    options.DefaultInstanceUri = "/errors";
+    options.TypeUriBase = "https://api.ericksonlopez.dev/errors/";
 });
 ```
 
@@ -675,11 +694,7 @@ builder.Services.Configure<ResultHttpOptions>(options =>
 ```csharp
 app.MapPost("/api/v1/payments", (PaymentRequest request, IPaymentService svc) => svc.Pay(request))
    .AddResultEndpointFilter()
-   .ProducesResult<PaymentReceiptDto>(StatusCodes.Status200OK)
-   .ProducesProblemDetails(StatusCodes.Status400BadRequest)
-   .ProducesProblemDetails(StatusCodes.Status401Unauthorized)
-   .ProducesProblemDetails(StatusCodes.Status409Conflict)
-   .ProducesProblemDetails(StatusCodes.Status500InternalServerError);
+   .ProducesResult<PaymentReceiptDto>(StatusCodes.Status200OK);
 ```
 
 ### OpenTelemetry Tracing & Metrics
@@ -714,18 +729,17 @@ public async Task<Result<PaymentReceipt>> ExecutePaymentAsync(PaymentRequest req
 
 ### JSON Serialization & NativeAOT
 
-`EricksonLopez.Result.Serialization` provides trim-safe `System.Text.Json` custom converters for `Result`, `Result<T>`, `Maybe<T>`, and `Error`.
+`EricksonLopez.Result.Serialization` provides trim-safe `System.Text.Json` custom converters for `Result`, `Result<T>`, and `Error`.
 
 ```csharp
 using System.Text.Json;
 using EricksonLopez.Result.Serialization;
 
 var options = new JsonSerializerOptions();
-options.Converters.Add(new ResultJsonConverter());
-options.Converters.Add(new ResultOfTJsonConverter<OrderDto>());
-options.Converters.Add(new ErrorJsonConverter());
+options.AddAppJsonSerializerContextResultConverters(); // Generated by EricksonLopez.Result.Serialization.Generators
 
 // NativeAOT JSON Source Generation setup:
+[JsonSerializable(typeof(OrderDto))]
 [JsonSerializable(typeof(Result<OrderDto>))]
 [JsonSerializable(typeof(Error))]
 internal partial class AppJsonSerializerContext : JsonSerializerContext { }
@@ -736,10 +750,16 @@ internal partial class AppJsonSerializerContext : JsonSerializerContext { }
 `EricksonLopez.Result.FluentValidation` maps `FluentValidation.Results.ValidationResult` directly into structured `Result` failures:
 
 ```csharp
+using System.Threading;
+using System.Threading.Tasks;
+using EricksonLopez.Result;
 using EricksonLopez.Result.FluentValidation;
 using FluentValidation;
+using FluentValidation.Results;
 
-public class CreateUserCommandValidator : AbstractValidator<CreateUserCommand>
+public sealed record CreateUserCommand(string Email, int Age);
+
+public sealed class CreateUserCommandValidator : AbstractValidator<CreateUserCommand>
 {
     public CreateUserCommandValidator()
     {
@@ -748,9 +768,17 @@ public class CreateUserCommandValidator : AbstractValidator<CreateUserCommand>
     }
 }
 
-// Execution:
-ValidationResult validationResult = await validator.ValidateAsync(command, ct);
-Result result = validationResult.ToValidationResult();
+public static class ValidationWorkflowExample
+{
+    public static async Task<Result> ValidateCommandAsync(
+        IValidator<CreateUserCommand> validator,
+        CreateUserCommand command,
+        CancellationToken ct)
+    {
+        ValidationResult validationResult = await validator.ValidateAsync(command, ct);
+        return validationResult.ToValidationResult();
+    }
+}
 ```
 
 ### MediatR Pipeline Behavior
@@ -772,19 +800,26 @@ The `EricksonLopez.Result.Analyzers` package is bundled with the core `EricksonL
 |---|:---:|---|---|:---:|
 | `RESULT001` | ⚠️ Warning | Performance | `Result<T>` struct size exceeds 32 bytes — recommends using a class | ❌ |
 | `RESULT003` | 🛑 **Error** | Usage | `ErrorBuilder.With*()` return value is discarded (mutation lost) | ✅ Assign Return |
-| `RESULT004` | ⚠️ Warning | Performance | Lambda captures outer variable in pipeline (closure allocation) | ✅ Use `TState` |
+| `RESULT004` | ⚠️ Warning | Performance | Lambda captures outer variable in pipeline (closure allocation) | ✅ Rewrite to `TState` |
 | `RESULT005` | ⚠️ Warning | Performance | `Error.WithMetadata()` chained 3+ times consecutively without batching | ❌ |
 | `RESULT006` | ⚠️ Warning | Performance | `ErrorBuilder.WithInnerError()` chained 2+ times consecutively | ❌ |
-| `RESULT007` | ⚠️ Warning | Reliability | `HashSet<Error>` or LINQ deduplication used without `ErrorEqualityComparer.Strict` | ❌ |
+| `RESULT007` | ⚠️ Warning | Reliability | `HashSet<Error>` or LINQ deduplication used without `ErrorEqualityComparer.Strict` | ✅ Pass Comparer |
 | `RESULT008` | ⚠️ Warning | Usage | `AddResultEndpointFilter()` used without explicit `.Produces<T>()` metadata | ❌ |
 | `RESULT009` | ⚠️ Warning | Security | `ResultHttpOptions.IncludeDescription = true` set without environment guard | ❌ |
-| `RESULT010` | ⚠️ Warning | Security | `Exception.Message` passed directly to `ResultExceptionBehavior` error factory | ❌ |
-| `RESULT012` | ⚠️ Warning | Usage | Method returns `default(Result)` or `default(Result<T>)` | ❌ |
+| `RESULT010` | ⚠️ Warning | Security | `Exception.Message` / `ToString()` / `StackTrace` leaked in `ResultExceptionBehavior` | ❌ |
+| `RESULT012` | ⚠️ Warning | Usage | Method returns `default(Result)` or `default(Result<T>)` | ✅ Replace Default |
 | `RESULT013` | ⚠️ Warning | Usage | Avoid implicit bool conversion of Result in condition contexts | ✅ Check `.IsSuccess` |
+| `RESULT014` | ⚠️ Warning | Reliability | Potentially uninitialized `Result` evaluated in boolean condition | ❌ |
 | `RESULT_OTEL_001` | ℹ️ Info | Observability | `TraceOutcome()` called without `ResultMetrics` registered | ❌ |
-| `RESULT_GEN_001` ¹ | ⚠️ Warning | Usage | `[JsonSerializable(typeof(Result))]` has no effect for converter generation | ❌ |
+| `RESULT_GEN_001` ¹ | ⚠️ Warning | Usage | `[JsonSerializable(typeof(Result))]` requires converter registration via `AddResultConverters()` | ❌ |
+| `RESULT_DOM_001` ² | ⚠️ Warning | Usage | Invalid C# identifier, parameter type, or format placeholder in `.errors.json` / `.domainerrors.json` | ❌ |
+| `RESULT_DOM_002` ² | ⚠️ Warning | Usage | Duplicate domain error factory method in `.errors.json` / `.domainerrors.json` | ❌ |
+| `RESULT_DOM_003` ² | ⚠️ Warning | Usage | Malformed, deeply nested, or oversized JSON in `.errors.json` / `.domainerrors.json` | ❌ |
+| `RESULT_DOM_004` ² | ⚠️ Warning | Usage | Unrecognized `type`, `severity`, or `retryability` value in `.errors.json` / `.domainerrors.json` | ❌ |
 
 > ¹ **`RESULT_GEN_001`** is emitted by the Roslyn source generator in `EricksonLopez.Result.Serialization.Generators`, not by `EricksonLopez.Result.Analyzers`. To receive this diagnostic, install `EricksonLopez.Result.Serialization` (which bundles the generator). Users who only install the core package will not see this warning.
+>
+> ² **`RESULT_DOM_001`** through **`RESULT_DOM_004`** are emitted by `EricksonLopez.Result.DomainErrors.Generators`.
 
 ---
 
@@ -805,8 +840,8 @@ public class UserServiceTests
     {
         Result<User> result = _userService.GetUser(existingId);
 
-        result.ShouldBeSuccess()
-              .Value.Name.ShouldBe("Erickson");
+        User user = result.ShouldBeSuccess();
+        Assert.Equal("Erickson", user.Name);
     }
 
     [Fact]
@@ -846,7 +881,7 @@ await resultTask.ShouldBeFailureAsync();
 
 The test suite enforces rigorous quality guarantees verified across CI/CD:
 
-- **100.00% Line Coverage** and **100.00% Method Coverage** across all core modules.
+- **≥99.0% Line Coverage** and **≥95.0% Branch Coverage** across the production suite (verified on `.NET 10.0 LTS` across all 21 test and Native AOT suites).
 - **Stryker.NET Mutation Testing** with **≥98% Global Mutation Score** (certified **100.00%** on non-excluded mutants on Core, `break: 95`). See [ADR-013](https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/adr/adr-013-mutation-testing-equivalent-mutants.md) and [Mutation Score Breakdown](https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/mutation-score.md).
 - Zero surviving mutants across all monadic combinators, validation aggregators, and struct state machines.
 
@@ -856,32 +891,41 @@ The test suite enforces rigorous quality guarantees verified across CI/CD:
 
 ### Result Construction Benchmark
 
-> **Environment:** .NET 10.0.10, X64 RyuJIT AVX-512, BenchmarkDotNet v0.15.8
+> **Environment:** BenchmarkDotNet v0.15.8, Linux Ubuntu 24.04.5 LTS, AMD EPYC 7763 2.45GHz (1 CPU, 4 logical / 2 physical cores), `.NET 10.0.12` (`.NET SDK 10.0.401`), X64 RyuJIT x86-64-v3 (source: [`benchmarks/results/results/`](https://github.com/ericksonlopezf/dotnet-result/tree/main/benchmarks/results/results))
 
-| Method | Mean | Allocated |
-|---|---:|---:|
-| `Result.Success()` | 0.000 ns | **0 B** |
-| `Result.Success("value")` | 0.000 ns | **0 B** |
-| `Result.Success(42)` | 0.003 ns | **0 B** |
-| Implicit `TValue → Result<T>` | 0.006 ns | **0 B** |
-| Implicit `Error → Result<T>` | 0.757 ns | **0 B** |
-| `Result.Failure(error)` (non-generic) | 0.757 ns | **0 B** |
-| `Result.Failure(error)` (generic `int`) | 0.782 ns | **0 B** |
-| `Result.Success(Guid.NewGuid())` | 35.437 ns | **0 B** |
+| Method | Mean | Median | Allocated |
+|---|---:|---:|---:|
+| `Success_NonGeneric` (`Result.Success()`) | 0.0000 ns | 0.0000 ns | **0 B** |
+| `Failure_NonGeneric` (`Result.Failure(err)`) | 0.0000 ns | 0.0000 ns | **0 B** |
+| `Success_Int` (`Result.Success(42)`) | 0.0000 ns | 0.0000 ns | **0 B** |
+| `ImplicitConversion_Value` (`T → Result<T>`) | 0.0000 ns | 0.0000 ns | **0 B** |
+| `Failure_Int` (`Result.Failure<int>(err)`) | 0.0001 ns | 0.0000 ns | **0 B** |
+| `ImplicitConversion_Error` (`Error → Result<T>`) | 0.0002 ns | 0.0000 ns | **0 B** |
+| `Success_String` (`Result.Success("value")`) | 0.2335 ns | 0.2334 ns | **0 B** |
+| `Success_Guid` (`Result.Success(Guid.NewGuid())`) | 657.6310 ns | 657.4087 ns | **0 B** |
 
-> ⚠️ `Success(Guid.NewGuid())` latency comes from `Guid.NewGuid()` itself (OS entropy), not from the `Result<T>` wrapper. The wrapper always allocates **0 B** regardless of value type.
+> ⚠️ `Success_Guid` latency comes from `Guid.NewGuid()` OS entropy generation, not from the `Result<T>` wrapper. The `Result<T>` envelope always allocates **0 B** on success paths (and **0 B** on cached sentinel failures).
 
 ### Pipeline Operations Benchmark
 
-> ⚠️ The pipeline numbers below are indicative pre-release estimates. Formal committed BenchmarkDotNet measurements for `ResultPipelineBenchmarks` will be published in `benchmarks/results/` upon final hardware calibration.
+> **Environment:** BenchmarkDotNet v0.15.8, Linux Ubuntu 24.04.5 LTS, AMD EPYC 7763 2.45GHz, `.NET 10.0.12`, X64 RyuJIT x86-64-v3 (source: [`EricksonLopez.Result.Benchmarks.ResultPipelineBenchmarks-report-github.md`](https://github.com/ericksonlopezf/dotnet-result/blob/main/benchmarks/results/results/EricksonLopez.Result.Benchmarks.ResultPipelineBenchmarks-report-github.md))
 
-| Method | Estimated Mean | Allocated |
-|---|---:|---:|
-| `TapOnSuccess` (success, lambda) | ~0.16 ns | **0 B** |
-| `Map` (success, lambda) | ~0.77 ns | **0 B** |
-| `Ensure` (success, passes) | ~0.94 ns | **0 B** |
-| `Bind` (success, lambda) | ~2.12 ns | **0 B** |
-| Full pipeline (3-stage, `TState`) | ~7.17 ns | 32 B |
+| Method | Mean | Allocated | Alloc Ratio |
+|---|---:|---:|---:|
+| `Map_Success_Lambda` | 0.5443 ns | **0 B** | 0.00 |
+| `Tap_Success_Lambda` | 0.8428 ns | **0 B** | 0.00 |
+| `Map_Failure_Lambda` | 0.8556 ns | **0 B** | 0.00 |
+| `Map_Failure_TState` | 1.0299 ns | **0 B** | 0.00 |
+| `Ensure_Success_Fails` | 1.1874 ns | **0 B** | 0.00 |
+| `Map_Success_TState` | 1.2053 ns | **0 B** | 0.00 |
+| `Ensure_Success_Passes_TState` | 1.2353 ns | **0 B** | 0.00 |
+| `Tap_Success_TState` | 1.8646 ns | **0 B** | 0.00 |
+| `Bind_Failure_Lambda` | 3.7344 ns | **0 B** | 0.00 |
+| `Bind_Success_Lambda` | 4.6837 ns | **0 B** | 0.00 |
+| `Bind_Success_TState` | 4.7037 ns | **0 B** | 0.00 |
+| `FullPipeline_TState` | 17.3640 ns | **32 B** | 0.50 |
+| `Match_Success_Lambda` | 30.6002 ns | **32 B** | 0.50 |
+| `Match_Success_TState` | 34.2845 ns | **40 B** | 0.62 |
 
 ---
 
@@ -889,28 +933,28 @@ The test suite enforces rigorous quality guarantees verified across CI/CD:
 
 ### Framework & NativeAOT Support
 
-| Package | .NET 8.0 LTS | .NET 9.0 STS | .NET 10.0 | NativeAOT | Trimmable | Notes |
-|---|:---:|:---:|:---:|:---:|:---:|---|
-| `EricksonLopez.Result` | ✅ | ✅ | ✅ | ✅ Certified | ✅ Certified | Zero reflection in core types |
-| `EricksonLopez.Result.Generic` | ✅ | ✅ | ✅ | ✅ Certified | ✅ Certified | Struct layout with zero reflection |
-| `EricksonLopez.Result.Maybe` | ✅ | ✅ | ✅ | ✅ Certified | ✅ Certified | Struct layout with zero reflection |
-| `EricksonLopez.Result.AspNetCore` | ✅ | ✅ | ✅ | ✅ Certified | ✅ Certified | STJ source generator compatible |
-| `EricksonLopez.Result.OpenApi` | ✅ | ✅ | ✅ | ✅ Certified | ✅ Certified | Minimal API OpenAPI metadata |
-| `EricksonLopez.Result.OpenTelemetry` | ✅ | ✅ | ✅ | ✅ Certified | ✅ Certified | Native BCL Activity & Metrics |
-| `EricksonLopez.Result.Serialization` | ✅ | ✅ | ✅ | ⚠️ Partial | ⚠️ Partial | Use explicit `ResultOfTJsonConverter<T>` for AOT |
-| `EricksonLopez.Result.Serialization.Generators` | `netstandard2.0` | `netstandard2.0` | `netstandard2.0` | ✅ Tool | ✅ Tool | Roslyn Source Generator (compile time) |
-| `EricksonLopez.Result.DomainErrors.Generators` | `netstandard2.0` | `netstandard2.0` | `netstandard2.0` | ✅ Tool | ✅ Tool | Roslyn Source Generator (compile time) |
-| `EricksonLopez.Result.FluentValidation` | ✅ | ✅ | ✅ | ✅ Certified | ✅ Certified | No reflection in mapping layer |
-| `EricksonLopez.Result.MediatR` | ✅ | ✅ | ✅ | ❌ No | ❌ No | MediatR uses dynamic reflection ([ADR-018](https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/adr/adr-018-result-mediatr-non-aot-governance-and-deprecation-roadmap.md)) |
-| `EricksonLopez.Result.EntityFrameworkCore` | ✅ | ✅ | ✅ | ✅ Certified | ✅ Certified | DbContext & IQueryable operations to Result |
-| `EricksonLopez.Result.Polly` | ✅ | ✅ | ✅ | ✅ Certified | ✅ Certified | Resilience pipeline & retry integration |
-| `EricksonLopez.Result.MassTransit` | ✅ | ✅ | ✅ | ⚠️ Non-AOT | ⚠️ Non-AOT | MassTransit consumer filter ([ADR-025](https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/adr/adr-025-masstransit-result-consumer-pipeline.md)) |
-| `EricksonLopez.Result.Dapr` | ✅ | ✅ | ✅ | ✅ Certified | ✅ Certified | Dapr state store & Pub/Sub bindings |
-| `EricksonLopez.Result.Grpc` | ✅ | ✅ | ✅ | ✅ Certified | ✅ Certified | gRPC server interceptor & status code mapping |
-| `EricksonLopez.Result.Testing` | ✅ | ✅ | ✅ | ❌ Test Only | ❌ Test Only | Test assertions library |
-| `EricksonLopez.Result.Testing.XUnit` | ✅ | ✅ | ✅ | ❌ Test Only | ❌ Test Only | xUnit test runner adapter |
-| `EricksonLopez.Result.Testing.NUnit` | ✅ | ✅ | ✅ | ❌ Test Only | ❌ Test Only | NUnit test runner adapter |
-| `EricksonLopez.Result.Analyzers` | `netstandard2.0` | `netstandard2.0` | `netstandard2.0` | ✅ Tool | ✅ Tool | Roslyn Analyzer (runs inside compiler) |
+| Package | Target Framework | NativeAOT | Trimmable | Notes |
+|---|:---:|:---:|:---:|---|
+| `EricksonLopez.Result` | `net10.0` | ✅ Certified | ✅ Certified | Zero reflection in core types; bundles Roslyn analyzers |
+| `EricksonLopez.Result.Generic` | `net10.0` | ✅ Certified | ✅ Certified | Struct layout with zero reflection |
+| `EricksonLopez.Result.Maybe` | `net10.0` | ✅ Certified | ✅ Certified | Struct layout with zero reflection |
+| `EricksonLopez.Result.AspNetCore` | `net10.0` | ✅ Certified | ✅ Certified | STJ source generator compatible |
+| `EricksonLopez.Result.OpenApi` | `net10.0` | ✅ Certified | ✅ Certified | Minimal API OpenAPI metadata |
+| `EricksonLopez.Result.OpenTelemetry` | `net10.0` | ✅ Certified | ✅ Certified | Native BCL Activity & Metrics |
+| `EricksonLopez.Result.Serialization` | `net10.0` | ✅ Certified | ✅ Certified | Source-generated `JsonSerializerContext`; bundles generator |
+| `EricksonLopez.Result.Serialization.Generators` | `netstandard2.0` | ✅ Tool | ✅ Tool | Roslyn Source Generator (compile time) |
+| `EricksonLopez.Result.DomainErrors.Generators` | `netstandard2.0` | ✅ Tool | ✅ Tool | Roslyn Source Generator (compile time) |
+| `EricksonLopez.Result.FluentValidation` | `net10.0` | ✅ Certified | ✅ Certified | No reflection in mapping layer |
+| `EricksonLopez.Result.MediatR` | `net10.0` | ❌ Incompatible | ❌ Incompatible | MediatR uses dynamic reflection (`IsAotCompatible=false`, `EX-AOT-PARTIAL`; [ADR-018](https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/adr/adr-018-result-mediatr-non-aot-governance-and-deprecation-roadmap.md)) |
+| `EricksonLopez.Result.EntityFrameworkCore` | `net10.0` | ❌ Incompatible | ❌ Incompatible | `Microsoft.EntityFrameworkCore` dynamic `IQueryable` LINQ pipelines rely on unannotated runtime expressions (`IsAotCompatible=false`, `EX-AOT-PARTIAL`) |
+| `EricksonLopez.Result.Polly` | `net10.0` | ✅ Certified | ✅ Certified | Resilience pipeline & retry integration |
+| `EricksonLopez.Result.MassTransit` | `net10.0` | ❌ Incompatible | ❌ Incompatible | MassTransit pipeline filters rely on dynamic reflection/dispatch (`IsAotCompatible=false`, `EX-AOT-PARTIAL`; [ADR-025](https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/adr/adr-025-masstransit-result-consumer-pipeline.md)) |
+| `EricksonLopez.Result.Dapr` | `net10.0` | ✅ Certified | ✅ Certified | Dapr state store & Pub/Sub bindings (`IsAotCompatible=true`, `EnableTrimAnalyzer=true`) |
+| `EricksonLopez.Result.Grpc` | `net10.0` | ✅ Certified | ✅ Certified | gRPC server interceptor & status code mapping |
+| `EricksonLopez.Result.Testing` | `net10.0` | ✅ Certified | ✅ Certified | Framework-agnostic test assertions library |
+| `EricksonLopez.Result.Testing.XUnit` | `net10.0` | ❌ Incompatible | ❌ Incompatible | xUnit test runner adapter relies on runtime reflection (`IsAotCompatible=false`, `EX-AOT-PARTIAL`) |
+| `EricksonLopez.Result.Testing.NUnit` | `net10.0` | ❌ Incompatible | ❌ Incompatible | NUnit test runner adapter relies on runtime reflection (`IsAotCompatible=false`, `EX-AOT-PARTIAL`) |
+| `EricksonLopez.Result.Analyzers` | `netstandard2.0` | ✅ Tool | ✅ Tool | Roslyn Analyzer (runs inside compiler) |
 
 ### HTTP Status Code Mapping Matrix
 
@@ -930,7 +974,7 @@ The test suite enforces rigorous quality guarantees verified across CI/CD:
 
 ---
 
-> 🛡️ **Target Framework & Lifecycle Policy**: First-class multi-targeting across `.NET 10` (Modern LTS), `.NET 9` (STS), and `.NET 8` (Enterprise LTS) — along with `.NET Standard 2.0` for Roslyn analyzers and source generators — is actively maintained. Full backward compatibility is guaranteed until Microsoft officially reaches End-of-Life (EOL) for .NET 8 and .NET 9 in November 2026, at which milestone the ecosystem will transition to .NET 10 and .NET 11.
+> **Target Framework & Lifecycle Policy**: Pure `.NET 10` (`net10.0` Modern LTS) runtime floor with zero legacy polyfills and Native AOT & trimming compatibility across core and 12 runtime packages (with explicit `EX-AOT-PARTIAL` exemptions on `EntityFrameworkCore`, `MassTransit`, `MediatR`, `Testing.XUnit`, and `Testing.NUnit`) — alongside `.NET Standard 2.0` (`netstandard2.0`) exclusively for Roslyn analyzers and incremental source generators.
 
 ## 🏛️ Architecture & Design Principles
 
@@ -938,22 +982,18 @@ The test suite enforces rigorous quality guarantees verified across CI/CD:
 
 ```mermaid
 flowchart TD
-    Start[Input Data] --> Ensure{Ensure(predicate)}
-    Ensure -- Pass --> Bind[Bind(Async Service Call)]
-    Ensure -- Fail --> FailTrack[Return Result.Failure]
+    Start["Input Data"] --> Ensure{"Ensure(predicate)"}
+    Ensure -- "Pass" --> Bind["Bind(Async Service Call)"]
+    Ensure -- "Fail" --> FailTrack["Return Result.Failure"]
     
-    Bind -- Success --> Map[Map(To DTO)]
-    Bind -- Failure --> FailTrack
+    Bind -- "Success" --> Map["Map(To DTO)"]
+    Bind -- "Failure" --> FailTrack
     
-    Map --> Tap[Tap(Side Effects / Logging)]
-    Tap --> Match{Match / ToHttpResult}
+    Map --> Tap["Tap(Side Effects / Logging)"]
+    Tap --> Match{"Match / ToHttpResult"}
     
-    Match -- Ok --> OkRes[200 OK / 204 NoContent]
-    Match -- Error --> ProbRes[ProblemDetails RFC 9457]
-    
-    style FailTrack fill:#ff9999,stroke:#333,stroke-width:2px
-    style OkRes fill:#99ccff,stroke:#333,stroke-width:2px
-    style ProbRes fill:#ffcc99,stroke:#333,stroke-width:2px
+    Match -- "Ok" --> OkRes["200 OK / 204 NoContent"]
+    Match -- "Error" --> ProbRes["ProblemDetails RFC 9457"]
 ```
 
 ### Struct Memory Layout & State Lifecycle
@@ -962,30 +1002,33 @@ flowchart TD
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Uninitialized: default(Result) / default(Result<T>)
-    Uninitialized --> Success: Result.Success() / Result.Success(value)
-    Uninitialized --> Failure: Result.Failure(error)
+    [*] --> Uninitialized : "default(Result) / default(Result<T>)"
+    Uninitialized --> Success : "Result.Success() / Result.Success(value)"
+    Uninitialized --> Failure : "Result.Failure(error)"
     
     state Success {
-        IsSuccess: true
-        IsFailure: false
-        Value: Valid Instance
-        Error: Throws InvalidOperationException
+        S1 : "IsSuccess = true, IsFailure = false"
+        S2 : "Value = Valid Instance"
+        S3 : "Error = Throws InvalidOperationException"
     }
     
     state Failure {
-        IsSuccess: false
-        IsFailure: true
-        Value: Throws InvalidOperationException
-        Error: Valid Error Instance
+        F1 : "IsSuccess = false, IsFailure = true"
+        F2 : "Value = Throws InvalidOperationException"
+        F3 : "Error = Valid Error Instance"
     }
 
     state Uninitialized {
-        IsUninitialized: true
-        Value: Throws InvalidOperationException
-        Error: Returns WellKnownErrors.UninitializedError (sentinel, does NOT throw)
+        U1 : "IsUninitialized = true"
+        U2 : "Value = Throws InvalidOperationException"
+        U3 : "Error = WellKnownErrors.UninitializedError"
     }
 ```
+
+### Architectural Boundaries & Non-Goals
+
+- **Result Envelope Ownership**: `EricksonLopez.Result` models expected success/failure outcomes, error taxonomy, and synchronous/asynchronous monadic combinators. It does **not** enforce field-level scalar validation rules (`EricksonLopez.DomainPrimitives` / `FluentValidation`), dispatch CQRS commands (`EricksonLopez.Mediator`), or manage retry state machines (`EricksonLopez.Resilience` / `Polly`).
+- **No Exceptions for Business Control Flow**: Expected domain, validation, and infrastructure outcomes are represented explicitly via `Result`, `Result<TValue>`, `Result<TValue, TError>`, and `Maybe<T>`; exceptions remain reserved for truly unrecoverable faults and invariant contract violations (such as eager `ArgumentNullException` on `null` combinator delegates in `v4.0.0`).
 
 ---
 
@@ -1026,10 +1069,12 @@ By default, `Error.Equals()` compares only the 5 domain fields (`Code`, `Descrip
 
 ## 🌐 Part of the EricksonLopez Ecosystem
 
-`EricksonLopez.Result` is a foundational component of the **EricksonLopez** open-source library ecosystem:
+`EricksonLopez.Result` is a foundational component of the [**EricksonLopez**](https://ericksonlopez.dev) open-source library ecosystem:
 
-- 🧱 [**EricksonLopez.SharedKernel**](https://github.com/ericksonlopezf/dotnet-shared-kernel) — Domain Primitives, Specifications, and Domain Events.
 - ⚡ **EricksonLopez.Result** — High-Performance Struct-Based Result Pattern & Telemetry.
+- 🧩 [**EricksonLopez.DomainPrimitives**](https://github.com/ericksonlopezf/dotnet-domain-primitives) — Strongly-Typed IDs, Guards, and Validation Primitives.
+- 📣 [**EricksonLopez.Events**](https://github.com/ericksonlopezf/dotnet-events) — Domain & Integration Event Contracts.
+- 🧱 [**EricksonLopez.SharedKernel**](https://github.com/ericksonlopezf/dotnet-shared-kernel) — Entities, Aggregate Roots, and DDD Building Blocks.
 - 🔍 [**EricksonLopez.Specification**](https://github.com/ericksonlopezf/dotnet-specification) — Composable AOT-First Specification Pattern.
 
 ---
@@ -1040,10 +1085,10 @@ We welcome contributions, bug reports, documentation improvements, and feature s
 
 ### Development Setup
 
-1. **Prerequisites:** [.NET 8.0 / 9.0 / 10.0 SDK](https://dotnet.microsoft.com/download), Git, and an IDE (Rider, Visual Studio 2022+, or VS Code).
+1. **Prerequisites:** [.NET 10.0 LTS SDK](https://dotnet.microsoft.com/download), Git, and an IDE (Rider, Visual Studio 2022+, or VS Code).
 2. **Build Solution:**
    ```bash
-   dotnet build EricksonLopez.Result.slnx
+   dotnet build EricksonLopez.Result.slnx --configuration Release
    ```
 3. **Run All Tests:**
    ```bash
@@ -1059,9 +1104,9 @@ We welcome contributions, bug reports, documentation improvements, and feature s
    dotnet stryker --config-file stryker-mediatr-config.json
    dotnet stryker --config-file stryker-fluentvalidation-config.json
    ```
-   > See repository root for all 18 `stryker-*-config.json` configuration profiles and [`docs/mutation-score.md`](https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/mutation-score.md).
+   > See repository root for all 20 `stryker*-config.json` configuration profiles and [`docs/mutation-score.md`](https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/mutation-score.md).
 
-Please read our [Contributing Guide](https://github.com/ericksonlopezf/dotnet-result/blob/main/CONTRIBUTING.md) and [Code of Conduct](https://github.com/ericksonlopezf/dotnet-result/blob/main/CODE_OF_CONDUCT.md) before submitting pull requests.
+Please read our [Contributing Guide](https://github.com/ericksonlopezf/dotnet-result/blob/main/CONTRIBUTING.md), [Code of Conduct](https://github.com/ericksonlopezf/dotnet-result/blob/main/CODE_OF_CONDUCT.md), and [Security Policy](https://github.com/ericksonlopezf/dotnet-result/blob/main/SECURITY.md) before submitting pull requests.
 
 ---
 

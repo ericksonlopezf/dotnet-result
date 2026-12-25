@@ -65,16 +65,30 @@ public sealed class DaprResultStateExtensionsTests
     }
 
     [Fact]
+    public async Task GetStateWithResultAsync_WhenStateValueIsNullWithNonEmptyETag_ReturnsNotFoundError()
+    {
+        _daprClient.GetStateAndETagAsync<string>("statestore", "null-value-key", Arg.Any<ConsistencyMode?>(), Arg.Any<IReadOnlyDictionary<string, string>?>(), Arg.Any<CancellationToken>())
+            .Returns((null!, "etag-v1"));
+
+        var result = await _daprClient.GetStateWithResultAsync<string>("statestore", "null-value-key");
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(DaprErrorCodes.StateNotFound, result.Error.Code);
+        Assert.Equal(ErrorType.NotFound, result.Error.Type);
+    }
+
+    [Fact]
     public async Task GetStateWithResultAsync_WhenDaprExceptionThrown_ReturnsUnavailableError()
     {
         _daprClient.GetStateAndETagAsync<string>("statestore", "key1", Arg.Any<ConsistencyMode?>(), Arg.Any<IReadOnlyDictionary<string, string>?>(), Arg.Any<CancellationToken>())
-            .ThrowsAsync(new DaprException("Sidecar connection refused"));
+            .ThrowsAsync(new DaprException("Sidecar connection refused at 127.0.0.1:3500"));
 
         var result = await _daprClient.GetStateWithResultAsync<string>("statestore", "key1");
 
         Assert.True(result.IsFailure);
         Assert.Equal(DaprErrorCodes.SidecarUnavailable, result.Error.Code);
         Assert.Equal(ErrorRetryability.Transient, result.Error.Retryability);
+        Assert.DoesNotContain("127.0.0.1:3500", result.Error.Description);
     }
 
     [Fact]
@@ -264,5 +278,26 @@ public sealed class DaprResultStateExtensionsTests
 
         await Assert.ThrowsAsync<OperationCanceledException>(() =>
             _daprClient.DeleteStateWithResultAsync("statestore", "order-1", "etag-1"));
+    }
+
+    [Fact]
+    public async Task GetStateWithResultAsync_ValueType_DistinguishesMissingKeyFromStoredZeroValue_AndReturnsETag()
+    {
+        // RESULT-MSG-003: Missing int key returns (0, "") -> must return NotFound, NOT Success(0)!
+        _daprClient.GetStateAndETagAsync<int>("statestore", "missing-counter", Arg.Any<ConsistencyMode?>(), Arg.Any<IReadOnlyDictionary<string, string>?>(), Arg.Any<CancellationToken>())
+            .Returns((0, string.Empty));
+
+        var missingResult = await _daprClient.GetStateWithResultAsync<int>("statestore", "missing-counter");
+        Assert.True(missingResult.IsFailure);
+        Assert.Equal(DaprErrorCodes.StateNotFound, missingResult.Error.Code);
+
+        // Existing int key storing 0 returns (0, "etag-v1") -> must return Success(0) with ETag!
+        _daprClient.GetStateAndETagAsync<int>("statestore", "zero-counter", Arg.Any<ConsistencyMode?>(), Arg.Any<IReadOnlyDictionary<string, string>?>(), Arg.Any<CancellationToken>())
+            .Returns((0, "etag-v1"));
+
+        var existingZero = await _daprClient.GetStateAndETagWithResultAsync<int>("statestore", "zero-counter");
+        Assert.True(existingZero.IsSuccess);
+        Assert.Equal(0, existingZero.Value.Value);
+        Assert.Equal("etag-v1", existingZero.Value.ETag);
     }
 }

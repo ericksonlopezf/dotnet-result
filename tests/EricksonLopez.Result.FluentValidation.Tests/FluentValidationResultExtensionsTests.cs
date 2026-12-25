@@ -219,6 +219,28 @@ public class FluentValidationResultExtensionsTests
         var inner = result.Error.InnerErrors[0];
         inner.Code.Should().Be("Validation.CustomerEmail");
     }
+
+    [Fact]
+    public void ToValidationResult_RedactsSensitiveComparisonValue_AndHandlesEmptyPropertyName()
+    {
+        var passwordMismatch = new ValidationFailure("ConfirmPassword", "Passwords must match", "typed-confirm")
+        {
+            FormattedMessagePlaceholderValues = new Dictionary<string, object>
+            {
+                { "ComparisonProperty", "Password" },
+                { "ComparisonValue", "SuperSecretCleartextPassword!" }
+            }
+        };
+        var modelFailure = new ValidationFailure(string.Empty, "Model level rule failed");
+
+        var result = new ValidationResult(new[] { passwordMismatch, modelFailure }).ToValidationResult();
+        var inner0 = result.Error.InnerErrors[0];
+        inner0.Metadata["attemptedValue"].Should().Be("[REDACTED]");
+        inner0.Metadata["placeholder.ComparisonValue"].Should().Be("[REDACTED]");
+
+        var inner1 = result.Error.InnerErrors[1];
+        inner1.Code.Should().Be("Validation.Model");
+    }
 }
 
 

@@ -1,4 +1,4 @@
-# Copyright © Erickson Lopez. MIT License.
+# Copyright (c) Erickson Lopez. MIT License.
 <#
 .SYNOPSIS
     Detects which packages are affected by a Git diff (e.g. Pull Request vs main).
@@ -233,6 +233,7 @@ foreach ($pkg in $packageMap.Keys) {
         $matrixInclude += [ordered]@{
             name = $pkg
             config = $info.config
+            "test-dir" = $info.patterns[1].TrimEnd('/')
             "output-dir" = $info.outputDir
             "artifact-name" = $info.artifact
         }

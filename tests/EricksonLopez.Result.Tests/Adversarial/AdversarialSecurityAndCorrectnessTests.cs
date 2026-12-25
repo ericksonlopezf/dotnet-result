@@ -104,13 +104,8 @@ public class AdversarialSecurityAndCorrectnessTests
         var options = new JsonSerializerOptions();
         options.Converters.Add(new ResultJsonConverter());
 
-        var json = JsonSerializer.Serialize(uninitialized, options);
-        var deserialized = JsonSerializer.Deserialize<Result>(json, options);
-
-        // Before fix: deserialized.IsFailure was TRUE with Error "Serialization.Error"!
-        // After fix: It should NOT be a failure with a fake synthetic error!
-        Assert.False(deserialized.IsFailure, "Uninitialized Result was falsely deserialized as a Failure!");
-        Assert.True(deserialized.IsUninitialized, "Deserialized Result should be Uninitialized!");
+        Assert.Throws<JsonException>(() => JsonSerializer.Serialize(uninitialized, options));
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Result>("{\"isUninitialized\":true}", options));
     }
 
     [Fact]
@@ -120,10 +115,7 @@ public class AdversarialSecurityAndCorrectnessTests
         var options = new JsonSerializerOptions();
         options.Converters.Add(new ResultOfTJsonConverter<string>());
 
-        var json = JsonSerializer.Serialize(uninitialized, options);
-        var deserialized = JsonSerializer.Deserialize<Result<string>>(json, options);
-
-        Assert.False(deserialized.IsFailure, "Uninitialized Result<T> was falsely deserialized as a Failure!");
-        Assert.True(deserialized.IsUninitialized, "Deserialized Result<T> should be Uninitialized!");
+        Assert.Throws<JsonException>(() => JsonSerializer.Serialize(uninitialized, options));
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Result<string>>("{\"isUninitialized\":true}", options));
     }
 }

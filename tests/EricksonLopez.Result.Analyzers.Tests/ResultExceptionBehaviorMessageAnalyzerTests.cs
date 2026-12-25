@@ -30,7 +30,7 @@ public class ResultExceptionBehaviorMessageAnalyzerTests
         Assert.Equal(
             "Directly exposing Exception.Message into the Result Error description can leak PII or internal system details if returned via HTTP responses. Use a safe static description instead.",
             rule.Description.ToString());
-        Assert.Equal("https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/analyzers.md#RESULT010", rule.HelpLinkUri);
+        Assert.Equal("https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/analyzers.md#result010", rule.HelpLinkUri);
     }
 
     [Fact]
@@ -232,9 +232,41 @@ public class TestClass
     {
         ResultMediatRExtensions.AddResultExceptionBehavior(services);
     }
-}";
+}
+";
         var diagnostics = await AnalyzerTestHelper.GetDiagnosticsAsync<ResultExceptionBehaviorMessageAnalyzer>(source);
         Assert.Empty(diagnostics);
+    }
+
+    [Fact]
+    public async Task RESULT010_Triggers_On_ToString_Interpolated_Concatenated_MethodGroup_And_DirectConstructor()
+    {
+        const string source = @"
+public class ResultExceptionBehavior<TReq, TRes>
+{
+    public ResultExceptionBehavior(Func<Exception, string> errorFactory) {}
+}
+
+public static class ResultMediatRExtensions
+{
+    public static void AddResultExceptionBehavior(object services, Func<Exception, string> errorFactory) {}
+}
+
+public class TestClass
+{
+    private static string LeaksViaMethodGroup(Exception ex) => ex.Message;
+
+    public void Configure(object services)
+    {
+        ResultMediatRExtensions.AddResultExceptionBehavior(services, ex => ex.ToString());
+        ResultMediatRExtensions.AddResultExceptionBehavior(services, ex => $""Failed: {ex}"");
+        ResultMediatRExtensions.AddResultExceptionBehavior(services, ex => ""Failed: "" + ex);
+        ResultMediatRExtensions.AddResultExceptionBehavior(services, LeaksViaMethodGroup);
+        _ = new ResultExceptionBehavior<string, int>(ex => ex.InnerException!.Message);
+    }
+}";
+        var diagnostics = await AnalyzerTestHelper.GetDiagnosticsAsync<ResultExceptionBehaviorMessageAnalyzer>(source);
+        Assert.Equal(5, diagnostics.Count(d => d.Id == "RESULT010"));
     }
 }
 

@@ -24,8 +24,9 @@ GeneratedFiles/
 *.pfx
 *.p12
 *.snk
-# Safe public key only (contains NO private key)
+# Safe public key only (160-byte RSA1 blob, contains NO private key)
 !public.snk
+!EricksonLopez.Result.snk
 
 # =============================================================================
 # Secrets & Environment Configurations
