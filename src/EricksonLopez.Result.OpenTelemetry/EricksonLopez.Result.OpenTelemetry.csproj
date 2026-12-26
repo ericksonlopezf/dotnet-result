@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Copyright © Erickson Lopez. MIT License. -->
   <PropertyGroup>
-    <TargetFrameworks>net8.0;net9.0;net10.0</TargetFrameworks>
-    <LangVersion>latest</LangVersion>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>14.0</LangVersion>
     <AssemblyName>EricksonLopez.Result.OpenTelemetry</AssemblyName>
     <RootNamespace>EricksonLopez.Result.OpenTelemetry</RootNamespace>
     <IsPackable>true</IsPackable>
@@ -25,13 +25,6 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
     <ProjectReference Include="..\EricksonLopez.Result\EricksonLopez.Result.csproj" />
-    <!-- Source generator: emits ResultMetricsVersionConstants.g.cs at build time,
-         providing the version as a compile-time const string without runtime reflection.
-         This aligns with the library's performance philosophy:
-         "prefer source generators over reflection for maximum performance and NativeAOT compatibility." -->
-    <ProjectReference Include="..\EricksonLopez.Result.Serialization.Generators\EricksonLopez.Result.Serialization.Generators.csproj"
-                      OutputItemType="Analyzer"
-                      ReferenceOutputAssembly="false" />
   </ItemGroup>
 
   <ItemGroup>

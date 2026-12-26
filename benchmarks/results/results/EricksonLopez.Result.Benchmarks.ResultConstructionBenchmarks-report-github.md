@@ -1,39 +1,38 @@
 ```
 
-BenchmarkDotNet v0.15.8, Linux Ubuntu 26.04.1 LTS (Resolute Raccoon)
-AMD EPYC 9V45 4.50GHz, 1 CPU, 4 logical and 2 physical cores
-.NET SDK 10.0.405
-  [Host]    : .NET 10.0.16 (10.0.16, 10.0.1626.57010), X64 RyuJIT x86-64-v4
-  .NET 10.0 : .NET 10.0.16 (10.0.16, 10.0.1626.57010), X64 RyuJIT x86-64-v4
-  .NET 9.0  : .NET 9.0.23 (9.0.23, 9.0.2326.52216), X64 RyuJIT x86-64-v4
-  .NET 8.0  : .NET 8.0.34 (8.0.34, 8.0.3426.52217), X64 RyuJIT x86-64-v4
+BenchmarkDotNet v0.15.8, Linux Ubuntu 24.04.5 LTS (Noble Numbat)
+AMD EPYC 7763 2.45GHz, 1 CPU, 4 logical and 2 physical cores
+.NET SDK 10.0.401
+  [Host]    : .NET 10.0.12 (10.0.12, 10.0.1226.42308), X64 RyuJIT x86-64-v3
+  .NET 10.0 : .NET 10.0.12 (10.0.12, 10.0.1226.42308), X64 RyuJIT x86-64-v3
+  .NET 9.0  : .NET 9.0.20 (9.0.20, 9.0.2026.41315), X64 RyuJIT x86-64-v3
+  .NET 8.0  : .NET 8.0.31 (8.0.31, 8.0.3126.42015), X64 RyuJIT x86-64-v3
 
-RatioSD=?  
 
 ```
-| Method                   | Job       | Runtime   | Mean        | Median      | Ratio | Allocated | Alloc Ratio |
-|------------------------- |---------- |---------- |------------:|------------:|------:|----------:|------------:|
-| Failure_NonGeneric       | .NET 10.0 | .NET 10.0 |   0.0000 ns |   0.0000 ns |     ? |         - |           ? |
-| Success_String           | .NET 9.0  | .NET 9.0  |   0.0000 ns |   0.0000 ns |     ? |         - |           ? |
-| Success_Int              | .NET 10.0 | .NET 10.0 |   0.0001 ns |   0.0000 ns |     ? |         - |           ? |
-| Success_NonGeneric       | .NET 9.0  | .NET 9.0  |   0.0004 ns |   0.0000 ns |     ? |         - |           ? |
-| Success_String           | .NET 10.0 | .NET 10.0 |   0.0021 ns |   0.0000 ns |     ? |         - |           ? |
-| Failure_NonGeneric       | .NET 8.0  | .NET 8.0  |   0.0022 ns |   0.0000 ns |     ? |         - |           ? |
-| Success_NonGeneric       | .NET 8.0  | .NET 8.0  |   0.0026 ns |   0.0000 ns |     ? |         - |           ? |
-| Success_String           | .NET 8.0  | .NET 8.0  |   0.0027 ns |   0.0023 ns |     ? |         - |           ? |
-| Failure_Int              | .NET 10.0 | .NET 10.0 |   0.0029 ns |   0.0028 ns |     ? |         - |           ? |
-| ImplicitConversion_Value | .NET 10.0 | .NET 10.0 |   0.0041 ns |   0.0008 ns |     ? |         - |           ? |
-| ImplicitConversion_Error | .NET 10.0 | .NET 10.0 |   0.0044 ns |   0.0043 ns |     ? |         - |           ? |
-| Failure_NonGeneric       | .NET 9.0  | .NET 9.0  |   0.0239 ns |   0.0246 ns |     ? |         - |           ? |
-| Success_NonGeneric       | .NET 10.0 | .NET 10.0 |   0.0516 ns |   0.0537 ns |     ? |         - |           ? |
-| ImplicitConversion_Error | .NET 9.0  | .NET 9.0  |   2.7017 ns |   2.6938 ns |     ? |         - |           ? |
-| ImplicitConversion_Value | .NET 9.0  | .NET 9.0  |   2.7039 ns |   2.7017 ns |     ? |         - |           ? |
-| Success_Int              | .NET 9.0  | .NET 9.0  |   2.7191 ns |   2.7115 ns |     ? |         - |           ? |
-| Failure_Int              | .NET 9.0  | .NET 9.0  |   2.7571 ns |   2.7613 ns |     ? |         - |           ? |
-| ImplicitConversion_Error | .NET 8.0  | .NET 8.0  |   2.8986 ns |   2.8931 ns |     ? |         - |           ? |
-| Success_Int              | .NET 8.0  | .NET 8.0  |   2.9168 ns |   2.9165 ns |     ? |         - |           ? |
-| Failure_Int              | .NET 8.0  | .NET 8.0  |   2.9238 ns |   2.9079 ns |     ? |         - |           ? |
-| ImplicitConversion_Value | .NET 8.0  | .NET 8.0  |   2.9301 ns |   2.9083 ns |     ? |         - |           ? |
-| Success_Guid             | .NET 9.0  | .NET 9.0  | 462.3185 ns | 461.5752 ns |     ? |         - |           ? |
-| Success_Guid             | .NET 8.0  | .NET 8.0  | 497.1361 ns | 497.2992 ns |     ? |         - |           ? |
-| Success_Guid             | .NET 10.0 | .NET 10.0 | 501.6062 ns | 500.5228 ns |     ? |         - |           ? |
+| Method                   | Job       | Runtime   | Mean        | Median      | Ratio       | Allocated | Alloc Ratio |
+|------------------------- |---------- |---------- |------------:|------------:|------------:|----------:|------------:|
+| Success_NonGeneric       | .NET 10.0 | .NET 10.0 |   0.0000 ns |   0.0000 ns |       0.000 |         - |          NA |
+| Failure_NonGeneric       | .NET 10.0 | .NET 10.0 |   0.0000 ns |   0.0000 ns |       0.000 |         - |          NA |
+| Success_Int              | .NET 10.0 | .NET 10.0 |   0.0000 ns |   0.0000 ns |       0.000 |         - |          NA |
+| ImplicitConversion_Value | .NET 10.0 | .NET 10.0 |   0.0000 ns |   0.0000 ns |       0.000 |         - |          NA |
+| Failure_NonGeneric       | .NET 9.0  | .NET 9.0  |   0.0000 ns |   0.0000 ns |       0.000 |         - |          NA |
+| Success_NonGeneric       | .NET 9.0  | .NET 9.0  |   0.0000 ns |   0.0000 ns |       0.036 |         - |          NA |
+| Failure_Int              | .NET 10.0 | .NET 10.0 |   0.0001 ns |   0.0000 ns |       0.083 |         - |          NA |
+| ImplicitConversion_Error | .NET 10.0 | .NET 10.0 |   0.0002 ns |   0.0000 ns |       0.209 |         - |          NA |
+| Success_NonGeneric       | .NET 8.0  | .NET 8.0  |   0.0022 ns |   0.0023 ns |       2.007 |         - |          NA |
+| Failure_NonGeneric       | .NET 8.0  | .NET 8.0  |   0.0193 ns |   0.0185 ns |      17.509 |         - |          NA |
+| Success_String           | .NET 10.0 | .NET 10.0 |   0.2335 ns |   0.2334 ns |     211.831 |         - |          NA |
+| Success_String           | .NET 8.0  | .NET 8.0  |   0.2529 ns |   0.2530 ns |     229.448 |         - |          NA |
+| Success_String           | .NET 9.0  | .NET 9.0  |   0.3297 ns |   0.3296 ns |     299.169 |         - |          NA |
+| Success_Int              | .NET 9.0  | .NET 9.0  |   7.0918 ns |   7.0921 ns |   6,434.768 |         - |          NA |
+| Failure_Int              | .NET 9.0  | .NET 9.0  |   7.0945 ns |   7.0943 ns |   6,437.217 |         - |          NA |
+| ImplicitConversion_Error | .NET 9.0  | .NET 9.0  |   7.0971 ns |   7.0949 ns |   6,439.569 |         - |          NA |
+| ImplicitConversion_Value | .NET 9.0  | .NET 9.0  |   7.0985 ns |   7.0990 ns |   6,440.862 |         - |          NA |
+| ImplicitConversion_Error | .NET 8.0  | .NET 8.0  |   7.1121 ns |   7.1119 ns |   6,453.178 |         - |          NA |
+| Failure_Int              | .NET 8.0  | .NET 8.0  |   7.1145 ns |   7.1151 ns |   6,455.439 |         - |          NA |
+| ImplicitConversion_Value | .NET 8.0  | .NET 8.0  |   7.1146 ns |   7.1136 ns |   6,455.509 |         - |          NA |
+| Success_Int              | .NET 8.0  | .NET 8.0  |   7.1151 ns |   7.1153 ns |   6,455.944 |         - |          NA |
+| Success_Guid             | .NET 10.0 | .NET 10.0 | 657.6310 ns | 657.4087 ns | 596,706.898 |         - |          NA |
+| Success_Guid             | .NET 9.0  | .NET 9.0  | 678.3419 ns | 678.2456 ns | 615,499.127 |         - |          NA |
+| Success_Guid             | .NET 8.0  | .NET 8.0  | 680.3886 ns | 680.2256 ns | 617,356.190 |         - |          NA |

@@ -31,8 +31,8 @@ If these documentation files are missing from the repository, developers clickin
    - `docs/error-builder.md`: Detailed guide for `ErrorBuilder` immutability, chaining rules (`RESULT003`, `RESULT005`, `RESULT006`), and code fixes.
    - `docs/performance.md`: Detailed reference for struct sizing (`RESULT001` with 32-byte threshold) and zero-allocation closure elimination (`RESULT004` with `TState` overloads).
    - `docs/serialization.md`: Native AOT serialization guide and `RESULT_GEN_001` diagnostics.
-2. **Synchronize HelpLink URLs**:
-   - All `DiagnosticDescriptor` instances across all analyzer classes must target valid, verified Markdown files within the repository.
+2. **Synchronize HelpLink URLs (`v4.0.0` Unified Anchor Map)**:
+   - All 18 compile-time `DiagnosticDescriptor` instances across `EricksonLopez.Result.Analyzers` (`RESULT001`, `RESULT003`–`RESULT010`, `RESULT012`–`RESULT014`, `RESULT_OTEL_001`), `EricksonLopez.Result.Serialization.Generators` (`RESULT_GEN_001`), and `EricksonLopez.Result.DomainErrors.Generators` (`RESULT_DOM_001`–`RESULT_DOM_004`) point to verified, lowercase GitHub heading anchors in `docs/analyzers.md` (for example, `#result001`, `#result_otel_001`, `#result_gen_001`, `#result_dom_001`..`#result_dom_004`).
 
 ## Consequences
 

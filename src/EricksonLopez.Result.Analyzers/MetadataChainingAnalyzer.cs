@@ -11,7 +11,7 @@ namespace EricksonLopez.Result.Analyzers;
 
 /// <summary>
 /// Represents a Roslyn diagnostic analyzer that warns when <c>Error.WithMetadata(string, object)</c>
-/// or <c>ErrorBuilder.WithMetadata(string, object?)</c> is chained 3 or more times
+/// or <c>ErrorBuilder.WithMetadata(string, object)</c> is chained 3 or more times
 /// consecutively, creating multiple intermediate allocations.
 /// </summary>
 /// <remarks>
@@ -19,17 +19,20 @@ namespace EricksonLopez.Result.Analyzers;
 /// Rule RESULT005 covers two related patterns:
 /// <list type="bullet">
 ///   <item>
-///     <b>Error.WithMetadata chaining:</b> Each call creates a <em>new</em> <c>Error</c>
-///     heap object. Chaining 3+ calls allocates N intermediate <c>Error</c> instances
-///     that are immediately discarded.
+///     <term><c>Error.WithMetadata</c> chaining</term>
+///     <description>
+///     Each call creates a new <c>Error</c> heap object. Chaining 3 or more calls allocates
+///     multiple intermediate <c>Error</c> instances that are immediately discarded.
+///     </description>
 ///   </item>
 ///   <item>
-///     <b>ErrorBuilder.WithMetadata chaining:</b> Each single-key call performs an
-///     O(log k) AVL-tree mutation on the backing <c>ImmutableDictionary</c>, creating
-///     N intermediate dictionary nodes. Using the batch overload
-///     <c>WithMetadata(IEnumerable{KeyValuePair{string, object}})</c> or
-///     <c>WithMetadata(IReadOnlyDictionary{string, object?})</c> applies all entries
-///     with a single <c>AddRange</c> call.
+///     <term><c>ErrorBuilder.WithMetadata</c> chaining</term>
+///     <description>
+///     Each single-key call performs an O(log k) AVL-tree mutation on the backing <c>ImmutableDictionary</c>,
+///     creating intermediate dictionary nodes. Using the batch overload
+///     <c>WithMetadata(IEnumerable&lt;KeyValuePair&lt;string, object&gt;&gt;)</c> or
+///     <c>WithMetadata(IReadOnlyDictionary&lt;string, object&gt;)</c> applies all entries in one operation.
+///     </description>
 ///   </item>
 /// </list>
 /// </para>
@@ -44,7 +47,7 @@ namespace EricksonLopez.Result.Analyzers;
 /// Recommended -- single allocation:
 /// <code>
 /// var error = Error.NotFound("code", "desc")
-///     .WithMetadata(new Dictionary{string, object?} { ["a"] = 1, ["b"] = 2, ["c"] = 3 });
+///     .WithMetadata(new Dictionary&lt;string, object&gt; { ["a"] = 1, ["b"] = 2, ["c"] = 3 });
 /// </code>
 /// </para>
 /// <para>
@@ -59,7 +62,7 @@ namespace EricksonLopez.Result.Analyzers;
 /// Recommended -- single batch call:
 /// <code>
 /// var error = Error.Create("code", "desc")
-///     .WithMetadata(new Dictionary{string, object?} { ["a"] = 1, ["b"] = 2, ["c"] = 3 })
+///     .WithMetadata(new Dictionary&lt;string, object&gt; { ["a"] = 1, ["b"] = 2, ["c"] = 3 })
 ///     .Build();
 /// </code>
 /// </para>
@@ -90,7 +93,7 @@ public sealed class MetadataChainingAnalyzer : DiagnosticAnalyzer
             "with the entry added, creating N intermediate copies for N chained calls. When 3 or more " +
             "WithMetadata calls are chained, use the batch overload WithMetadata(IReadOnlyDictionary<string, object?>) " +
             "or ToBuilder() to apply all entries efficiently in a single allocation.",
-        helpLinkUri: "https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/error-builder.md#batch-metadata");
+        helpLinkUri: "https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/analyzers.md#result005");
 
     private static readonly DiagnosticDescriptor RuleBuilder = new(
         id: DiagnosticId,
@@ -105,7 +108,7 @@ public sealed class MetadataChainingAnalyzer : DiagnosticAnalyzer
             "for N chained calls. When 3 or more WithMetadata calls are chained, use the batch overload " +
             "WithMetadata(IReadOnlyDictionary<string, object?>) or WithMetadata(IEnumerable<KeyValuePair<string, object>>) " +
             "to apply all entries with a single AddRange call.",
-        helpLinkUri: "https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/error-builder.md#batch-metadata");
+        helpLinkUri: "https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/analyzers.md#result005");
 
     /// <inheritdoc/>
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics

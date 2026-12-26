@@ -1,6 +1,7 @@
 // Copyright © Erickson Lopez. MIT License.
 using System;
 using System.Collections.Generic;
+using System.Data.Common;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Threading;
@@ -25,44 +26,56 @@ public static class EntityFrameworkResultExtensions
     /// A task representing the asynchronous save operation. The result contains the number of state entries
     /// written to the database on success, or a mapped domain <see cref="Error"/> on failure.
     /// </returns>
+    /// <exception cref="ArgumentNullException"><paramref name="context"/> is <see langword="null"/>.</exception>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled during the database operation.</exception>
     public static async Task<Result<int>> SaveChangesAsyncToResult(
         this DbContext context,
         CancellationToken cancellationToken = default)
     {
-        if (context is null)
-        {
-            throw new ArgumentNullException(nameof(context));
-        }
+        ArgumentNullException.ThrowIfNull(context);
 
         try
         {
             int recordsWritten = await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             return Result<int>.Success(recordsWritten);
         }
-        catch (DbUpdateConcurrencyException ex)
+        catch (DbUpdateConcurrencyException)
         {
             return Result<int>.Failure(
-                Error.Conflict(EntityFrameworkErrorCodes.ConcurrencyConflict, ex.Message));
+                Error.Conflict(EntityFrameworkErrorCodes.ConcurrencyConflict, "A database concurrency conflict occurred while saving changes.")
+                    .WithRetryability(ErrorRetryability.Transient));
         }
-        catch (DbUpdateException ex)
+        catch (DbUpdateException dbUpdateEx) when (dbUpdateEx.InnerException is DbException { IsTransient: true })
         {
             return Result<int>.Failure(
-                Error.Failure(EntityFrameworkErrorCodes.UpdateFailed, ex.Message));
+                Error.Unavailable(EntityFrameworkErrorCodes.TransientFailure, "A transient database failure occurred while saving changes.")
+                    .WithRetryability(ErrorRetryability.Transient));
+        }
+        catch (DbUpdateException)
+        {
+            return Result<int>.Failure(
+                Error.Failure(EntityFrameworkErrorCodes.UpdateFailed, "A database error occurred while saving changes."));
+        }
+        catch (DbException dbEx) when (dbEx.IsTransient)
+        {
+            return Result<int>.Failure(
+                Error.Unavailable(EntityFrameworkErrorCodes.TransientFailure, "A transient database failure occurred while saving changes.")
+                    .WithRetryability(ErrorRetryability.Transient));
         }
         catch (OperationCanceledException)
         {
             throw;
         }
-        catch (TimeoutException ex)
+        catch (TimeoutException)
         {
             return Result<int>.Failure(
-                Error.Unavailable(EntityFrameworkErrorCodes.Timeout, ex.Message)
-                     .ToBuilder().WithRetryability(ErrorRetryability.Transient).Build());
+                Error.Unavailable(EntityFrameworkErrorCodes.Timeout, "The database operation timed out.")
+                     .WithRetryability(ErrorRetryability.Transient));
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!IsFatalException(ex))
         {
             return Result<int>.Failure(
-                Error.Unexpected(EntityFrameworkErrorCodes.Unexpected, ex.Message));
+                Error.Unexpected(EntityFrameworkErrorCodes.Unexpected, "An unexpected database error occurred."));
         }
     }
 
@@ -76,6 +89,8 @@ public static class EntityFrameworkResultExtensions
     /// <param name="notFoundError">The error to return if no matching element is found.</param>
     /// <param name="cancellationToken">A <see cref="CancellationToken"/> to observe while waiting for the task to complete.</param>
     /// <returns>A task that represents the asynchronous operation containing the matching entity or a failure.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="source"/>, <paramref name="predicate"/>, or <paramref name="notFoundError"/> is <see langword="null"/>.</exception>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled during query execution.</exception>
     public static async Task<Result<T>> FirstOrDefaultToResultAsync<T>(
         this IQueryable<T> source,
         Expression<Func<T, bool>> predicate,
@@ -83,8 +98,9 @@ public static class EntityFrameworkResultExtensions
         CancellationToken cancellationToken = default)
         where T : class
     {
-        if (source is null) throw new ArgumentNullException(nameof(source));
-        if (predicate is null) throw new ArgumentNullException(nameof(predicate));
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(predicate);
+        ArgumentNullException.ThrowIfNull(notFoundError);
 
         try
         {
@@ -100,9 +116,15 @@ public static class EntityFrameworkResultExtensions
         {
             throw;
         }
-        catch (Exception ex)
+        catch (DbException dbEx) when (dbEx.IsTransient)
         {
-            return Result<T>.Failure(Error.Unexpected(EntityFrameworkErrorCodes.Unexpected, ex.Message));
+            return Result<T>.Failure(
+                Error.Unavailable(EntityFrameworkErrorCodes.TransientFailure, "A transient database failure occurred.")
+                    .WithRetryability(ErrorRetryability.Transient));
+        }
+        catch (Exception ex) when (!IsFatalException(ex))
+        {
+            return Result<T>.Failure(Error.Unexpected(EntityFrameworkErrorCodes.Unexpected, "An unexpected database error occurred."));
         }
     }
 
@@ -116,6 +138,8 @@ public static class EntityFrameworkResultExtensions
     /// <param name="notFoundError">The error to return if no matching element is found.</param>
     /// <param name="cancellationToken">A <see cref="CancellationToken"/> to observe while waiting for the task to complete.</param>
     /// <returns>A task containing the matching entity or a failure.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="source"/>, <paramref name="predicate"/>, or <paramref name="notFoundError"/> is <see langword="null"/>.</exception>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled during query execution.</exception>
     public static async Task<Result<T>> SingleOrDefaultToResultAsync<T>(
         this IQueryable<T> source,
         Expression<Func<T, bool>> predicate,
@@ -123,30 +147,39 @@ public static class EntityFrameworkResultExtensions
         CancellationToken cancellationToken = default)
         where T : class
     {
-        if (source is null) throw new ArgumentNullException(nameof(source));
-        if (predicate is null) throw new ArgumentNullException(nameof(predicate));
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(predicate);
+        ArgumentNullException.ThrowIfNull(notFoundError);
 
         try
         {
-            T? entity = await source.SingleOrDefaultAsync(predicate, cancellationToken).ConfigureAwait(false);
-            if (entity is null)
+            List<T> items = await source.Where(predicate).Take(2).ToListAsync(cancellationToken).ConfigureAwait(false);
+            if (items.Count == 0)
             {
                 return Result<T>.Failure(notFoundError);
             }
 
-            return Result<T>.Success(entity);
-        }
-        catch (InvalidOperationException ex)
-        {
-            return Result<T>.Failure(Error.Conflict(EntityFrameworkErrorCodes.MultipleEntitiesFound, ex.Message));
+            if (items.Count > 1)
+            {
+                return Result<T>.Failure(
+                    Error.Conflict(EntityFrameworkErrorCodes.MultipleEntitiesFound, "Sequence contains more than one matching element."));
+            }
+
+            return Result<T>.Success(items[0]);
         }
         catch (OperationCanceledException)
         {
             throw;
         }
-        catch (Exception ex)
+        catch (DbException dbEx) when (dbEx.IsTransient)
         {
-            return Result<T>.Failure(Error.Unexpected(EntityFrameworkErrorCodes.Unexpected, ex.Message));
+            return Result<T>.Failure(
+                Error.Unavailable(EntityFrameworkErrorCodes.TransientFailure, "A transient database failure occurred.")
+                    .WithRetryability(ErrorRetryability.Transient));
+        }
+        catch (Exception ex) when (!IsFatalException(ex))
+        {
+            return Result<T>.Failure(Error.Unexpected(EntityFrameworkErrorCodes.Unexpected, "An unexpected database error occurred."));
         }
     }
 
@@ -157,11 +190,13 @@ public static class EntityFrameworkResultExtensions
     /// <param name="source">An <see cref="IQueryable{T}"/> to create a list from.</param>
     /// <param name="cancellationToken">A <see cref="CancellationToken"/> to observe while waiting for the task to complete.</param>
     /// <returns>A task containing the materialized list or an unexpected error on failure.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="source"/> is <see langword="null"/>.</exception>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled during query execution.</exception>
     public static async Task<Result<List<T>>> ToListToResultAsync<T>(
         this IQueryable<T> source,
         CancellationToken cancellationToken = default)
     {
-        if (source is null) throw new ArgumentNullException(nameof(source));
+        ArgumentNullException.ThrowIfNull(source);
 
         try
         {
@@ -172,9 +207,23 @@ public static class EntityFrameworkResultExtensions
         {
             throw;
         }
-        catch (Exception ex)
+        catch (DbException dbEx) when (dbEx.IsTransient)
         {
-            return Result<List<T>>.Failure(Error.Unexpected(EntityFrameworkErrorCodes.Unexpected, ex.Message));
+            return Result<List<T>>.Failure(
+                Error.Unavailable(EntityFrameworkErrorCodes.TransientFailure, "A transient database failure occurred.")
+                    .WithRetryability(ErrorRetryability.Transient));
+        }
+        catch (Exception ex) when (!IsFatalException(ex))
+        {
+            return Result<List<T>>.Failure(Error.Unexpected(EntityFrameworkErrorCodes.Unexpected, "An unexpected database error occurred."));
         }
     }
+
+    private static bool IsFatalException(Exception ex)
+        => ex is OutOfMemoryException
+            or AccessViolationException
+            or StackOverflowException
+            or AppDomainUnloadedException
+            or BadImageFormatException
+            or InvalidProgramException;
 }

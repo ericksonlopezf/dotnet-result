@@ -10,14 +10,14 @@ The repository utilizes **ten automated GitHub Actions workflow files**:
 
 | Workflow | File | Trigger | Purpose |
 |---|---|---|---|
-| **CI Orchestrator** | `ci.yml` | `push`, `pull_request` on `main`, `develop` | Orchestrates compliance gate, reusable build-test, NativeAOT smoke test, and Stryker mutation testing. |
-| **Reusable Build & Test** | `dotnet-build-test.yml` | `workflow_call` | Restores, builds Release, executes tests across .NET 8/9/10, collects coverage (Coverlet OpenCover/Cobertura), and runs SonarCloud analysis. |
-| **NativeAOT Smoke Test** | `aot-smoke-test.yml` | `workflow_call`, `push`/`pull_request`, manual | Compiles and publishes native binary (`PublishAot=true`), enforcing zero IL trimming/AOT warnings. |
+| **CI Orchestrator** | `ci.yml` | `push`, `pull_request` on `main`, `develop` | Orchestrates compliance gate, reusable build-test, and NativeAOT smoke test. |
+| **Reusable Build & Test** | `dotnet-build-test.yml` | `workflow_call` | Restores, builds Release, executes tests on .NET 10.0 LTS, collects coverage (Coverlet OpenCover/Cobertura), and runs SonarCloud analysis. |
+| **NativeAOT Smoke Test** | `aot-smoke-test.yml` | `workflow_call`, `workflow_dispatch` | Compiles and publishes native binary (`PublishAot=true`), enforcing zero IL trimming/AOT warnings. |
 | **Publish NuGet** | `publish.yml` | `push` tag `v*.*.*`, `workflow_dispatch` | Verifies mutation gate, packs packages, generates Sigstore provenance attestations, and publishes to NuGet.org via OIDC. |
 | **Release Please** | `release-please.yml` | `push` to `main` | Analyzes Conventional Commits, generates release PRs, bumps versions (`Directory.Build.props`), and tags releases. |
-| **Mutation Testing** | `mutation-testing.yml` | `push` to `main`, `workflow_dispatch`, weekly cron (`0 4 * * 1`), `workflow_call` | Runs Stryker.NET mutation testing asynchronously across assemblies as a quality gate (thresholds: high=100, low=98, break=95). |
-| **Baseline Benchmarks** | `benchmarks.yml` | `workflow_dispatch`, `push` tag `v*` | Runs BenchmarkDotNet, captures baseline reports, and commits results to the repository. |
-| **Weekly Deep Benchmarks** | `weekly-benchmarks.yml` | Weekly cron (`0 2 * * 0`), `workflow_dispatch` | Executes deep multi-runtime (.NET 8, 9, 10) performance benchmark reviews. |
+| **Mutation Testing** | `mutation-testing.yml` | `push`/`pull_request` on `main`, `workflow_dispatch`, weekly cron (`0 4 * * 1`), `workflow_call` | Runs Stryker.NET mutation testing asynchronously across assemblies as a quality gate (thresholds: high=100, low=98, break=95). |
+| **Baseline Benchmarks** | `benchmarks.yml` | `workflow_dispatch` | Runs BenchmarkDotNet, validates against `baseline.json`, and uploads report artifacts. |
+| **Weekly Deep Benchmarks** | `weekly-benchmarks.yml` | Weekly cron (`0 2 * * 0`), `workflow_dispatch` | Executes deep .NET 10.0 LTS performance benchmark reviews and verifies baseline regression gate. |
 | **Benchmark Regression Gate** | `benchmark-regression-gate.yml` | `pull_request` on `main`, `develop` (`src/**`, `benchmarks/**`), manual | Enforces zero heap allocation (0 B) on hot paths and <= 5% mean latency regression threshold. |
 | **Repository Compliance** | `repo-compliance.yml` | `push`/`pull_request` on `main`, `workflow_dispatch` | Runs `verify-compliance.ps1`, strict build diagnostics, unit tests, and solution-wide NuGet pack validation as an architecture gate. |
 
@@ -27,17 +27,16 @@ The repository utilizes **ten automated GitHub Actions workflow files**:
 
 ```mermaid
 flowchart TD
-    Push["Push / PR to main, develop"] --> CI["ci.yml (CI Orchestrator)"]
+    Push["Push / PR to main"] --> CI["ci.yml (CI Orchestrator)"]
     CI --> CompGate["scripts/verify-compliance.ps1 (Compliance Gate)"]
     CompGate --> BuildTest["dotnet-build-test.yml (Reusable Build & Test)"]
     CompGate --> AOT["aot-smoke-test.yml (NativeAOT Gate)"]
-    BuildTest --> MutationCI["mutation-testing.yml (Standard Gate)"]
 
     PRBench["PR (src/**, benchmarks/**)"] --> BenchGate["benchmark-regression-gate.yml (0 B & Latency Gate)"]
 
     PushMainPR["Push / PR to main"] --> Compliance["repo-compliance.yml (Architecture Gate)"]
     PushMain["Push to main"] --> RP["release-please.yml"]
-    PushMain --> MutationMain["mutation-testing.yml (Deferred Gate on main)"]
+    PushMainPR --> MutationMain["mutation-testing.yml (Stryker Gate)"]
     MutationMain -->|"Sets commit status"| Status["Commit Status: mutation-testing/stryker"]
 
     RP -->|"Release PR merged"| TriggerPublish["Trigger publish.yml via workflow_dispatch"]
@@ -48,13 +47,13 @@ flowchart TD
     Status -.-> VerifyGate
 
     CronMutation["Weekly Monday 04:00 UTC"] --> MutationMain
-    TagV["Tag v*"] --> Benchmarks["benchmarks.yml"]
+    ManualBench["workflow_dispatch"] --> Benchmarks["benchmarks.yml"]
     CronBench["Weekly Sunday 02:00 UTC"] --> WeeklyBench["weekly-benchmarks.yml"]
 
     style CI fill:#512BD4,stroke:#333,color:#fff
     style Publish fill:#2da44e,stroke:#333,color:#fff
     style RP fill:#bf8700,stroke:#333,color:#fff
-    style MutationCI fill:#d97706,stroke:#333,color:#fff
+    style MutationMain fill:#d97706,stroke:#333,color:#fff
     style Compliance fill:#0969da,stroke:#333,color:#fff
     style BenchGate fill:#0284c7,stroke:#333,color:#fff
 ```
@@ -67,10 +66,9 @@ The automated build and test pipeline enforces strict quality gates:
 
 ```mermaid
 flowchart LR
-    Checkout[Checkout] --> SDK[Setup .NET 8.0, 9.0, 10.0]
-    SDK --> SNK[Restore SNK Key]
-    SNK --> Restore[dotnet restore EricksonLopez.Result.slnx]
-    Restore --> Java[Setup Java 17]
+    Checkout[Checkout] --> SDK[Setup .NET 10.0 LTS]
+    SDK --> Tools[dotnet tool restore]
+    Tools --> Java[Setup Java 17]
     Java --> SonarBegin[Begin Sonar Analysis]
     SonarBegin --> Build[dotnet build Release]
     Build --> Test[dotnet test + Coverlet Coverage]
@@ -112,9 +110,9 @@ Runs before build jobs to enforce repository-wide architectural rules:
 - **Scope**: Production code in `src/`. Exclusions for samples, benchmarks, test suites, and repetitive pattern combinators (`Result.Combine.cs`, `Result.ValidateAll.cs`).
 
 ### 4.5 Dependency Scanning (Dependabot)
-- **NuGet Ecosystem**: Weekly check on Mondays at 09:00 America/New_York targeting `develop`. Limit: 10 PRs.
+- **NuGet Ecosystem**: Weekly check on Mondays at 09:00 America/New_York targeting `main`. Limit: 10 PRs.
   - Grouped PRs: `microsoft-extensions`, `system-libs`, `fluentvalidation`, `mediatr`, `opentelemetry`, `xunit`, `stryker`, `roslyn`.
-- **GitHub Actions Ecosystem**: Monthly check on Mondays at 09:00 America/New_York targeting `develop`. Limit: 5 PRs.
+- **GitHub Actions Ecosystem**: Monthly check on Mondays at 09:00 America/New_York targeting `main`. Limit: 5 PRs.
 
 ---
 
@@ -122,18 +120,17 @@ Runs before build jobs to enforce repository-wide architectural rules:
 
 | Secret | Purpose | Required In |
 |---|---|---|
-| `SNK_KEY` | Base64-encoded private Strong Name Key (`.snk`) for assembly signing. | `ci.yml`, `dotnet-build-test.yml`, `publish.yml`, `aot-smoke-test.yml`, `mutation-testing.yml`, `benchmarks.yml`, `weekly-benchmarks.yml`, `benchmark-regression-gate.yml` |
-| `CODECOV_TOKEN` | Codecov upload token for code coverage reporting. | `ci.yml`, `dotnet-build-test.yml`, `publish.yml` |
+| `SNK_KEY` | Base64-encoded private Strong Name Key (`.snk`) for full release signing (`PublicSign=false`). | `publish.yml` |
+| `CODECOV_TOKEN` | Codecov upload token for code coverage reporting. | `ci.yml`, `dotnet-build-test.yml` |
 | `SONAR_TOKEN` | SonarCloud token for static code analysis. | `ci.yml`, `dotnet-build-test.yml` |
-| `GITHUB_TOKEN` | Built-in token for GitHub release creation, PR management, and branch commits. | `release-please.yml`, `publish.yml`, `benchmarks.yml`, `weekly-benchmarks.yml` |
+| `GITHUB_TOKEN` | Built-in token for SonarCloud PR decoration, Stryker commit statuses, GitHub releases, and Release Please PRs. | `dotnet-build-test.yml`, `mutation-testing.yml`, `release-please.yml`, `publish.yml` |
 
 ---
 
 ## 6. Branch Strategy
 
-The repository follows a GitHub Flow branching model observed in CI triggers:
-- **`main`**: Production-ready branch. Receives merged release PRs and trigger points for releases, deep mutation analysis, and compliance gates.
-- **`develop`**: Active integration branch. Receives feature PRs, Dependabot dependency bumps, and runs standard CI.
+The repository follows a trunk-based GitHub Flow centered on `main`:
+- **`main`**: Primary trunk and production-ready branch. Receives feature/fix PRs, Dependabot bumps, Release Please PRs, compliance gates, and mutation gates. (`ci.yml` and `benchmark-regression-gate.yml` also retain `develop` in their branch trigger lists for legacy compatibility.)
 - **`v*.*.*` tags**: Immutable release tags created automatically by Release Please upon merging release PRs to `main`.
 
 ---
@@ -170,7 +167,7 @@ gh attestation verify <package.nupkg> --repo ericksonlopezf/dotnet-result
 Publishing to NuGet.org is executed using OpenID Connect (OIDC) via `NuGet/login@v1`, eliminating long-lived static API keys.
 
 ### Strong Name Signing
-All distributed assemblies are strong-name signed. The public key is embedded in `Directory.Build.props`, and the private key is securely restored in CI from `SNK_KEY`.
+All distributed assemblies are strong-name signed. A 160-byte `RSA1` public key blob (`EricksonLopez.Result.snk`, matching `<PublicKey>` in `Directory.Build.props`) enables OSS public signing (`PublicSign=true`) locally and in PR CI, while `publish.yml` temporarily decodes the full private key from `SNK_KEY` (`PublicSign=false`) and shreds it immediately after packing.
 
 ### NuGet Dependency Auditing
 All projects have `NuGetAudit=true` and `NuGetAuditLevel=low` enabled in `Directory.Build.props` to block builds with known vulnerabilities in transitive packages.

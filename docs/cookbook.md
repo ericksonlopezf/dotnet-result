@@ -2,7 +2,7 @@
 
 This cookbook contains practical, production-ready recipes for using `EricksonLopez.Result` and its official ecosystem extensions across all architectural layers.
 
-Every recipe follows a strict 6-part specification:
+Every recipe follows a strict 7-part specification (`## Recipe N` + 6 subsections):
 1. **Problem**
 2. **Solution**
 3. **Complete Code**
@@ -81,9 +81,9 @@ using EricksonLopez.Result.OpenApi;
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddResultHttpOptions(options =>
 {
-    options.SetStatusCode(ErrorType.Validation, StatusCodes.Status400BadRequest);
-    options.SetStatusCode(ErrorType.NotFound, StatusCodes.Status404NotFound);
-    options.SetStatusCode(ErrorType.Conflict, StatusCodes.Status409Conflict);
+    options.ConfigureStatusCode(ErrorType.Validation, StatusCodes.Status400BadRequest);
+    options.ConfigureStatusCode(ErrorType.NotFound, StatusCodes.Status404NotFound);
+    options.ConfigureStatusCode(ErrorType.Conflict, StatusCodes.Status409Conflict);
 });
 
 var app = builder.Build();
@@ -97,7 +97,7 @@ app.MapGet("/users/{id:guid}", async (Guid id) =>
     return result.ToHttpResult();
 })
 .ProducesResult<string>(StatusCodes.Status200OK)
-.ProducesResultProblemDetails(StatusCodes.Status404NotFound);
+.ProducesResultProblemDetails();
 
 app.Run();
 ```
@@ -158,7 +158,7 @@ public static class OrderProcessor
 
 ### Best Practices
 - Pass the ambient `Activity.Current` or created `Activity` directly to `TraceOutcome`.
-- Register `.AddResultInstrumentation()` in `IServiceCollection` during application bootstrap.
+- Register `.AddResultMetrics()` in `IServiceCollection` during application bootstrap.
 
 ### Common Pitfalls
 - Neglecting to pass the operation name to `TraceOutcome`, making it harder to filter spans in Grafana/Jaeger.
@@ -241,7 +241,7 @@ public sealed class UserRepository
 ```
 
 ### Explanation
-`Maybe<T>` is a value-type struct that cannot be null. It provides `.HasValue`, `.Value`, `.Match()`, and `.ToResult(error)` to transition seamlessly between optionality and Railway-Oriented error handling.
+`Maybe<T>` is a value-type struct that cannot be null. It provides `.HasValue`, `.Value`, `.Match()`, and `.ToResult(error)` to convert between optionality and Railway-Oriented error handling.
 
 ### Best Practices
 - Return `Maybe<T>` from read-only lookup methods where entity absence is an expected, normal condition.
@@ -426,8 +426,8 @@ public static class OrderValidationTests
             Error.Validation("User.InvalidEmail", "Email format is incorrect."));
 
         failureResult.ShouldBeFailure()
-                     .ShouldHaveCode("User.InvalidEmail")
-                     .ShouldHaveType(ErrorType.Validation);
+                     .ShouldHaveErrorCode("User.InvalidEmail")
+                     .ShouldHaveErrorType(ErrorType.Validation);
     }
 }
 ```
@@ -437,7 +437,7 @@ public static class OrderValidationTests
 
 ### Best Practices
 - Always use `ShouldBeSuccess()` to obtain the value in tests rather than directly calling `.Value`.
-- Chain `.ShouldHaveCode(...)` and `.ShouldHaveType(...)` to assert exact failure semantics.
+- Chain `.ShouldHaveErrorCode(...)` and `.ShouldHaveErrorType(...)` to assert exact failure semantics.
 
 ### Common Pitfalls
 - Testing `result.IsSuccess` with equality assertions, which hides the failure error message when tests break.
@@ -727,19 +727,19 @@ public static class FileReaderService
     public static Result<string> ReadFileSafely(string path)
     {
         return Result.Try(
-            work: () => File.ReadAllText(path),
-            errorFactory: ex => ex switch
+            func: () => File.ReadAllText(path),
+            errorHandler: ex => ex switch
             {
-                FileNotFoundException => Error.NotFound("File.NotFound", $"File '{path}' does not exist."),
+                FileNotFoundException => Error.NotFound("File.NotFound", "The requested file does not exist."),
                 UnauthorizedAccessException => Error.Forbidden("File.Unauthorized", "Permission denied."),
-                _ => Error.Unexpected("File.ReadFailed", ex.Message)
+                _ => Error.Unexpected("File.ReadFailed", "An unexpected I/O failure occurred while reading the file.")
             });
     }
 }
 ```
 
 ### Explanation
-`Result.Try` executes the delegate within an exception handler. If no exception occurs, it returns `Result.Success(value)`. If an exception is caught, it passes the exception to `errorFactory` and returns `Result.Failure(error)`.
+`Result.Try` executes the delegate within an exception handler. If no exception occurs, it returns `Result.Success(value)`. If an exception is caught, it passes the exception to `errorHandler` and returns `Result.Failure(error)`.
 
 ### Best Practices
 - Always map specific exception types to appropriate `ErrorType` values.
@@ -1005,7 +1005,7 @@ The custom converters serialize `Result<T>` into a compact JSON schema (`{"isSuc
 Enterprise applications running under dependency injection need injectable metrics objects for testability and automated activity enrichment across asynchronous pipelines.
 
 ### Solution
-Register `AddResultInstrumentation()` in `IServiceCollection` and inject `ResultMetrics`.
+Register `AddResultMetrics()` in `IServiceCollection` and inject `ResultMetrics`.
 
 ### Complete Code
 ```csharp
@@ -1024,12 +1024,12 @@ public sealed class BillingService
     public async Task<Result<string>> BillCustomerAsync(int customerId, decimal amount)
     {
         Result<string> outcome = await ChargeCardAsync(customerId, amount)
-            .TraceOutcomeAsync("BillCustomer", Activity.Current);
+            .TraceOutcome("BillCustomer", Activity.Current, _metrics);
 
         if (outcome.IsSuccess)
             _metrics.TrackSuccess("BillCustomer");
         else
-            _metrics.TrackFailure("BillCustomer", outcome.Error);
+            _metrics.TrackFailure("BillCustomer", outcome.Error.Code, outcome.Error.Type.ToString());
 
         return outcome;
     }
@@ -1040,11 +1040,11 @@ public sealed class BillingService
 ```
 
 ### Explanation
-`ResultMetrics` provides non-static, injectable meters for unit test mocking. `.TraceOutcomeAsync()` is an extension method directly available on `Task<Result<T>>` to enrich spans fluently.
+`ResultMetrics` provides non-static, injectable meters for unit test mocking. `.TraceOutcome()` is an extension method on `Task<Result<T>>` (`ResultActivityAsyncExtensions`) to enrich spans fluently and update bounded-cardinality metrics.
 
 ### Best Practices
 - Inject `ResultMetrics` into service classes instead of calling static methods when test isolation is needed.
-- Use `.TraceOutcomeAsync()` directly at the end of asynchronous task chains.
+- Use `.TraceOutcome()` with a `ResultMetrics` instance to avoid `RESULT_OTEL_001` diagnostics.
 
 ### Common Pitfalls
 - Forgetting to pass the operation name, leading to missing meter dimensions.
@@ -1141,7 +1141,7 @@ public static class DaprMicroservice
         {
             Result result = await UpdateProfileAsync(client, "statestore", "cust-1", profile);
 
-            // Returns 200 OK (ACK), 503 (RETRY for transient), or 422 (DROP for permanent)
+            // Returns 200 OK (ACK), 503 (RETRY for transient), or 200 OK {"status":"DROP"} for permanent
             return result.ToDaprTopicResult();
         });
     }
@@ -1149,7 +1149,7 @@ public static class DaprMicroservice
 ```
 
 ### Explanation
-`SaveStateWithResultAsync` catches Dapr exceptions. Concurrency mismatches are converted to `ErrorType.Conflict` with code `DaprErrorCodes.EtagMismatch`. `.ToDaprTopicResult()` inspects `Error.Retryability`: `Transient` yields HTTP 503 (Dapr re-attempts delivery with backoff), while `Permanent` yields HTTP 422 (Dapr moves message to Dead Letter Queue).
+`SaveStateWithResultAsync` catches Dapr exceptions. Concurrency mismatches are converted to `ErrorType.Conflict` with code `DaprErrorCodes.EtagMismatch`. `.ToDaprTopicResult()` inspects `Error.Retryability`: `Transient` yields HTTP 503 (Dapr re-attempts delivery with backoff), while `Permanent` yields HTTP 200 OK with `{"status":"DROP"}` (`DaprErrorResponse`) per the Dapr Pub/Sub HTTP callback specification.
 
 ### Best Practices
 - Always specify `etag` when saving state in concurrent microservice environments.
@@ -1227,24 +1227,30 @@ Use the Roslyn incremental source generator from `EricksonLopez.Result.DomainErr
 ```json
 /* File: order.errors.json (Configured as AdditionalFiles in csproj) */
 {
-  "Namespace": "ECommerce.Domain.Errors",
-  "ClassName": "OrderErrors",
-  "Errors": [
+  "namespace": "ECommerce.Domain.Errors",
+  "className": "OrderErrors",
+  "errors": [
     {
-      "Name": "NotFound",
-      "Code": "Order.NotFound",
-      "Description": "Order '{0}' was not found.",
-      "Type": "NotFound",
-      "Severity": "Warning",
-      "Retryability": "Permanent"
+      "name": "NotFound",
+      "code": "Order.NotFound",
+      "description": "Order '{0}' was not found.",
+      "type": "NotFound",
+      "severity": "Warning",
+      "retryability": "Permanent",
+      "parameters": [
+        { "name": "orderId", "type": "string" }
+      ]
     },
     {
-      "Name": "PaymentFailed",
-      "Code": "Order.PaymentFailed",
-      "Description": "Payment failed for order '{0}'.",
-      "Type": "Failure",
-      "Severity": "Error",
-      "Retryability": "Transient"
+      "name": "PaymentFailed",
+      "code": "Order.PaymentFailed",
+      "description": "Payment failed for order '{0}'.",
+      "type": "Failure",
+      "severity": "Error",
+      "retryability": "Transient",
+      "parameters": [
+        { "name": "orderId", "type": "string" }
+      ]
     }
   ]
 }
@@ -1272,7 +1278,7 @@ public static class OrderDomainService
 ```
 
 ### Explanation
-The generator detects files matching `*.errors.json` marked as `<AdditionalFiles>`. It emits strongly-typed C# classes with static factory methods. Formatted placeholders like `{0}` generate typed parameters (`string param0`), ensuring compile-time safety.
+The generator detects files matching `*.errors.json` marked as `<AdditionalFiles>`. It emits strongly-typed C# classes with static factory methods. Formatted placeholders like `{0}` generate typed parameters matching the `parameters` array, ensuring compile-time safety.
 
 ### Best Practices
 - Mark the json file in `.csproj`: `<AdditionalFiles Include="order.errors.json" />`.
@@ -1280,3 +1286,102 @@ The generator detects files matching `*.errors.json` marked as `<AdditionalFiles
 
 ### Common Pitfalls
 - Forgetting to include the file as `<AdditionalFiles>`, which prevents the source generator from executing.
+
+---
+
+## Recipe 27: SSRF, HTML Injection & Enum Validation with `SecurityValidationExtensions`
+
+### Problem
+User-supplied webhook callback URLs, display strings, and integer/string enum payloads require defense-in-depth validation against SSRF (private/loopback IPs), XSS/HTML tags, null-byte injection, and out-of-range enum values before reaching domain handlers.
+
+### Solution
+Apply `SecurityValidationExtensions` inside a `FluentValidation` `AbstractValidator<T>` and convert via `ValidateToResult`.
+
+### Complete Code
+```csharp
+using EricksonLopez.Result;
+using EricksonLopez.Result.FluentValidation;
+using FluentValidation;
+
+public sealed record WebhookRegistration(string Name, string CallbackUrl, ErrorSeverity Severity);
+
+public sealed class WebhookRegistrationValidator : AbstractValidator<WebhookRegistration>
+{
+    public WebhookRegistrationValidator()
+    {
+        RuleFor(x => x.Name).MustNotContainHtml().MustNotContainNullBytes();
+        RuleFor(x => x.CallbackUrl).MustBePublicHttpsOrHttpUrl(requireHttps: true);
+        RuleFor(x => x.Severity).MustBeDefinedEnum();
+    }
+}
+
+public static class WebhookValidatorService
+{
+    public static Result Validate(WebhookRegistration input) =>
+        new WebhookRegistrationValidator().ValidateToResult(input);
+}
+```
+
+### Explanation
+`MustBePublicHttpsOrHttpUrl(requireHttps: true)` rejects non-HTTPS schemes, `localhost`, loopback (`127.0.0.1`, `::1`), and RFC 1918 private network addresses, while `MustNotContainHtml` and `MustNotContainNullBytes` guard text inputs before persistence.
+
+### Best Practices
+- Enforce `requireHttps: true` for external webhook callbacks in production.
+- Combine `SecurityValidationExtensions` with `ValidateToResult` so all violations aggregate cleanly into `ErrorType.Validation`.
+
+### Common Pitfalls
+- Accepting arbitrary `Uri.TryCreate` strings without blocking loopback/link-local/private IP ranges.
+
+---
+
+## Recipe 28: Polly v8 Circuit Breaker & Ambient-Trace-Free `Error.Sentinel`
+
+### Problem
+High-throughput services using static domain error fields (`static readonly Error`) must avoid capturing ambient `Activity.Current.TraceId` during static type initialization, and transient failures must trip a circuit breaker when downstream dependencies degrade.
+
+### Solution
+Define static domain errors with `Error.Sentinel(...)` and configure `AddResultCircuitBreaker` on `ResiliencePipelineBuilder<Result<T>>`.
+
+### Complete Code
+```csharp
+using System;
+using System.Threading.Tasks;
+using EricksonLopez.Result;
+using EricksonLopez.Result.Polly;
+using Polly;
+
+public static class GatewayErrors
+{
+    public static readonly Error UpstreamUnavailable = Error.Sentinel(
+        "Gateway.Unavailable",
+        "Payment gateway is temporarily unreachable.",
+        ErrorType.Unavailable,
+        ErrorSeverity.Error,
+        ErrorRetryability.Transient);
+}
+
+public static class GatewayResilienceRunner
+{
+    public static ValueTask<Result<string>> ExecuteAsync(ResiliencePipeline<Result<string>> pipeline)
+    {
+        return pipeline.ExecuteResultAsync(
+            state: "gw",
+            callback: static (_, ct) => ValueTask.FromResult(Result.Failure<string>(GatewayErrors.UpstreamUnavailable)));
+    }
+
+    public static ResiliencePipeline<Result<string>> BuildPipeline() =>
+        new ResiliencePipelineBuilder<Result<string>>()
+            .AddResultCircuitBreaker(failureRatio: 0.5, minimumThroughput: 10, samplingDuration: TimeSpan.FromSeconds(30), breakDuration: TimeSpan.FromSeconds(15))
+            .Build();
+}
+```
+
+### Explanation
+`Error.Sentinel(...)` skips reading `Activity.Current` at static initialization time, preventing cross-request `TraceId` leaks. `AddResultCircuitBreaker` inspects `Error.IsRetryable` and `Error.Retryability == ErrorRetryability.Transient` without throwing exceptions.
+
+### Best Practices
+- Always use `Error.Sentinel(...)` for `static readonly Error` constants.
+- Combine `AddResultRetry` with `AddResultCircuitBreaker` so permanent domain errors do not trip the circuit breaker.
+
+### Common Pitfalls
+- Using `Error.Failure(...)` inside `static readonly` fields when an ambient `Activity` happens to be active during type initialization.

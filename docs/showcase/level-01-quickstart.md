@@ -29,7 +29,7 @@ For ASP.NET Core applications and dependency injection environments (`IServiceCo
 var builder = WebApplication.CreateBuilder(args);
 
 // Optional configuration for RFC 9457 HTTP ProblemDetails and runtime metrics
-builder.Services.AddResultHttp(options =>
+builder.Services.AddResultHttpOptions(options =>
 {
     // Configure environment-aware description exposure or custom status mappings
 });

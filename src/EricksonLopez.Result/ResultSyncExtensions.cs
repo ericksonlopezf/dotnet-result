@@ -1,5 +1,6 @@
 // Copyright © Erickson Lopez. MIT License.
 using System;
+using System.Diagnostics.CodeAnalysis;
 using System.Diagnostics.Contracts;
 using System.Linq;
 
@@ -11,43 +12,41 @@ namespace EricksonLopez.Result;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>Performance rationale:</b> When the value type parameter of <c>Result&lt;T&gt;</c> is a large value type
-/// (e.g., <c>decimal</c> at 16 bytes, <c>Guid</c> at 16 bytes, or value tuples beyond 8 bytes),
+/// Performance rationale: When the value type parameter of <c>Result&lt;T&gt;</c> is a large value type
+/// (for example, <c>decimal</c> at 16 bytes, <c>Guid</c> at 16 bytes, or value tuples beyond 8 bytes),
 /// passing <c>Result&lt;T&gt;</c> by value incurs a struct copy on the call site.
 /// These <c>in</c>-parameter overloads eliminate that copy by passing the struct by readonly reference.
 /// </para>
 /// <para>
-/// <b>When to use:</b> These extension methods are identical in behavior to the instance methods
-/// on <see cref="Result{TValue}"/> (e.g., <see cref="Result{TValue}.Map{TNext}"/>).
-/// They are provided as an explicit optimization path for scenarios where:
+/// These extension methods match the behavior of the instance methods
+/// on <see cref="Result{TValue}"/> (for example, <see cref="Result{TValue}.Map{TNext}"/>).
+/// Use them when:
 /// <list type="bullet">
-///   <item>The value type parameter is a value type with size &gt;= 16 bytes (e.g., <c>decimal</c>, <c>Guid</c>, large structs)</item>
-///   <item>The result is passed across many layers and each layer calls at least one pipeline method</item>
-///   <item>Profiling confirms struct-copy overhead in a hot path</item>
+///   <item><description>The value type parameter is a value type with size greater than or equal to 16 bytes (such as <c>decimal</c>, <c>Guid</c>, or large structs).</description></item>
+///   <item><description>The result passes across multiple layers and each layer invokes at least one pipeline method.</description></item>
+///   <item><description>Profiling confirms struct-copy overhead on a hot path.</description></item>
 /// </list>
 /// For reference types (<c>class</c>, <c>string</c>, <c>object</c>), <c>in</c> provides no measurable benefit
 /// because reference types are already passed as 8-byte pointers.
 /// </para>
 /// <para>
-/// <b>Uninitialized contract:</b> All monadic extension methods (<c>Map</c>, <c>Bind</c>,
-/// <c>Ensure</c>, <c>Match</c>) throw <see cref="InvalidOperationException"/> when called on an
-/// uninitialized <c>default(Result&lt;T&gt;)</c>, identical to the corresponding instance methods
+/// Uninitialized contract: All monadic extension methods (<c>Map</c>, <c>Bind</c>,
+/// <c>Ensure</c>, and <c>Match</c>) throw <see cref="InvalidOperationException"/> when called on an
+/// uninitialized <c>default(Result&lt;T&gt;)</c>, matching the corresponding instance methods
 /// on <see cref="Result{TValue}"/>. The only exceptions are
 /// <see cref="TryGetValue{TValue}(in Result{TValue}, out TValue)"/> and
 /// <see cref="GetValueOrDefault{TValue}(in Result{TValue}, TValue)"/>, which follow the BCL
-/// <c>*OrDefault</c> convention and never throw — they return <c>false</c> / the default value
-/// for any non-Success state including Uninitialized.
+/// <c>*OrDefault</c> convention and never throw — returning <see langword="false"/> or the fallback value
+/// for any non-success state including uninitialized.
 /// </para>
 /// <para>
-/// <b>Naming:</b> These are named identically to the instance methods to minimize friction.
-/// The compiler selects the <c>in</c> extension method when the caller has a local variable or
-/// field of type <c>Result&lt;TValue&gt;</c> and the code is <c>result.Map(...)</c> or
-/// directly called as <c>ResultSyncExtensions.Map(in result, ...)</c>.
+/// Overload resolution: Because these methods share names with instance methods,
+/// the compiler selects the <c>in</c> extension method when called explicitly as
+/// <c>ResultSyncExtensions.Map(in result, ...)</c> or on a matching target without copying.
 /// </para>
 /// </remarks>
 public static class ResultSyncExtensions
 {
-    // ─── Map — transform the success value without copying the struct ─────────
 
     /// <summary>
     /// Maps the success value of <paramref name="result"/> using <paramref name="mapper"/>.
@@ -59,12 +58,14 @@ public static class ResultSyncExtensions
     /// <param name="result">The result to transform, passed by readonly reference.</param>
     /// <param name="mapper">The projection function applied to the success value.</param>
     /// <returns>A new result with the mapped value on success, or the original error on failure.</returns>
-    /// <exception cref="InvalidOperationException"><paramref name="result"/> is an uninitialized default value</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="mapper"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException"><paramref name="result"/> is an uninitialized <see langword="default"/> value.</exception>
     [Pure]
     public static Result<TNext> Map<TValue, TNext>(
         this in Result<TValue> result,
         Func<TValue, TNext> mapper)
     {
+        ArgumentNullException.ThrowIfNull(mapper);
         if (result.IsUninitialized) ResultThrowHelper.ThrowUninitializedOfT();
         return result.IsSuccess
             ? Result.Success(mapper(result.Value))
@@ -83,20 +84,21 @@ public static class ResultSyncExtensions
     /// <param name="state">The state value passed to the mapper function.</param>
     /// <param name="mapper">The projection function applied to state and the success value.</param>
     /// <returns>A new result with the mapped value on success, or the original error on failure.</returns>
-    /// <exception cref="InvalidOperationException"><paramref name="result"/> is an uninitialized default value</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="mapper"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException"><paramref name="result"/> is an uninitialized <see langword="default"/> value.</exception>
     [Pure]
     public static Result<TNext> Map<TValue, TState, TNext>(
         this in Result<TValue> result,
         TState state,
         Func<TState, TValue, TNext> mapper)
     {
+        ArgumentNullException.ThrowIfNull(mapper);
         if (result.IsUninitialized) ResultThrowHelper.ThrowUninitializedOfT();
         return result.IsSuccess
             ? Result.Success(mapper(state, result.Value))
             : Result.Failure<TNext>(result.Error);
     }
 
-    // ─── Bind — monadic chaining without copying the struct ───────────────────
 
     /// <summary>
     /// Chains a monadic bind operation on <paramref name="result"/>.
@@ -108,16 +110,19 @@ public static class ResultSyncExtensions
     /// <param name="result">The source result, passed by readonly reference.</param>
     /// <param name="bind">The operation to execute with the success value.</param>
     /// <returns>The result of executing <paramref name="bind"/> on success; otherwise, a failure with the original error.</returns>
-    /// <exception cref="InvalidOperationException"><paramref name="result"/> is an uninitialized default value</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="bind"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException"><paramref name="result"/> or the result returned by <paramref name="bind"/> is an uninitialized <see langword="default"/> value.</exception>
     [Pure]
     public static Result<TNext> Bind<TValue, TNext>(
         this in Result<TValue> result,
         Func<TValue, Result<TNext>> bind)
     {
+        ArgumentNullException.ThrowIfNull(bind);
         if (result.IsUninitialized) ResultThrowHelper.ThrowUninitializedOfT();
-        return result.IsSuccess
-            ? bind(result.Value)
-            : Result.Failure<TNext>(result.Error);
+        if (!result.IsSuccess) return Result.Failure<TNext>(result.Error);
+        var next = bind(result.Value);
+        next.EnsureInitialized();
+        return next;
     }
 
     /// <summary>
@@ -132,17 +137,20 @@ public static class ResultSyncExtensions
     /// <param name="state">The state value passed to the bind function.</param>
     /// <param name="bind">The operation to execute with state and the success value.</param>
     /// <returns>The result of executing <paramref name="bind"/> on success; otherwise, a failure with the original error.</returns>
-    /// <exception cref="InvalidOperationException"><paramref name="result"/> is an uninitialized default value</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="bind"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException"><paramref name="result"/> or the result returned by <paramref name="bind"/> is an uninitialized <see langword="default"/> value.</exception>
     [Pure]
     public static Result<TNext> Bind<TValue, TState, TNext>(
         this in Result<TValue> result,
         TState state,
         Func<TState, TValue, Result<TNext>> bind)
     {
+        ArgumentNullException.ThrowIfNull(bind);
         if (result.IsUninitialized) ResultThrowHelper.ThrowUninitializedOfT();
-        return result.IsSuccess
-            ? bind(state, result.Value)
-            : Result.Failure<TNext>(result.Error);
+        if (!result.IsSuccess) return Result.Failure<TNext>(result.Error);
+        var next = bind(state, result.Value);
+        next.EnsureInitialized();
+        return next;
     }
 
     /// <summary>
@@ -156,13 +164,16 @@ public static class ResultSyncExtensions
     /// <param name="predicate">The condition to test on the success value.</param>
     /// <param name="error">The error to return if the condition evaluates to <see langword="false"/>.</param>
     /// <returns>The original result if valid or failed; otherwise, a failure with <paramref name="error"/>.</returns>
-    /// <exception cref="InvalidOperationException"><paramref name="result"/> is an uninitialized default value</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="predicate"/> or <paramref name="error"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException"><paramref name="result"/> is an uninitialized <see langword="default"/> value.</exception>
     [Pure]
     public static Result<TValue> Ensure<TValue>(
         this in Result<TValue> result,
         Func<TValue, bool> predicate,
         Error error)
     {
+        ArgumentNullException.ThrowIfNull(predicate);
+        ArgumentNullException.ThrowIfNull(error);
         if (result.IsUninitialized) ResultThrowHelper.ThrowUninitializedOfT();
         return result.IsFailure ? result : (predicate(result.Value) ? result : Result.Failure<TValue>(error));
     }
@@ -179,13 +190,16 @@ public static class ResultSyncExtensions
     /// <param name="predicate">The condition to test on the success value.</param>
     /// <param name="errorFactory">A factory that generates the error if the condition evaluates to <see langword="false"/>.</param>
     /// <returns>The original result if valid or failed; otherwise, a failure with the generated error.</returns>
-    /// <exception cref="InvalidOperationException"><paramref name="result"/> is an uninitialized default value</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="predicate"/> or <paramref name="errorFactory"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException"><paramref name="result"/> is an uninitialized <see langword="default"/> value.</exception>
     [Pure]
     public static Result<TValue> Ensure<TValue>(
         this in Result<TValue> result,
         Func<TValue, bool> predicate,
         Func<Error> errorFactory)
     {
+        ArgumentNullException.ThrowIfNull(predicate);
+        ArgumentNullException.ThrowIfNull(errorFactory);
         if (result.IsUninitialized) ResultThrowHelper.ThrowUninitializedOfT();
         return result.IsFailure ? result : (predicate(result.Value) ? result : Result.Failure<TValue>(errorFactory()));
     }
@@ -202,13 +216,16 @@ public static class ResultSyncExtensions
     /// <param name="predicate">The condition to test on the success value.</param>
     /// <param name="errorFactory">A factory that receives the value and generates the error if the condition evaluates to <see langword="false"/>.</param>
     /// <returns>The original result if valid or failed; otherwise, a failure with the generated error.</returns>
-    /// <exception cref="InvalidOperationException"><paramref name="result"/> is an uninitialized default value</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="predicate"/> or <paramref name="errorFactory"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException"><paramref name="result"/> is an uninitialized <see langword="default"/> value.</exception>
     [Pure]
     public static Result<TValue> Ensure<TValue>(
         this in Result<TValue> result,
         Func<TValue, bool> predicate,
         Func<TValue, Error> errorFactory)
     {
+        ArgumentNullException.ThrowIfNull(predicate);
+        ArgumentNullException.ThrowIfNull(errorFactory);
         if (result.IsUninitialized) ResultThrowHelper.ThrowUninitializedOfT();
         return result.IsFailure ? result : (predicate(result.Value) ? result : Result.Failure<TValue>(errorFactory(result.Value)));
     }
@@ -225,7 +242,8 @@ public static class ResultSyncExtensions
     /// <param name="predicate">The condition to test on state and the success value.</param>
     /// <param name="error">The error to return if the condition evaluates to <see langword="false"/>.</param>
     /// <returns>The original result if valid or failed; otherwise, a failure with <paramref name="error"/>.</returns>
-    /// <exception cref="InvalidOperationException"><paramref name="result"/> is an uninitialized default value</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="predicate"/> or <paramref name="error"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException"><paramref name="result"/> is an uninitialized <see langword="default"/> value.</exception>
     [Pure]
     public static Result<TValue> Ensure<TValue, TState>(
         this in Result<TValue> result,
@@ -233,6 +251,8 @@ public static class ResultSyncExtensions
         Func<TState, TValue, bool> predicate,
         Error error)
     {
+        ArgumentNullException.ThrowIfNull(predicate);
+        ArgumentNullException.ThrowIfNull(error);
         if (result.IsUninitialized) ResultThrowHelper.ThrowUninitializedOfT();
         return result.IsFailure ? result : (predicate(state, result.Value) ? result : Result.Failure<TValue>(error));
     }
@@ -250,7 +270,8 @@ public static class ResultSyncExtensions
     /// <param name="predicate">The condition to test on state and the success value.</param>
     /// <param name="errorFactory">A factory that receives state and generates the error if the condition evaluates to <see langword="false"/>.</param>
     /// <returns>The original result if valid or failed; otherwise, a failure with the generated error.</returns>
-    /// <exception cref="InvalidOperationException"><paramref name="result"/> is an uninitialized default value</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="predicate"/> or <paramref name="errorFactory"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException"><paramref name="result"/> is an uninitialized <see langword="default"/> value.</exception>
     [Pure]
     public static Result<TValue> Ensure<TValue, TState>(
         this in Result<TValue> result,
@@ -258,6 +279,8 @@ public static class ResultSyncExtensions
         Func<TState, TValue, bool> predicate,
         Func<TState, Error> errorFactory)
     {
+        ArgumentNullException.ThrowIfNull(predicate);
+        ArgumentNullException.ThrowIfNull(errorFactory);
         if (result.IsUninitialized) ResultThrowHelper.ThrowUninitializedOfT();
         return result.IsFailure ? result : (predicate(state, result.Value) ? result : Result.Failure<TValue>(errorFactory(state)));
     }
@@ -275,7 +298,8 @@ public static class ResultSyncExtensions
     /// <param name="predicate">The condition to test on state and the success value.</param>
     /// <param name="errorFactory">A factory that receives state and value to generate the error if the condition evaluates to <see langword="false"/>.</param>
     /// <returns>The original result if valid or failed; otherwise, a failure with the generated error.</returns>
-    /// <exception cref="InvalidOperationException"><paramref name="result"/> is an uninitialized default value</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="predicate"/> or <paramref name="errorFactory"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException"><paramref name="result"/> is an uninitialized <see langword="default"/> value.</exception>
     [Pure]
     public static Result<TValue> Ensure<TValue, TState>(
         this in Result<TValue> result,
@@ -283,11 +307,12 @@ public static class ResultSyncExtensions
         Func<TState, TValue, bool> predicate,
         Func<TState, TValue, Error> errorFactory)
     {
+        ArgumentNullException.ThrowIfNull(predicate);
+        ArgumentNullException.ThrowIfNull(errorFactory);
         if (result.IsUninitialized) ResultThrowHelper.ThrowUninitializedOfT();
         return result.IsFailure ? result : (predicate(state, result.Value) ? result : Result.Failure<TValue>(errorFactory(state, result.Value)));
     }
 
-    // ─── Match — branch and return a value without copying the struct ─────────
 
     /// <summary>
     /// Evaluates <paramref name="onSuccess"/> or <paramref name="onFailure"/> based on the result state
@@ -301,13 +326,16 @@ public static class ResultSyncExtensions
     /// <param name="onSuccess">The function to evaluate with the value if successful.</param>
     /// <param name="onFailure">The function to evaluate with the error if failed.</param>
     /// <returns>The value produced by the invoked branch.</returns>
-    /// <exception cref="InvalidOperationException"><paramref name="result"/> is an uninitialized default value</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="onSuccess"/> or <paramref name="onFailure"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException"><paramref name="result"/> is an uninitialized <see langword="default"/> value.</exception>
     [Pure]
     public static TOut Match<TValue, TOut>(
         this in Result<TValue> result,
         Func<TValue, TOut> onSuccess,
         Func<Error, TOut> onFailure)
     {
+        ArgumentNullException.ThrowIfNull(onSuccess);
+        ArgumentNullException.ThrowIfNull(onFailure);
         if (result.IsUninitialized) ResultThrowHelper.ThrowUninitializedOfT();
         return result.IsSuccess ? onSuccess(result.Value) : onFailure(result.Error);
     }
@@ -325,7 +353,8 @@ public static class ResultSyncExtensions
     /// <param name="onSuccess">The function to evaluate with state and value if successful.</param>
     /// <param name="onFailure">The function to evaluate with state and error if failed.</param>
     /// <returns>The value produced by the invoked branch.</returns>
-    /// <exception cref="InvalidOperationException"><paramref name="result"/> is an uninitialized default value</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="onSuccess"/> or <paramref name="onFailure"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException"><paramref name="result"/> is an uninitialized <see langword="default"/> value.</exception>
     [Pure]
     public static TOut Match<TValue, TState, TOut>(
         this in Result<TValue> result,
@@ -333,11 +362,12 @@ public static class ResultSyncExtensions
         Func<TState, TValue, TOut> onSuccess,
         Func<TState, Error, TOut> onFailure)
     {
+        ArgumentNullException.ThrowIfNull(onSuccess);
+        ArgumentNullException.ThrowIfNull(onFailure);
         if (result.IsUninitialized) ResultThrowHelper.ThrowUninitializedOfT();
         return result.IsSuccess ? onSuccess(state, result.Value) : onFailure(state, result.Error);
     }
 
-    // ─── TryGetValue — safe extraction without copying the struct ─────────────
 
     /// <summary>
     /// Attempts to extract the success value without throwing.
@@ -356,7 +386,7 @@ public static class ResultSyncExtensions
     /// </remarks>
     public static bool TryGetValue<TValue>(
         this in Result<TValue> result,
-        out TValue value)
+        [MaybeNullWhen(false)] out TValue value)
     {
         // NOTE: Intentionally does NOT call ThrowIfUninitialized().
         // Per BCL Try* convention, this method returns false without throwing for
@@ -371,7 +401,6 @@ public static class ResultSyncExtensions
         return false;
     }
 
-    // ─── GetValueOrDefault — safe fallback without copying the struct ─────────
 
     /// <summary>
     /// Returns the success value, or <paramref name="defaultValue"/> if the result is not a success.

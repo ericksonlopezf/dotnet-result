@@ -11,10 +11,10 @@ Automatically transforms any `Result` or `Result<T>` into an HTTP `IResult` resp
 ```csharp
 app.MapGet("/users/{id}", async (Guid id, IUserService service) =>
 {
-    Result<UserDto> result = await service.GetUserAsync(id);
-    return result.ToHttpResult();
+    return await service.GetUserAsync(id);
 })
-.AddResultEndpointFilter(); // Automatic unwrapping and error translation filter
+.AddResultEndpointFilter() // Automatic unwrapping and error translation filter
+.ProducesResult<UserDto>();
 ```
 
 ### Default Error to HTTP Status Code Mapping:
@@ -37,7 +37,7 @@ Converts FluentValidation `ValidationResult` directly into `Result` and `Result<
 ```csharp
 using EricksonLopez.Result.FluentValidation;
 
-CreateOrderCommand command = ...;
+CreateOrderCommand command = new("SKU-001", 2);
 ValidationResult validation = await _validator.ValidateAsync(command);
 
 Result<CreateOrderCommand> result = validation.ToValidationResult(command);
@@ -45,9 +45,11 @@ Result<CreateOrderCommand> result = validation.ToValidationResult(command);
 if (result.IsFailure)
 {
     // Contains all property validation failures aggregated into inner errors
-    Console.WriteLine($"Validation failed with {result.Error.InnerErrors?.Count} errors.");
+    Console.WriteLine($"Validation failed with {result.Error.InnerErrors.Length} errors.");
 }
 ```
+
+> `SecurityValidationExtensions` also provides `MustNotContainHtml`, `MustNotContainNullBytes`, `MustBePublicUrl`, `MustBePublicHttpsOrHttpUrl`, `MustBeDefinedEnum`, `MustBeValidEnum`, and `MustBeValidEnumName` for XSS/SSRF/enum hardening.
 
 ---
 
@@ -59,8 +61,8 @@ Provides `ResultExceptionBehavior<TRequest, TResponse>` to intercept unhandled e
 builder.Services.AddMediatR(cfg =>
 {
     cfg.RegisterServicesFromAssemblyContaining<Program>();
-    cfg.AddResultExceptionBehavior(); // Exception translation in the CQRS pipeline
 });
+builder.Services.AddResultExceptionBehavior(); // Exception translation in the CQRS pipeline
 ```
 
 ---
@@ -90,7 +92,7 @@ Annotates endpoint metadata for Minimal APIs OpenAPI schemas:
 ```csharp
 app.MapPost("/orders", CreateOrderHandler)
    .ProducesResult<OrderDto>(StatusCodes.Status201Created)
-   .ProducesResultProblemDetails(StatusCodes.Status400BadRequest, StatusCodes.Status409Conflict);
+   .ProducesResultProblemDetails();
 ```
 
 ---
@@ -216,7 +218,7 @@ app.MapPost("/orders/topic", async (OrderMessage message) =>
 |---|---|:---:|---|
 | **Success** | N/A | **200 OK** | **ACK** (Message committed) |
 | **Failure** | `Transient` | **503 Service Unavailable** | **RETRY** (Backoff retry scheduled) |
-| **Failure** | `Permanent` | **422 Unprocessable Entity** | **DROP** (Moved to dead-letter queue) |
+| **Failure** | `Permanent` | **200 OK (`{"status":"DROP"}`)** | **DROP** (Dropped per Dapr HTTP Pub/Sub spec) |
 
 ---
 

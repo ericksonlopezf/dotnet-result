@@ -19,7 +19,11 @@
 
 # Build infrastructure — version, signing, and package metadata
 /Directory.Build.props      @ericksonlopezf
-/stryker-config.json        @ericksonlopezf
+/Directory.Packages.props   @ericksonlopezf
+/stryker*config.json        @ericksonlopezf
+/scripts/                   @ericksonlopezf
+/.release-please-*.json     @ericksonlopezf
+/.config/dotnet-tools.json  @ericksonlopezf
 /.codecov.yml               @ericksonlopezf
 
 # Governance and community documents

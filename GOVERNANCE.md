@@ -4,7 +4,7 @@ This document outlines the governance model for the `EricksonLopez.Result` proje
 
 ## 🎯 Overview
 
-`EricksonLopez.Result` is an open-source project maintained by **Erickson Lopez** and community contributors. The project aims to provide high-performance, enterprise-grade Result pattern abstractions and telemetry integrations for .NET applications.
+`EricksonLopez.Result` is an open-source project maintained by **Erickson Lopez** and community contributors. The project provides zero-allocation Result pattern abstractions and telemetry integrations for .NET applications.
 
 ## 👥 Roles & Responsibilities
 

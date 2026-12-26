@@ -192,7 +192,6 @@ public class ResultCoreStateTests
         Assert.False(isTrue);
 
         if (r) { Assert.Fail("operator true on default returned true"); }
-        else { Assert.True(true); }
     }
 
     [Fact]

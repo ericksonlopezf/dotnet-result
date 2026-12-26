@@ -71,7 +71,6 @@ public class SerializationBenchmarks
         _serializedResult = JsonSerializer.SerializeToUtf8Bytes(_failureResult, _options);
     }
 
-    // ─── Error Serialization ──────────────────────────────────────────────────
 
     [Benchmark(Baseline = true)]
     public byte[] Serialize_Error_NoMetadata()
@@ -89,13 +88,11 @@ public class SerializationBenchmarks
     public byte[] Serialize_Error_InnerErrors()
         => JsonSerializer.SerializeToUtf8Bytes(_errorWithInnerErrors, _options);
 
-    // ─── Error Deserialization ─────────────────────────────────────────────────
 
     [Benchmark]
     public Error? Deserialize_Error_MixedMetadata()
         => JsonSerializer.Deserialize<Error>(_serializedError, _options);
 
-    // ─── Result Serialization ─────────────────────────────────────────────────
 
     [Benchmark]
     public byte[] Serialize_Result_Success()
@@ -113,7 +110,6 @@ public class SerializationBenchmarks
     public byte[] Serialize_ResultOfT_Failure()
         => JsonSerializer.SerializeToUtf8Bytes(_failureResultOfT, _options);
 
-    // ─── Round-Trip ───────────────────────────────────────────────────────────
 
     [Benchmark]
     public Result? RoundTrip_Result()

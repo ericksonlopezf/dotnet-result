@@ -129,6 +129,72 @@ public class ResultNUnitAssertionTests : IDisposable
         var exception = factory("Factory test");
         exception.Should().BeOfType<ResultAssertionNUnitException>();
     }
+
+    [Fact]
+    public async System.Threading.Tasks.Task ResultAssertions_And_ErrorAssertions_WhenConfigured_ThrowResultAssertionNUnitException()
+    {
+        ResultNUnitAssertionConfig.UseNUnitExceptions();
+
+        var err = Error.Failure("E.Code", "Failure description");
+        var failed = Result.Failure(err);
+        var failedT = Result.Failure<int>(err);
+        var success = Result.Success();
+        var successT = Result.Success(42);
+        Result uninit = default;
+        Result<int> uninitT = default;
+
+        static void AssertThrowsNUnit(Action action, string expectedSubstring)
+        {
+            var ex = Record.Exception(action);
+            ex.Should().NotBeNull();
+            ex.Should().BeOfType<ResultAssertionNUnitException>();
+            ex.Should().BeAssignableTo<global::NUnit.Framework.AssertionException>();
+            ex.Should().NotBeOfType<ResultAssertionException>();
+            ex!.Message.Should().Contain(expectedSubstring);
+        }
+
+        AssertThrowsNUnit(() => failed.ShouldBeSuccess(), "E.Code");
+        AssertThrowsNUnit(() => uninit.ShouldBeSuccess(), "uninitialized");
+        AssertThrowsNUnit(() => failedT.ShouldBeSuccess(), "E.Code");
+        AssertThrowsNUnit(() => uninitT.ShouldBeSuccess(), "uninitialized");
+        AssertThrowsNUnit(() => successT.ShouldHaveValue(99), "99");
+        AssertThrowsNUnit(() => successT.ShouldHaveValue(x => x < 0), "predicate");
+        AssertThrowsNUnit(() => success.ShouldBeFailure(), "Failure");
+        AssertThrowsNUnit(() => uninit.ShouldBeFailure(), "uninitialized");
+        AssertThrowsNUnit(() => successT.ShouldBeFailure(), "Failure");
+        AssertThrowsNUnit(() => uninitT.ShouldBeFailure(), "uninitialized");
+        AssertThrowsNUnit(() => success.ShouldBeUninitialized(), "Uninitialized");
+        AssertThrowsNUnit(() => successT.ShouldBeUninitialized(), "Uninitialized");
+        AssertThrowsNUnit(() => failed.ShouldHaveErrorCode("Other"), "Other");
+        AssertThrowsNUnit(() => failedT.ShouldHaveErrorCode("Other"), "Other");
+        AssertThrowsNUnit(() => failed.ShouldHaveErrorType(ErrorType.NotFound), "NotFound");
+        AssertThrowsNUnit(() => failedT.ShouldHaveErrorType(ErrorType.NotFound), "NotFound");
+        AssertThrowsNUnit(() => failed.ShouldHaveSeverity(ErrorSeverity.Critical), "Critical");
+        AssertThrowsNUnit(() => failedT.ShouldHaveSeverity(ErrorSeverity.Critical), "Critical");
+        AssertThrowsNUnit(() => failed.ShouldContainInnerError("Missing"), "Missing");
+        AssertThrowsNUnit(() => failedT.ShouldContainInnerError("Missing"), "Missing");
+
+        AssertThrowsNUnit(() => err.ShouldHaveErrorCode("Other"), "Other");
+        AssertThrowsNUnit(() => err.ShouldHaveErrorType(ErrorType.NotFound), "NotFound");
+        AssertThrowsNUnit(() => err.ShouldHaveSeverity(ErrorSeverity.Critical), "Critical");
+        AssertThrowsNUnit(() => err.ShouldHaveRetryability(ErrorRetryability.Transient), "Transient");
+        AssertThrowsNUnit(() => err.ShouldHaveDescription("Other"), "Other");
+        AssertThrowsNUnit(() => err.ShouldHaveMetadata("k", "v"), "k");
+        AssertThrowsNUnit(() => err.ShouldHaveMetadataKey("k"), "k");
+        AssertThrowsNUnit(() => err.ShouldHaveTraceId("t"), "t");
+        AssertThrowsNUnit(() => err.ShouldHaveCorrelationId("c"), "c");
+        AssertThrowsNUnit(() => err.ShouldBeRetryable(), "Transient");
+        AssertThrowsNUnit(() => err.ShouldHaveInnerErrors(1), "1");
+        AssertThrowsNUnit(() => err.ShouldContainInnerError("Missing"), "Missing");
+
+        var asyncEx = await Record.ExceptionAsync(() => System.Threading.Tasks.Task.FromResult(failed).ShouldBeSuccessAsync());
+        asyncEx.Should().NotBeNull();
+        asyncEx.Should().BeOfType<ResultAssertionNUnitException>();
+
+        ResultNUnitAssertionConfig.Reset();
+        var fallbackEx = Record.Exception(() => failed.ShouldBeSuccess());
+        fallbackEx.Should().BeOfType<ResultAssertionException>();
+    }
 }
 
 

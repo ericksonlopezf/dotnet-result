@@ -1,0 +1,31 @@
+<Project>
+  <!-- Copyright © Erickson Lopez. MIT License. -->
+  <Target Name="_GenerateResultNUnitAutoInitializer"
+          BeforeTargets="CoreCompile"
+          Condition="'$(Language)' == 'C#' and '$(DesignTimeBuild)' != 'true'">
+    <PropertyGroup>
+      <_ResultNUnitAutoInitFile>$(IntermediateOutputPath)EricksonLopez.Result.Testing.NUnit.AutoInit.g.cs</_ResultNUnitAutoInitFile>
+    </PropertyGroup>
+    <ItemGroup>
+      <_ResultNUnitAutoInitLines Include="// &lt;auto-generated/&gt;" />
+      <_ResultNUnitAutoInitLines Include="#pragma warning disable CA2255" />
+      <_ResultNUnitAutoInitLines Include="namespace EricksonLopez.Result.Testing.NUnit.Internal" />
+      <_ResultNUnitAutoInitLines Include="{" />
+      <_ResultNUnitAutoInitLines Include="    [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]" />
+      <_ResultNUnitAutoInitLines Include="    internal static class ResultNUnitConsumerAutoInitializer" />
+      <_ResultNUnitAutoInitLines Include="    {" />
+      <_ResultNUnitAutoInitLines Include="        [global::System.Runtime.CompilerServices.ModuleInitializer]" />
+      <_ResultNUnitAutoInitLines Include="        internal static void Initialize() =&gt; global::EricksonLopez.Result.Testing.NUnit.ResultNUnitAssertionConfig.UseNUnitExceptions();" />
+      <_ResultNUnitAutoInitLines Include="    }" />
+      <_ResultNUnitAutoInitLines Include="}" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(_ResultNUnitAutoInitFile)"
+                      Lines="@(_ResultNUnitAutoInitLines)"
+                      Overwrite="true"
+                      WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <Compile Include="$(_ResultNUnitAutoInitFile)" />
+      <FileWrites Include="$(_ResultNUnitAutoInitFile)" />
+    </ItemGroup>
+  </Target>
+</Project>

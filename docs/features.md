@@ -21,7 +21,7 @@
 - Immutable, sealed model with rich multi-dimensional taxonomy:
   - `Code`: Unique string identifier (e.g. `"User.NotFound"`).
   - `Description`: Human-readable explanation.
-  - `Type`: Semantic category (`Validation`, `Unauthorized`, `Forbidden`, `NotFound`, `Conflict`, `Unavailable`, `Failure`, `Unexpected`).
+  - `Type`: Semantic category (`Failure`, `Validation`, `NotFound`, `Conflict`, `Unauthorized`, `Forbidden`, `Unavailable`, `Unexpected`, `Domain`, `Infrastructure`, `Custom`).
   - `Severity`: Impact level (`Info`, `Warning`, `Error`, `Critical`).
   - `Retryability`: `ErrorRetryability` enum (`Transient`, `Permanent`, `Undetermined`).
   - `DescriptionKey`: Optional localization key for client/i18n translation.

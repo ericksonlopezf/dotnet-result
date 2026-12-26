@@ -96,7 +96,7 @@ public class ResultExtensionsValueTaskNonGenericTests
     }
 
     [Fact]
-    public async Task Execute()
+    public async Task ExecuteAsync_WhenInvokedOnValueTask_ReturnsExpectedResult()
     {
         int ok = 0; int fail = 0;
         await S().Execute(() => ok++, e => fail++);

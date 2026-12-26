@@ -45,3 +45,7 @@ private static async Task<Result> TraceOnSuccessCore(ValueTask<Result> task, str
   - Test coverage reached >95% without compromising the `Release` build structure.
 - **Negative:**
   - Slightly more verbose code, requiring the explicit writing of two methods for every single `ValueTask` pipeline operator.
+
+## v4.0.0 Alignment Addendum
+- Modern Coverlet and .NET 8–10 allow the private slow-path helper (`*Core`) to return `static async ValueTask<T>` directly while retaining the non-`async` public fast-path wrapper (`if (resultTask.IsCompletedSuccessfully)`).
+- Every `IsCompletedSuccessfully` fast-path wrapper unconditionally consumes `resultTask.Result` / `GetAwaiter().GetResult()` **before** `cancellationToken.ThrowIfCancellationRequested()` so pooled `IValueTaskSource` tokens (`ManualResetValueTaskSourceCore<T>`) are never leaked on pre-canceled tokens.

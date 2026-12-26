@@ -10,7 +10,7 @@
 
 ## Context
 
-In an enterprise-grade, high-performance open-source library like `EricksonLopez.Result`, automated tests fulfill two critical roles:
+In `EricksonLopez.Result`, automated tests fulfill two concrete roles:
 1. **Automated Verification:** Preventing functional and performance regressions across multiple target frameworks (`net8.0`, `net9.0`, `net10.0`).
 2. **Living Executable Specifications:** Documenting the contract, invariants, and edge-case behaviors of the domain model in a form directly readable by developers, code reviewers, and automated CI/CD diagnostics.
 
@@ -44,18 +44,18 @@ Where:
 
 ```csharp
 // ✅ Canonical: Clear visual separation into Unit under test, Context, and Expectation
-public void Bind_OnSuccess_ChainsToNextResult() { ... }
-public void Bind_OnFailure_ShortCircuitsCallback() { ... }
-public void Ensure_WhenPredicateReturnsFalse_ReturnsFailureWithFilteredOutError() { ... }
-public async Task TryAsync_WhenOperationCanceledExceptionThrown_PropagatesException() { ... }
-public void ToProblemDetails_WhenCalledOnUninitializedResult_ThrowsInvalidOperationException() { ... }
+public void Bind_OnSuccess_ChainsToNextResult() { /* ... */ }
+public void Bind_OnFailure_ShortCircuitsCallback() { /* ... */ }
+public void Ensure_WhenPredicateReturnsFalse_ReturnsFailureWithFilteredOutError() { /* ... */ }
+public async Task TryAsync_WhenOperationCanceledExceptionThrown_PropagatesException() { /* ... */ }
+public void ToProblemDetails_WhenCalledOnUninitializedResult_ThrowsInvalidOperationException() { /* ... */ }
 
 // ❌ Anti-pattern: Numeric naming with zero semantic information
-public void Bind_1() { ... }
-public void Bind_2() { ... }
+public void Bind_1() { /* ... */ }
+public void Bind_2() { /* ... */ }
 
 // ❌ Anti-pattern: Monolithic unpunctuated PascalCase
-public void BindWhenSourceIsFailureShortCircuitsCallback() { ... }
+public void BindWhenSourceIsFailureShortCircuitsCallback() { /* ... */ }
 ```
 
 ### 2. Scoped Suppression of Analyzer Rules `IDE1006` and `CA1707` in Test Projects

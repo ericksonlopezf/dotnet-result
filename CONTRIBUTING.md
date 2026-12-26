@@ -14,7 +14,7 @@ All contributors are expected to adhere to our [Code of Conduct](CODE_OF_CONDUCT
 
 ### Prerequisites
 
-- **.NET 10.0 SDK** (pinned via `global.json` as `10.0.100`, `rollForward: latestFeature`), or compatible .NET 8.0 / 9.0 SDKs for cross-target testing.
+- **.NET 10.0 LTS SDK** (pinned via `global.json` as `10.0.100`, `rollForward: latestFeature`).
 - Git
 - An IDE such as JetBrains Rider, Visual Studio 2022+, or VS Code with C# Dev Kit.
 
@@ -66,19 +66,14 @@ dotnet-result/
 │   ├── EricksonLopez.Result.Testing.NUnit.Tests/     # NUnit assertion tests
 │   └── EricksonLopez.Result.AotSmokeTest/            # NativeAOT publish smoke test app
 ├── samples/
-│   ├── EricksonLopez.Result.Sample/                  # Comprehensive usage samples (34 runnable modules)
-│   ├── EricksonLopez.Result.AspNetCore.Sample/       # Minimal API sample
-│   ├── EricksonLopez.Result.FluentValidation.Sample/ # Validation pipeline sample
-│   ├── EricksonLopez.Result.MediatR.Sample/          # MediatR CQRS sample
-│   ├── EricksonLopez.Result.OpenTelemetry.Sample/    # Distributed tracing sample
-│   └── EricksonLopez.Result.Serialization.Sample/    # JSON serialization sample
+│   └── EricksonLopez.Result.Showcase/                # Unified progressive showcase (Levels 00–11, 34 example modules)
 ├── benchmarks/
 │   └── EricksonLopez.Result.Benchmarks/              # BenchmarkDotNet performance benchmarks
 ├── docs/                                             # Technical architecture & guides
 │   ├── adr/                                          # Architectural Decision Records (ADR-001–027)
 │   ├── analysis/                                     # Allocation & memory analysis
 │   ├── community/                                    # Community discussion templates
-│   └── showcase/                                     # Step-by-step interactive showcase (Levels 00–10)
+│   └── showcase/                                     # Step-by-step interactive showcase (Levels 00–11)
 └── .github/
     └── workflows/                                    # CI, build, publish, AOT, mutation, benchmarks
 ```
@@ -123,16 +118,16 @@ dotnet stryker --config-file stryker-efcore-config.json
 
 ### Running NativeAOT Smoke Tests
 
-The AOT smoke test validates that all packages remain NativeAOT-compatible:
+The AOT smoke test validates NativeAOT-compatible packages:
 
 ```bash
-# Requires .NET 8 SDK and clang/lld on Linux
+# Requires .NET 10.0 LTS SDK and clang/lld on Linux
 dotnet publish tests/EricksonLopez.Result.AotSmokeTest/EricksonLopez.Result.AotSmokeTest.csproj \
   --configuration Release \
   --runtime linux-x64 \
   --self-contained \
-  -p:PublishAot=true \
-  -p:TreatWarningsAsErrors=true
+  -p:TreatWarningsAsErrors=true \
+  -p:IlcTreatWarningsAsErrors=true
 ```
 
 ### Running Benchmarks (Local)
@@ -142,26 +137,16 @@ Benchmarks are run via BenchmarkDotNet. Run from the repository root:
 ```bash
 dotnet run --project benchmarks/EricksonLopez.Result.Benchmarks/EricksonLopez.Result.Benchmarks.csproj \
   --configuration Release --framework net10.0 -- \
-  --filter "*" --job short --runtimes net8.0 net10.0
+  --filter "*" --job short --runtimes net10.0
 ```
 
-> Benchmark results are committed to `benchmarks/results/` for regression tracking.
+> Benchmark baseline expectations are stored in `benchmarks/results/baseline.json` (`231` measured entries) alongside committed Markdown/CSV reports in `benchmarks/results/results/` and `BenchmarkDotNet.Artifacts/results/`.
 
 ---
 
 ## 🔑 Strong Name Signing
 
-All assemblies are strong-name signed in CI using a private key stored as the GitHub secret `SNK_KEY`.
-
-### For contributors (local builds)
-
-You do **not** need the private key to build locally. The `Directory.Build.props` signing is conditional:
-
-```xml
-<SignAssembly Condition="Exists('$(MSBuildThisFileDirectory)EricksonLopez.Result.snk')">true</SignAssembly>
-```
-
-If `EricksonLopez.Result.snk` is not present (which it won't be in external contributor checkouts), the build succeeds without signing.
+All assemblies are strong-name signed. The repository includes the 160-byte `RSA1` public key blob (`EricksonLopez.Result.snk`) and builds with `<PublicSign>true</PublicSign>` by default so contributors can compile and run tests locally without the private key. Full RSA signing (`PublicSign=false`) occurs exclusively in `.github/workflows/publish.yml` via the `SNK_KEY` secret.
 
 ---
 
@@ -172,7 +157,7 @@ If `EricksonLopez.Result.snk` is not present (which it won't be in external cont
 Before creating a bug report, check the [issue tracker](https://github.com/ericksonlopezf/dotnet-result/issues). When reporting a bug, please provide:
 - A clear, descriptive title.
 - Steps to reproduce.
-- Target framework version (.NET 8, .NET 9, .NET 10).
+- Target framework version (`net10.0` or `netstandard2.0` for analyzers/generators).
 - Expected vs actual behavior.
 - Minimal reproduction sample.
 
@@ -182,12 +167,14 @@ Before submitting a PR for a major feature or new package, please open a [Discus
 
 ### 3. Pull Request Guidelines
 
-1. **Fork & Branch**: Create a feature branch off of `develop` (e.g., `feat/add-analyzer` or `fix/error-traceid`).
+1. **Fork & Branch**: Create a feature branch off of `main` (e.g., `feat/add-analyzer` or `fix/error-traceid`).
 2. **Coding Standards**:
-   - Follow standard C# code formatting conventions (enforced via `.editorconfig`).
-   - All public APIs must include XML documentation comments (`/// <summary>`).
-   - Prefer `readonly struct` for performance value types.
-   - Maintain zero heap allocation guarantees for happy paths and `TState` monadic operators.
+   - Follow standard C# code formatting conventions (enforced via `.editorconfig` and `TreatWarningsAsErrors=true`).
+   - Enforce `<ImplicitUsings>disable</ImplicitUsings>`, `<Nullable>enable</Nullable>`, and strictly one top-level type (`Count == 1`) per `.cs` file in `src/`.
+   - All public APIs must include English XML documentation comments (`/// <summary>`, `CS1591 = 0`).
+   - Use unaccented ASCII `Erickson Lopez` in company/author/copyright metadata and keep 100% of code, comments, and docs in English.
+   - Prefer `readonly struct` for performance value types and maintain zero heap allocation guarantees for happy paths and `TState` monadic operators.
+   - Run `./scripts/verify-compliance.ps1` and `dotnet run --project samples/EricksonLopez.Result.Showcase/EricksonLopez.Result.Showcase.csproj -c Release -- --all` before opening a PR.
 3. **Commit Message Format (Conventional Commits — required)**:
    This repository uses [Conventional Commits](https://www.conventionalcommits.org) to automate SemVer bumps and CHANGELOG generation via Release Please. Every commit **must** follow this format:
 

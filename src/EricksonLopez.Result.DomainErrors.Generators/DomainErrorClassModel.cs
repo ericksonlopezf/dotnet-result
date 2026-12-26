@@ -44,7 +44,6 @@ public sealed class DomainErrorClassModel : IEquatable<DomainErrorClassModel>
     public bool Equals(DomainErrorClassModel? other)
     {
         if (other is null) return false;
-        if (ReferenceEquals(this, other)) return true;
         if (!string.Equals(NamespaceName, other.NamespaceName, StringComparison.Ordinal) ||
             !string.Equals(ClassName, other.ClassName, StringComparison.Ordinal))
         {
@@ -64,8 +63,6 @@ public sealed class DomainErrorClassModel : IEquatable<DomainErrorClassModel>
     public override bool Equals(object? obj) => Equals(obj as DomainErrorClassModel);
 
     /// <inheritdoc/>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
-    // Stryker disable all : Hash code contract
     public override int GetHashCode()
     {
         unchecked
@@ -76,5 +73,4 @@ public sealed class DomainErrorClassModel : IEquatable<DomainErrorClassModel>
             return hash;
         }
     }
-    // Stryker restore all
 }

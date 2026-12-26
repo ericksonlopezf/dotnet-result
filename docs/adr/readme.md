@@ -7,7 +7,7 @@
 | ADR | Title | Status |
 |---|---|---|
 | [ADR-001](adr-001-readonly-struct-result.md) | Readonly Struct Result Design | Accepted |
-| [ADR-002](adr-002-extensible-error-class.md) | Extensible Sealed Error Class | Accepted |
+| [ADR-002](adr-002-extensible-error-class.md) | Sealed Error Class with Composition-Based Extensibility | Accepted |
 | [ADR-003](adr-003-opentelemetry-tracing-metrics.md) | OpenTelemetry Tracing & Metrics | Accepted |
 | [ADR-004](adr-004-aspnetcore-problem-details.md) | ASP.NET Core ProblemDetails Mapping | Accepted |
 | [ADR-005](adr-005-native-aot-serialization.md) | Native AOT & Trimming Serialization Strategy | Accepted |

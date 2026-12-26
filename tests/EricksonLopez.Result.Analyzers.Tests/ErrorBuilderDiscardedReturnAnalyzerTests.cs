@@ -264,7 +264,7 @@ public class TestClass
         Assert.Equal("Usage", descriptor.Category);
         Assert.Equal(DiagnosticSeverity.Error, descriptor.DefaultSeverity);
         Assert.True(descriptor.IsEnabledByDefault);
-        Assert.Equal("https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/error-builder.md#discarded-return-analyzer", descriptor.HelpLinkUri);
+        Assert.Equal("https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/analyzers.md#result003", descriptor.HelpLinkUri);
         Assert.Contains("Return value of ErrorBuilder.{0}() is discarded", descriptor.MessageFormat.ToString());
         Assert.Contains("ErrorBuilder is a readonly struct with copy-on-write semantics", descriptor.Description.ToString());
     }
@@ -374,6 +374,34 @@ public class Test
         await provider.RegisterCodeFixesAsync(context);
 
         Assert.Empty(actions);
+    }
+
+    [Fact]
+    public async Task RESULT003_Handles_ConditionalAccess_InParameter_GetterOnlyProperty_DuplicateLocalName_And_DiagnosticsMethods()
+    {
+        const string source = @"
+public class TestClass
+{
+    public ErrorBuilder ReadOnlyBuilder => Error.Create(""c"", ""d"");
+
+    public void Method(in ErrorBuilder inBuilder, ErrorBuilder? nullableBuilder)
+    {
+        var builder = Error.Create(""c"", ""d"");
+        ReadOnlyBuilder.WithRetryAfter(TimeSpan.FromSeconds(5));
+        inBuilder.WithTimestamp(DateTimeOffset.UtcNow);
+        nullableBuilder?.WithType(ErrorType.Domain);
+    }
+}";
+        var diagnostics = await AnalyzerTestHelper.GetDiagnosticsAsync<ErrorBuilderDiscardedReturnAnalyzer>(source);
+        Assert.Equal(3, diagnostics.Count(d => d.Id == "RESULT003"));
+
+        var step1 = await AnalyzerTestHelper.ApplyCodeFixAsync<ErrorBuilderDiscardedReturnAnalyzer, ErrorBuilderDiscardedReturnCodeFix>(source, "RESULT003");
+        var step2 = await AnalyzerTestHelper.ApplyCodeFixAsync<ErrorBuilderDiscardedReturnAnalyzer, ErrorBuilderDiscardedReturnCodeFix>(step1, "RESULT003");
+        var step3 = await AnalyzerTestHelper.ApplyCodeFixAsync<ErrorBuilderDiscardedReturnAnalyzer, ErrorBuilderDiscardedReturnCodeFix>(step2, "RESULT003");
+
+        Assert.Contains("var builder2 = ReadOnlyBuilder.WithRetryAfter(TimeSpan.FromSeconds(5));", step3);
+        Assert.Contains("var builder3 = inBuilder.WithTimestamp(DateTimeOffset.UtcNow);", step3);
+        Assert.Contains("var builder4 = nullableBuilder?.WithType(ErrorType.Domain);", step3);
     }
 }
 

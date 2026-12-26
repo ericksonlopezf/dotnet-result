@@ -24,7 +24,7 @@ public class BoolOperatorUsageAnalyzerTests
         Assert.True(rule.IsEnabledByDefault);
         Assert.Contains("implicit boolean conversion", rule.MessageFormat.ToString());
         Assert.Contains("uninitialized", rule.Description.ToString(), StringComparison.OrdinalIgnoreCase);
-        Assert.Equal("https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/analyzers.md#RESULT013", rule.HelpLinkUri);
+        Assert.Equal("https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/analyzers.md#result013", rule.HelpLinkUri);
     }
 
     [Fact]
@@ -194,7 +194,7 @@ public class TestService
     }
 
     [Fact]
-    public async Task RESULT013_CodeFix_Offers_Both_IsSuccess_And_IsFailure_Actions()
+    public async Task RESULT013_CodeFix_Offers_Only_IsSuccess_Without_LogicInverting_IsFailure()
     {
         const string source = @"
 public class TestService
@@ -208,9 +208,8 @@ public class TestService
     }
 }";
         var actions = await AnalyzerTestHelper.GetCodeActionsAsync<BoolOperatorUsageAnalyzer, BoolOperatorUsageCodeFix>(source, "RESULT013");
-        Assert.Equal(2, actions.Length);
-        Assert.Contains(actions, a => a.Title == "Use .IsSuccess");
-        Assert.Contains(actions, a => a.Title == "Use .IsFailure");
+        var action = Assert.Single(actions);
+        Assert.Equal("Use .IsSuccess", action.Title);
     }
 
     [Fact]
@@ -247,5 +246,79 @@ public class TestService
 }";
         var fixedCode = await AnalyzerTestHelper.ApplyCodeFixAsync<BoolOperatorUsageAnalyzer, BoolOperatorUsageCodeFix>(source, "RESULT013");
         Assert.Contains("((EricksonLopez.Result.Result)result).IsSuccess", fixedCode);
+    }
+
+    [Fact]
+    public async Task RESULT013_DoesNotTrigger_WhenTypeInGlobalNamespaceNamedResult()
+    {
+        const string source = @"
+public class Result
+{
+    public static bool operator true(Result r) => true;
+    public static bool operator false(Result r) => false;
+}
+
+public class Consumer
+{
+    public void Test(Result r)
+    {
+        if (r) { }
+    }
+}";
+        var diagnostics = await AnalyzerTestHelper.GetDiagnosticsAsync<BoolOperatorUsageAnalyzer>(source);
+        Assert.DoesNotContain(diagnostics, d => d.Id == "RESULT013");
+    }
+
+    [Fact]
+    public async Task RESULT013_DoesNotTrigger_WhenTypeInForeignNamespaceNamedResult()
+    {
+        const string source = @"
+namespace ThirdParty.Library
+{
+    public class Result
+    {
+        public static bool operator true(Result r) => true;
+        public static bool operator false(Result r) => false;
+    }
+}
+
+namespace ConsumerApp
+{
+    public class Consumer
+    {
+        public void Test(ThirdParty.Library.Result r)
+        {
+            if (r) { }
+        }
+    }
+}";
+        var diagnostics = await AnalyzerTestHelper.GetDiagnosticsAsync<BoolOperatorUsageAnalyzer>(source);
+        Assert.DoesNotContain(diagnostics, d => d.Id == "RESULT013");
+    }
+
+    [Fact]
+    public async Task RESULT013_DefersTo_RESULT014_On_DirectDefault_And_Ignores_ThirdParty_DotResult_Namespace()
+    {
+        const string source = @"
+namespace ThirdParty.Result
+{
+    public struct Result
+    {
+        public static bool operator true(Result r) => true;
+        public static bool operator false(Result r) => false;
+    }
+}
+
+public class Consumer
+{
+    public void Test(ThirdParty.Result.Result foreign)
+    {
+        if (foreign) { }
+        if (default(EricksonLopez.Result.Result)) { }
+        if (new EricksonLopez.Result.Result()) { }
+    }
+}";
+        var diagnostics = await AnalyzerTestHelper.GetDiagnosticsAsync<BoolOperatorUsageAnalyzer>(source);
+        Assert.DoesNotContain(diagnostics, d => d.Id == "RESULT013");
     }
 }

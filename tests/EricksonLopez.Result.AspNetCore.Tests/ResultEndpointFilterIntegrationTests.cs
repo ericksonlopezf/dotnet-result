@@ -108,7 +108,6 @@ public sealed class ResultEndpointFilterIntegrationTests : IAsyncLifetime
         return host;
     }
 
-    // ─────────────────────────── Tests ──────────────────────────────────────────
 
     [Fact]
     public async Task Filter_WhenResultSuccess_Returns204NoContent()

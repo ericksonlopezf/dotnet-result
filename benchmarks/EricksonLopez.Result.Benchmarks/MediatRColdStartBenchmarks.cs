@@ -10,6 +10,9 @@ using MediatR;
 
 namespace EricksonLopez.Result.Benchmarks;
 
+/// <summary>
+/// Benchmarks expression compilation cold-start overhead within Result pipeline MediatR exception behaviors.
+/// </summary>
 [MemoryDiagnoser]
 [ShortRunJob]
 public class MediatRColdStartBenchmarks
@@ -18,32 +21,28 @@ public class MediatRColdStartBenchmarks
     private static readonly Exception DummyEx = new InvalidOperationException("Test");
     private static readonly Error DummyError = Error.Unexpected("Test.Error", "msg");
 
-    // We use a local class to simulate the behavior without actually invoking MediatR 
-    // container resolutions, since we specifically want to benchmark the cold start
-    // cost of static generic instantiation and Expression.Compile() inside ResultExceptionBehavior.
-    //
-    // However, since ResultExceptionBehavior caches statically per closed type,
-    // if we benchmark standard execution, we only measure the cache *hit*.
-    // To measure the *cold start* (which happens once per type), we need to create
-    // N unique closed types at runtime and force the static initializer.
-    // Since we cannot dynamically declare generic types easily in BenchmarkDotNet loop,
-    // we use a technique: reflection to create the generic type dynamically.
-
+    /// <summary>
+    /// Gets or sets the number of unique closed generic types compiled during benchmark iterations.
+    /// </summary>
     [Params(10, 25, 50)]
     public int TypesCount { get; set; }
 
+    /// <summary>
+    /// Prepares benchmark execution parameters.
+    /// </summary>
     [GlobalSetup]
     public void Setup()
     {
     }
 
+    /// <summary>
+    /// Measures cold-start compilation overhead across distinct closed generic Result types.
+    /// </summary>
     [Benchmark(Description = "Expression.Compile Cold Start (N types)")]
     public void MeasureColdStartCompilation()
     {
         for (int i = 0; i < TypesCount; i++)
         {
-            // Simulate what BuildFailureFactory does for Result<T>
-            // We use different types for T to avoid hitting reflection caches
             var t = i switch
             {
                 0 => typeof(int),
@@ -116,5 +115,3 @@ public class MediatRColdStartBenchmarks
         }
     }
 }
-
-

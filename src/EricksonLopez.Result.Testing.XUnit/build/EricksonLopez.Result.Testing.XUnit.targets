@@ -1,0 +1,31 @@
+<Project>
+  <!-- Copyright © Erickson Lopez. MIT License. -->
+  <Target Name="_GenerateResultXUnitAutoInitializer"
+          BeforeTargets="CoreCompile"
+          Condition="'$(Language)' == 'C#' and '$(DesignTimeBuild)' != 'true'">
+    <PropertyGroup>
+      <_ResultXUnitAutoInitFile>$(IntermediateOutputPath)EricksonLopez.Result.Testing.XUnit.AutoInit.g.cs</_ResultXUnitAutoInitFile>
+    </PropertyGroup>
+    <ItemGroup>
+      <_ResultXUnitAutoInitLines Include="// &lt;auto-generated/&gt;" />
+      <_ResultXUnitAutoInitLines Include="#pragma warning disable CA2255" />
+      <_ResultXUnitAutoInitLines Include="namespace EricksonLopez.Result.Testing.XUnit.Internal" />
+      <_ResultXUnitAutoInitLines Include="{" />
+      <_ResultXUnitAutoInitLines Include="    [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]" />
+      <_ResultXUnitAutoInitLines Include="    internal static class ResultXUnitConsumerAutoInitializer" />
+      <_ResultXUnitAutoInitLines Include="    {" />
+      <_ResultXUnitAutoInitLines Include="        [global::System.Runtime.CompilerServices.ModuleInitializer]" />
+      <_ResultXUnitAutoInitLines Include="        internal static void Initialize() =&gt; global::EricksonLopez.Result.Testing.XUnit.ResultXUnitAssertionConfig.UseXUnitExceptions();" />
+      <_ResultXUnitAutoInitLines Include="    }" />
+      <_ResultXUnitAutoInitLines Include="}" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(_ResultXUnitAutoInitFile)"
+                      Lines="@(_ResultXUnitAutoInitLines)"
+                      Overwrite="true"
+                      WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <Compile Include="$(_ResultXUnitAutoInitFile)" />
+      <FileWrites Include="$(_ResultXUnitAutoInitFile)" />
+    </ItemGroup>
+  </Target>
+</Project>

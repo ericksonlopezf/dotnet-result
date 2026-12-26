@@ -42,10 +42,10 @@ $$\text{[Method/UnitOfWork]}\_\text{[Scenario/State]}\_\text{[ExpectedResult/Inv
 
 ```csharp
 // ✅ Correct: Instantly readable in CI logs and test explorers
-public void Bind_OnSuccess_ChainsToNextResult() { ... }
-public void Bind_OnFailure_ShortCircuitsCallback() { ... }
-public void Ensure_WhenPredicateReturnsFalse_ReturnsFilteredOutError() { ... }
-public async Task TryAsync_WhenOperationCanceledExceptionThrown_PropagatesException() { ... }
+public void Bind_OnSuccess_ChainsToNextResult() { /* ... */ }
+public void Bind_OnFailure_ShortCircuitsCallback() { /* ... */ }
+public void Ensure_WhenPredicateReturnsFalse_ReturnsFilteredOutError() { /* ... */ }
+public async Task TryAsync_WhenOperationCanceledExceptionThrown_PropagatesException() { /* ... */ }
 
 // ❌ Incorrect: Numeric names without semantics (Bind_1, Bind_2) or unseparated PascalCase
 ```

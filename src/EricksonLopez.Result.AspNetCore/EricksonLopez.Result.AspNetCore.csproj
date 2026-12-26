@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Copyright © Erickson Lopez. MIT License. -->
   <PropertyGroup>
-    <TargetFrameworks>net8.0;net9.0;net10.0</TargetFrameworks>
-    <LangVersion>latest</LangVersion>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>14.0</LangVersion>
     <AssemblyName>EricksonLopez.Result.AspNetCore</AssemblyName>
     <RootNamespace>EricksonLopez.Result.AspNetCore</RootNamespace>
     <IsPackable>true</IsPackable>
@@ -14,7 +14,7 @@
     <RepositoryUrl>https://github.com/ericksonlopezf/dotnet-result</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <PackageTags>$(CommonPackageTags);result;aspnetcore;minimal-apis;web-api;problem-details;rfc9457;endpoint-filters;native-aot</PackageTags>
+    <PackageTags>$(CommonPackageTags);result;aspnetcore;minimal-apis;web-api;problem-details;rfc9457;endpoint-filter;native-aot</PackageTags>
     <Nullable>enable</Nullable>
     <IsAotCompatible>true</IsAotCompatible>
     <EnableTrimAnalyzer>true</EnableTrimAnalyzer>

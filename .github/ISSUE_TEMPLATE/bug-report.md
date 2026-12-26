@@ -50,8 +50,8 @@ A clear and concise description of what actually happened.
 ## Environment
 
 - **OS**: [e.g. Windows 11, macOS 15, Ubuntu 24.04]
-- **Package Version**: [e.g. 3.0.0]
-- **Target Framework**: [e.g. net8.0, net9.0, net10.0]
+- **Package Version**: [e.g. 3.0.0, 4.0.0]
+- **Target Framework**: [e.g. net10.0, netstandard2.0]
 - **NativeAOT**: [Yes / No / Not applicable]
 
 ## Additional Context

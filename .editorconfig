@@ -44,12 +44,25 @@ dotnet_diagnostic.IDE1006.severity = warning
 dotnet_diagnostic.CA1707.severity = warning
 dotnet_diagnostic.CA1852.severity = warning
 
-# [tests/**.cs] section: ADR-017 Method_Scenario_Result naming pattern in test projects
+# [tests/**.cs] section: ADR-038 Method_Scenario_Result naming pattern in test projects
 [tests/**.cs]
-# Living Executable Specifications: Allow underscores in test method names per Roy Osherove's pattern (ADR-017)
+# Living Executable Specifications: Allow underscores in test method names per Roy Osherove's pattern (ADR-038)
 dotnet_diagnostic.IDE1006.severity = none
 dotnet_diagnostic.CA1707.severity = none
 dotnet_diagnostic.CA1852.severity = none
+dotnet_diagnostic.CA1305.severity = none
 dotnet_diagnostic.xUnit1051.severity = suggestion
+
+[benchmarks/**.cs]
+dotnet_diagnostic.IDE1006.severity = none
+dotnet_diagnostic.CA1707.severity = none
+dotnet_diagnostic.CA1852.severity = none
+dotnet_diagnostic.CA1305.severity = none
+
+[samples/**.cs]
+dotnet_diagnostic.IDE1006.severity = none
+dotnet_diagnostic.CA1707.severity = none
+dotnet_diagnostic.CA1852.severity = none
+dotnet_diagnostic.CA1305.severity = none
 
 

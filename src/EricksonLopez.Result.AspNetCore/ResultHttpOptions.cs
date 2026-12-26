@@ -15,26 +15,26 @@ namespace EricksonLopez.Result.AspNetCore;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>Configuration</b>: Use <see cref="ConfigureStatusCode"/> and the scalar properties
+/// Configuration: Use <see cref="ConfigureStatusCode"/> and the scalar properties
 /// (<see cref="DefaultSuccessStatusCode"/>, <see cref="IncludeDescription"/>, <see cref="IncludeTraceId"/>,
 /// <see cref="DefaultFallbackDescription"/>, <see cref="TypeUriBase"/>) to configure behavior.
 /// All configuration must be done before the first request is processed. Any mutation attempt after
 /// the first request throws an <see cref="InvalidOperationException"/>.
 /// </para>
 /// <para>
-/// <b>Thread safety</b>: Configure all options during application startup before any requests are handled.
-/// After the first call to <see cref="GetFrozenStatusCodeMap"/>, the options are fully frozen and ALL
+/// Thread safety: Configure all options during application startup before any requests are handled.
+/// After the first call to <see cref="GetFrozenStatusCodeMap"/>, the options are fully frozen and all
 /// mutation attempts (dictionaries and scalar properties alike) throw <see cref="InvalidOperationException"/>.
 /// </para>
 /// <para>
-/// <b>NativeAOT / Trimming warning</b>: When using <see cref="ResultEndpointFilter"/> with
+/// Native AOT and trimming: When using <see cref="ResultEndpointFilter"/> with
 /// <see cref="Result{T}"/>, the success value is returned as <c>object?</c> via
 /// <see cref="IResultOutcome.RawValue"/>. ASP.NET Core will serialize this using the configured
-/// <see cref="System.Text.Json.JsonSerializerOptions"/>. For NativeAOT compatibility, ensure the
+/// <see cref="System.Text.Json.JsonSerializerOptions"/>. For Native AOT compatibility, ensure the
 /// concrete type <c>T</c> is registered in your <see cref="System.Text.Json.Serialization.JsonSerializerContext"/>.
 /// </para>
 /// <para>
-/// <b>⚠️ Performance trade-off (boxing)</b>: <see cref="Result{T}"/> is a <c>readonly struct</c>.
+/// Performance trade-off (boxing): <see cref="Result{T}"/> is a <c>readonly struct</c>.
 /// When the endpoint filter checks <c>result is IResultOutcome</c>, the struct is boxed to the managed
 /// heap for the duration of the polymorphic dispatch. This is a single allocation per request on the
 /// failure path and is negligible in typical web workloads. If extreme hot-path allocation avoidance
@@ -48,14 +48,16 @@ public sealed class ResultHttpOptions
     // Frozen snapshot of TitleOverrides, captured alongside _frozenStatusCodeMap in GetFrozenStatusCodeMap().
     // Accessed on the hot path (every request) without locks via the volatile read.
     private volatile FrozenDictionary<ErrorType, string>? _frozenTitleOverrides;
+    private volatile FrozenSet<string>? _frozenAllowedMetadataKeys;
     private volatile bool _isFrozen;
-    private readonly object _freezeLock = new();
+    private readonly Lock _freezeLock = new();
     private volatile ReadOnlyDictionary<ErrorType, int>? _cachedReadOnlyMap;
     // Cached ReadOnlyDictionary wrapper for TitleOverrides, preventing callers from casting back to
     // the underlying Dictionary<ErrorType, string> and bypassing the freeze guard.
     // Invalidated when ConfigureTitleOverride() is called (same pattern as _cachedReadOnlyMap).
     private volatile ReadOnlyDictionary<ErrorType, string>? _cachedReadOnlyTitleOverrides;
     private readonly Dictionary<ErrorType, string> _titleOverrides = new();
+    private readonly HashSet<string> _allowedMetadataKeys = new(StringComparer.OrdinalIgnoreCase);
 
     private readonly Dictionary<ErrorType, int> _statusCodeMap = new()
     {
@@ -98,17 +100,16 @@ public sealed class ResultHttpOptions
     /// <param name="type">The error type to configure.</param>
     /// <param name="statusCode">The HTTP status code to map to.</param>
     /// <returns>This instance for method chaining.</returns>
-    /// <exception cref="InvalidOperationException">The method is called after the first request has been processed (options are frozen)</exception>
+    /// <exception cref="InvalidOperationException">The method is called after the first request has been processed (options are frozen).</exception>
     /// <remarks>
-    /// <b>Thread safety:</b> Acquires the internal freeze lock to be mutually exclusive with
+    /// Thread safety: Acquires the internal freeze lock to be mutually exclusive with
     /// <see cref="GetFrozenStatusCodeMap"/>. This prevents a TOCTOU race where a frozen snapshot
     /// could be captured between the guard check and the dictionary write.
     /// Configure all options before the first request; concurrent configuration is not supported.
     /// </remarks>
     public ResultHttpOptions ConfigureStatusCode(ErrorType type, int statusCode)
     {
-        Monitor.Enter(_freezeLock);
-        try
+        lock (_freezeLock)
         {
             if (_isFrozen)
             {
@@ -123,14 +124,9 @@ public sealed class ResultHttpOptions
             // memory operations. The volatile write ensures all CPUs observe the null value promptly.
             _cachedReadOnlyMap = null;
         }
-        finally
-        {
-            Monitor.Exit(_freezeLock);
-        }
         return this;
     }
 
-    // ─── Backing fields for scalar properties protected by the freeze guard ────────────────────────
     // These properties are mutable during startup (Configure* phase) and become read-only after the
     // first request. The freeze guard ensures that accidental mutation inside a handler (e.g., setting
     // IncludeDescription = true from a request pipeline) is caught at runtime rather than silently
@@ -138,13 +134,17 @@ public sealed class ResultHttpOptions
     private int _defaultSuccessStatusCode = StatusCodes.Status204NoContent;
     private bool _includeTraceId;
     private bool _includeDescription;
+    private bool _includeMetadata;
+    private bool _includeCorrelationId = true;
     private string _defaultFallbackDescription = "An error occurred.";
 
     /// <summary>
-    /// Gets or sets the default HTTP status code returned for successful non-generic Result instances.
-    /// Defaults to <see cref="StatusCodes.Status204NoContent"/> for command-style operations.
+    /// Gets or sets the default HTTP status code returned for successful non-generic <see cref="Result"/> instances.
     /// </summary>
-    /// <exception cref="InvalidOperationException">The property is set after the first request has been processed (options are frozen)</exception>
+    /// <value>
+    /// An HTTP status code integer. The default value is <see cref="StatusCodes.Status204NoContent"/> (<c>204</c>).
+    /// </value>
+    /// <exception cref="InvalidOperationException">The property is set after the first request has been processed (options are frozen).</exception>
     public int DefaultSuccessStatusCode
     {
         get => _defaultSuccessStatusCode;
@@ -157,11 +157,12 @@ public sealed class ResultHttpOptions
 
     /// <summary>
     /// Gets or sets a value indicating whether to include <c>traceId</c> in ProblemDetails error extensions.
-    /// Defaults to <see langword="false"/> to avoid exposing distributed trace identifiers
-    /// to external clients, which can aid in correlating attacks or revealing infrastructure details.
-    /// Set to <see langword="true"/> when building internal APIs where trace correlation is valuable.
     /// </summary>
-    /// <exception cref="InvalidOperationException">The property is set after the first request has been processed (options are frozen)</exception>
+    /// <value>
+    /// <see langword="true"/> to emit trace identifiers in error payloads; <see langword="false"/> to omit them.
+    /// The default value is <see langword="false"/>.
+    /// </value>
+    /// <exception cref="InvalidOperationException">The property is set after the first request has been processed (options are frozen).</exception>
     /// <remarks>
     /// When <see langword="false"/>, the <c>traceId</c> field is omitted from <c>ErrorDetailDto</c>
     /// in the ProblemDetails extensions. The trace ID is still captured and available via
@@ -179,22 +180,25 @@ public sealed class ResultHttpOptions
 
     /// <summary>
     /// Gets or sets a value indicating whether to include the full <c>description</c> in ProblemDetails error extensions.
-    /// Defaults to <see langword="false"/> for secure-by-default behavior.
     /// </summary>
-    /// <exception cref="InvalidOperationException">The property is set after the first request has been processed (options are frozen)</exception>
+    /// <value>
+    /// <see langword="true"/> to include full diagnostic error descriptions; <see langword="false"/> to emit
+    /// <see cref="DefaultFallbackDescription"/> instead. The default value is <see langword="false"/>.
+    /// </value>
+    /// <exception cref="InvalidOperationException">The property is set after the first request has been processed (options are frozen).</exception>
     /// <remarks>
     /// <para>
-    /// <b>⚠ Security warning:</b> Error descriptions may contain sensitive infrastructure details
+    /// Security warning: Error descriptions may contain sensitive infrastructure details
     /// (connection strings, internal paths, service names, stack trace fragments). This option
     /// defaults to <see langword="false"/> to prevent information leakage in production environments.
     /// </para>
     /// <para>
     /// When <see langword="false"/>, the description field in <c>ErrorDetailDto</c> is replaced with
-    /// a generic message (<c>"An error occurred."</c>). The full description remains available via
+    /// <see cref="DefaultFallbackDescription"/>. The full description remains available via
     /// <see cref="Error.Description"/> for internal logging and observability.
     /// </para>
     /// <para>
-    /// <b>Enabling for development only (recommended pattern):</b>
+    /// Enabling for development only (recommended pattern):
     /// <code>
     /// // Option 1 — fluent convenience method:
     /// services.Configure&lt;ResultHttpOptions&gt;(options =&gt;
@@ -218,9 +222,12 @@ public sealed class ResultHttpOptions
 
     /// <summary>
     /// Gets or sets the generic description used in ProblemDetails when <see cref="IncludeDescription"/>
-    /// is <see langword="false"/> (the secure default). Defaults to <c>"An error occurred."</c>.
+    /// is <see langword="false"/>.
     /// </summary>
-    /// <exception cref="InvalidOperationException">The property is set after the first request has been processed (options are frozen)</exception>
+    /// <value>
+    /// A redacted fallback description string. The default value is <c>"An error occurred."</c>.
+    /// </value>
+    /// <exception cref="InvalidOperationException">The property is set after the first request has been processed (options are frozen).</exception>
     /// <remarks>
     /// Override this to customise the fallback message for branding, internationalisation,
     /// or security policy requirements. For example:
@@ -240,13 +247,82 @@ public sealed class ResultHttpOptions
     }
 
     /// <summary>
+    /// Gets or sets a value indicating whether non-sensitive <see cref="Error.Metadata"/> entries are included
+    /// in outgoing RFC 9457 ProblemDetails extensions.
+    /// Individual safe keys can also be allowlisted via <see cref="ConfigureAllowedMetadataKey"/>.
+    /// </summary>
+    /// <value>
+    /// <see langword="true"/> to emit non-sensitive metadata entries; <see langword="false"/> to omit them unless allowlisted.
+    /// The default value is <see langword="false"/>.
+    /// </value>
+    /// <exception cref="InvalidOperationException">The property is set after the first request has been processed (options are frozen).</exception>
+    public bool IncludeMetadata
+    {
+        get => _includeMetadata;
+        set
+        {
+            ThrowIfFrozen(nameof(IncludeMetadata));
+            _includeMetadata = value;
+        }
+    }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether validated <c>correlationId</c> values are included
+    /// in outgoing RFC 9457 ProblemDetails extensions.
+    /// </summary>
+    /// <value>
+    /// <see langword="true"/> to emit safe correlation identifiers; <see langword="false"/> to omit them.
+    /// The default value is <see langword="true"/>.
+    /// </value>
+    /// <exception cref="InvalidOperationException">The property is set after the first request has been processed (options are frozen).</exception>
+    public bool IncludeCorrelationId
+    {
+        get => _includeCorrelationId;
+        set
+        {
+            ThrowIfFrozen(nameof(IncludeCorrelationId));
+            _includeCorrelationId = value;
+        }
+    }
+
+    /// <summary>
+    /// Allowlists a specific non-sensitive metadata key for inclusion in ProblemDetails extensions
+    /// even when <see cref="IncludeMetadata"/> is <see langword="false"/>.
+    /// </summary>
+    /// <param name="key">The metadata key to allowlist.</param>
+    /// <returns>This instance for fluent chaining.</returns>
+    /// <exception cref="ArgumentException"><paramref name="key"/> is <see langword="null"/>, empty, or consists only of white-space characters.</exception>
+    /// <exception cref="InvalidOperationException">The method is called after the first request has been processed (options are frozen).</exception>
+    public ResultHttpOptions ConfigureAllowedMetadataKey(string key)
+    {
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            throw new ArgumentException("Metadata key cannot be null or whitespace.", nameof(key));
+        }
+
+        lock (_freezeLock)
+        {
+            if (_isFrozen)
+            {
+                throw new InvalidOperationException(
+                    "ResultHttpOptions cannot be modified after the first request has been processed. " +
+                    "Call ConfigureAllowedMetadataKey during application startup before any requests are handled.");
+            }
+
+            _allowedMetadataKeys.Add(key);
+        }
+
+        return this;
+    }
+
+    /// <summary>
     /// Enables <see cref="IncludeDescription"/> when the application is running in the development
     /// environment, and leaves it disabled in all other environments.
     /// </summary>
     /// <param name="environment">The current <see cref="Microsoft.Extensions.Hosting.IHostEnvironment"/>.</param>
     /// <returns>This <see cref="ResultHttpOptions"/> instance for fluent chaining.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="environment"/> is <see langword="null"/></exception>
-    /// <exception cref="InvalidOperationException">The method is called after the first request has been processed (options are frozen)</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="environment"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">The method is called after the first request has been processed (options are frozen).</exception>
     /// <remarks>
     /// This is a convenience method to apply the recommended pattern for description exposure:
     /// show descriptions in development for faster debugging, hide them in staging/production
@@ -282,7 +358,7 @@ public sealed class ResultHttpOptions
     /// are protected by the same freeze guard as <see cref="ConfigureStatusCode"/>.
     /// </para>
     /// <para>
-    /// <b>Thread safety and cast protection:</b> This property returns a cached
+    /// Thread safety and cast protection: This property returns a cached
     /// <see cref="ReadOnlyDictionary{TKey,TValue}"/> wrapper that prevents consumers from casting back to
     /// the underlying <see cref="Dictionary{TKey,TValue}"/> and bypassing the freeze guard.
     /// All mutations must go through <see cref="ConfigureTitleOverride"/> during application startup.
@@ -297,7 +373,7 @@ public sealed class ResultHttpOptions
     /// <param name="type">The error type to override the title for.</param>
     /// <param name="title">The custom title to use in ProblemDetails.</param>
     /// <returns>This instance for fluent chaining.</returns>
-    /// <exception cref="InvalidOperationException">The method is called after the first request has been processed (options are frozen)</exception>
+    /// <exception cref="InvalidOperationException">The method is called after the first request has been processed (options are frozen).</exception>
     /// <remarks>
     /// <code>
     /// options.ConfigureTitleOverride(ErrorType.Custom, "Payment Error")
@@ -306,8 +382,7 @@ public sealed class ResultHttpOptions
     /// </remarks>
     public ResultHttpOptions ConfigureTitleOverride(ErrorType type, string title)
     {
-        Monitor.Enter(_freezeLock);
-        try
+        lock (_freezeLock)
         {
             if (_isFrozen)
             {
@@ -320,10 +395,6 @@ public sealed class ResultHttpOptions
             // _cachedReadOnlyTitleOverrides is volatile, providing a release memory barrier on write.
             _cachedReadOnlyTitleOverrides = null;
         }
-        finally
-        {
-            Monitor.Exit(_freezeLock);
-        }
         return this;
     }
 
@@ -333,7 +404,10 @@ public sealed class ResultHttpOptions
     /// <summary>
     /// Gets or sets the default base URI format for RFC 9457 problem details types.
     /// </summary>
-    /// <exception cref="InvalidOperationException">The property is set after the first request has been processed (options are frozen)</exception>
+    /// <value>
+    /// A URI or base prefix string. The default value is <c>"about:blank"</c>.
+    /// </value>
+    /// <exception cref="InvalidOperationException">The property is set after the first request has been processed (options are frozen).</exception>
     /// <remarks>
     /// <para>
     /// RFC 9457 §4.2.1 recommends <c>"about:blank"</c> as the <c>type</c> URI when there is no
@@ -349,8 +423,8 @@ public sealed class ResultHttpOptions
     /// <code>options.TypeUriBase = "https://api.myapp.com/errors/";</code>
     /// </para>
     /// <para>
-    /// <b>Note:</b> When this value is exactly <c>"about:blank"</c>, the HTTP status section
-    /// suffix is NOT appended to avoid producing the invalid URI <c>"about:blank#15.5.1"</c>.
+    /// Note: When this value is exactly <c>"about:blank"</c>, the HTTP status section
+    /// suffix is not appended to avoid producing the invalid URI <c>"about:blank#15.5.1"</c>.
     /// For any other base URI, the RFC 9110 status section suffix is appended normally.
     /// </para>
     /// </remarks>
@@ -383,13 +457,10 @@ public sealed class ResultHttpOptions
         var frozen = Volatile.Read(ref _frozenStatusCodeMap);
         if (frozen != null) return frozen;
 
-        Monitor.Enter(_freezeLock);
-        try
+        lock (_freezeLock)
         {
-#pragma warning disable S2583 // Double-checked locking pattern requires re-checking volatile field inside lock
             frozen = Volatile.Read(ref _frozenStatusCodeMap);
             if (frozen != null) return frozen;
-#pragma warning restore S2583
 
             // Create both snapshots into local variables FIRST. If either ToFrozenDictionary() call
             // throws (pathological edge case), _isFrozen stays false and options remain mutable.
@@ -398,19 +469,17 @@ public sealed class ResultHttpOptions
             // (previously only _statusCodeMap had freeze protection).
             var statusSnapshot = _statusCodeMap.ToFrozenDictionary();
             var titleSnapshot = _titleOverrides.ToFrozenDictionary();
+            var allowedMetadataSnapshot = _allowedMetadataKeys.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
             // Set _isFrozen = true BEFORE assigning the snapshot fields, so that any concurrent
             // ConfigureStatusCode() call that acquires the lock after this point sees _isFrozen = true
             // and throws rather than mutating the underlying dictionary after the snapshot was taken.
             _isFrozen = true;
 
+            _frozenAllowedMetadataKeys = allowedMetadataSnapshot;
             _frozenTitleOverrides = titleSnapshot;
             _frozenStatusCodeMap = statusSnapshot;
             return statusSnapshot;
-        }
-        finally
-        {
-            Monitor.Exit(_freezeLock);
         }
     }
 
@@ -444,14 +513,9 @@ public sealed class ResultHttpOptions
 
         // Pre-freeze path: must acquire the lock because ConfigureTitleOverride() may be writing
         // to _titleOverrides concurrently (e.g., during ASP.NET Core startup parallel initialization).
-        Monitor.Enter(_freezeLock);
-        try
+        lock (_freezeLock)
         {
             return _titleOverrides.TryGetValue(type, out var overrideTitle) ? overrideTitle : null;
-        }
-        finally
-        {
-            Monitor.Exit(_freezeLock);
         }
     }
 
@@ -466,10 +530,75 @@ public sealed class ResultHttpOptions
     /// Gets a value indicating whether the options have already been frozen (i.e., first request was processed).
     /// </summary>
     /// <remarks>
-    /// This property reflects internal lifecycle state. It is <c>internal</c> to avoid
+    /// Reflects internal lifecycle state and remains <c>internal</c> to avoid
     /// consumers depending on the freeze timing as part of the public contract.
     /// </remarks>
     internal bool IsFrozen => _isFrozen;
+
+    internal bool ShouldIncludeMetadataKey(string key)
+    {
+        if (string.IsNullOrWhiteSpace(key) || IsSensitiveMetadataKey(key))
+        {
+            return false;
+        }
+
+        if (_includeMetadata)
+        {
+            return true;
+        }
+
+        var frozenSet = _frozenAllowedMetadataKeys;
+        if (frozenSet is not null)
+        {
+            return frozenSet.Contains(key);
+        }
+
+        lock (_freezeLock)
+        {
+            return _allowedMetadataKeys.Contains(key);
+        }
+    }
+
+    internal static bool IsSensitiveMetadataKey(string key)
+    {
+        return key.Contains("password", StringComparison.OrdinalIgnoreCase)
+            || key.Contains("passwd", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(key, "pwd", StringComparison.OrdinalIgnoreCase)
+            || key.Contains("secret", StringComparison.OrdinalIgnoreCase)
+            || key.Contains("token", StringComparison.OrdinalIgnoreCase)
+            || key.Contains("apikey", StringComparison.OrdinalIgnoreCase)
+            || key.Contains("api_key", StringComparison.OrdinalIgnoreCase)
+            || key.Contains("api-key", StringComparison.OrdinalIgnoreCase)
+            || key.Contains("authorization", StringComparison.OrdinalIgnoreCase)
+            || key.Contains("connectionstring", StringComparison.OrdinalIgnoreCase)
+            || key.Contains("connection_string", StringComparison.OrdinalIgnoreCase)
+            || key.Contains("credential", StringComparison.OrdinalIgnoreCase)
+            || key.Contains("privatekey", StringComparison.OrdinalIgnoreCase)
+            || key.Contains("private_key", StringComparison.OrdinalIgnoreCase);
+    }
+
+    internal static bool IsSafeCorrelationId(string? value)
+    {
+        if (string.IsNullOrEmpty(value) || value.Length > 128)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < value.Length; i++)
+        {
+            char c = value[i];
+            bool ok = (c >= 'A' && c <= 'Z')
+                || (c >= 'a' && c <= 'z')
+                || (c >= '0' && c <= '9')
+                || c is '.' or '_' or ':' or '-';
+            if (!ok)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
 
     /// <summary>
     /// Throws <see cref="InvalidOperationException"/> if the options have been frozen (i.e., the first

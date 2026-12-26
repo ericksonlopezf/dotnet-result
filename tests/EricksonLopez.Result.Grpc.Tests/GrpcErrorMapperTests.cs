@@ -16,6 +16,7 @@ public sealed class GrpcErrorMapperTests
     [InlineData(ErrorType.Unauthorized, StatusCode.Unauthenticated)]
     [InlineData(ErrorType.Forbidden, StatusCode.PermissionDenied)]
     [InlineData(ErrorType.Unavailable, StatusCode.Unavailable)]
+    [InlineData(ErrorType.Domain, StatusCode.FailedPrecondition)]
     [InlineData(ErrorType.Infrastructure, StatusCode.DataLoss)]
     [InlineData(ErrorType.Unexpected, StatusCode.Internal)]
     [InlineData(ErrorType.Failure, StatusCode.Internal)]
@@ -143,7 +144,81 @@ public sealed class GrpcErrorMapperTests
         Assert.Equal("Test.Code", roundTripped.Code);
         Assert.Equal("Test desc", roundTripped.Description);
         Assert.Equal(ErrorType.Conflict, roundTripped.Type);
+        Assert.Equal("trace-xyz-123", roundTripped.TraceId);
+        Assert.Equal("corr-abc-456", roundTripped.CorrelationId);
         Assert.Equal("trace-xyz-123", roundTripped.Metadata?["traceId"]);
         Assert.Equal("value1", roundTripped.Metadata?["valid_key-1"]);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void ToError_WhenStatusDetailIsEmptyOrWhitespace_UsesDefaultDescriptionInsteadOfThrowing(string emptyDetail)
+    {
+        var trailers = new Metadata
+        {
+            { "trace-id", "trace-from-standard-header" }
+        };
+        var rpcException = new RpcException(new Status(StatusCode.Internal, emptyDetail), trailers);
+
+        var error = rpcException.ToError();
+
+        Assert.Equal("Internal", error.Code);
+        Assert.Equal("gRPC call failed.", error.Description);
+        Assert.Equal(ErrorType.Unexpected, error.Type);
+        Assert.Equal("trace-from-standard-header", error.TraceId);
+    }
+
+    [Fact]
+    public void ToRpcException_And_ToError_SanitizesUnicodeCrlfBinKeys_RedactsSecrets_AndPreservesBinarySafeRoundTrip()
+    {
+        var error = Error.Create("Invalid.Order\r\nInjected: 1", "Description with Unicode ñ and\r\nCRLF")
+            .WithType(ErrorType.Domain)
+            .WithSeverity(ErrorSeverity.Warning)
+            .WithRetryability(ErrorRetryability.Permanent)
+            .WithTraceId("trace-\r\n-unicode-ñ")
+            .WithCorrelationId("corr-é-123")
+            .WithMetadata("customer_name", "José López\r\nx-injected: evil")
+            .WithMetadata("payload-bin", "must-be-dropped-from-text-trailers")
+            .WithMetadata("trailing_newline\n", "must-be-dropped")
+            .WithMetadata("api_key", "super-secret-token")
+            .Build();
+
+        var rpcEx = error.ToRpcException();
+        Assert.Equal(StatusCode.FailedPrecondition, rpcEx.StatusCode);
+        Assert.DoesNotContain("\r", rpcEx.Status.Detail);
+        Assert.DoesNotContain("\n", rpcEx.Status.Detail);
+        Assert.Null(rpcEx.Trailers.GetValue("error-meta-payload-bin"));
+        Assert.Null(rpcEx.Trailers.GetValue("error-meta-api_key"));
+
+        // Verify every emitted ASCII trailer value contains strictly printable ASCII 0x20..0x7E
+        foreach (var entry in rpcEx.Trailers)
+        {
+            Assert.False(entry.IsBinary);
+            foreach (char c in entry.Value)
+            {
+                Assert.InRange((int)c, 0x20, 0x7E);
+            }
+        }
+
+        // Also attach a real binary trailer and whitespace error-code test to prove ToError never crashes
+        rpcEx.Trailers.Add("custom-payload-bin", new byte[] { 1, 2, 3, 4 });
+
+        var roundTripped = rpcEx.ToError();
+        Assert.Equal("Invalid.Order\r\nInjected: 1", roundTripped.Code);
+        Assert.Equal(ErrorType.Domain, roundTripped.Type);
+        Assert.Equal(ErrorSeverity.Warning, roundTripped.Severity);
+        Assert.Equal(ErrorRetryability.Permanent, roundTripped.Retryability);
+        Assert.Equal("trace-\r\n-unicode-ñ", roundTripped.TraceId);
+        Assert.Equal("corr-é-123", roundTripped.CorrelationId);
+        Assert.Equal("José López\r\nx-injected: evil", roundTripped.Metadata["customer_name"]);
+
+        var whitespaceCodeEx = new RpcException(
+            new Status(StatusCode.DeadlineExceeded, "Timed out"),
+            new Metadata { { "error-code", "   " } });
+        var timeoutErr = whitespaceCodeEx.ToError();
+        Assert.Equal("DeadlineExceeded", timeoutErr.Code);
+        Assert.Equal(ErrorType.Unavailable, timeoutErr.Type);
+        Assert.Equal(ErrorRetryability.Transient, timeoutErr.Retryability);
     }
 }

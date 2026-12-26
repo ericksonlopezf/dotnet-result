@@ -19,21 +19,21 @@ We created `EricksonLopez.Result.Grpc`:
      - `Unauthorized` $\rightarrow$ `StatusCode.Unauthenticated`
      - `Forbidden` $\rightarrow$ `StatusCode.PermissionDenied`
      - `Unavailable` $\rightarrow$ `StatusCode.Unavailable`
+     - `Domain` $\rightarrow$ `StatusCode.FailedPrecondition`
      - `Infrastructure` $\rightarrow$ `StatusCode.DataLoss`
-     - `Unexpected` / `Failure` $\rightarrow$ `StatusCode.Internal`
-   - Encodes domain `Error` attributes into standard metadata trailers (`error-code`, `error-type`, `error-severity`, `error-retryability`, and `error-meta-*`).
+     - `Unexpected` / `Failure` / `Custom` $\rightarrow$ `StatusCode.Internal`
+   - Encodes domain `Error` attributes into HTTP/2-safe ASCII metadata trailers (`error-code`, `error-type`, `error-severity`, `error-retryability`, `error-traceid`, `error-correlationid`, and non-sensitive `error-meta-*`, URI-escaping non-ASCII or control characters via `%u%` prefix and sanitizing CR/LF/NUL in `Status.Detail`).
    - Reverse reconstitutes `RpcException` instances into domain `Error` objects on client consumers (`rpcException.ToError()`).
 2. **Server Unary Interceptor (`ResultServerInterceptor`)**:
-   - Intercepts `UnaryServerHandler` invocations.
-   - Inspects response objects implementing `IResultOutcome`.
-   - If `outcome.IsFailure == true`, unwraps `outcome.Error` and throws `RpcException` populated with the appropriate status code and metadata trailers.
-   - Intercepts unhandled CLR exceptions, converting them to `StatusCode.Internal` without crashing the service pipeline while allowing `RpcException` and `OperationCanceledException` to pass through transparently.
+   - Intercepts `UnaryServerHandler` invocations (`where TRequest : class where TResponse : class`).
+   - Inspects response objects implementing `IResultOutcome`, rejecting `IsUninitialized` (`StatusCode.Internal`) and unwrapping `IsFailure` into `RpcException` with canonical status codes and sanitized trailers.
+   - Intercepts unhandled non-fatal CLR exceptions, converting them to `StatusCode.Internal` with an opaque default detail message (unless `includeExceptionDetails: true` is opted in) while allowing `RpcException`, `OperationCanceledException`, and fatal CLR exceptions to pass through transparently.
 3. **Client Call Extensions (`GrpcResultExtensions`)**:
    - `ToResultAsync<T>(this AsyncUnaryCall<T>)` and `ToResultAsync<T>(this Task<T>)`: Safely awaits remote gRPC calls, wrapping successful responses in `Result<T>.Success(response)` and mapping caught `RpcException` instances to `Result<T>.Failure(rpcException.ToError())`.
 
 ## Consequences
 ### Positive
-- Seamless, reflection-free bridging of domain `Error` instances across gRPC protocol boundaries.
+- Reflection-free bridging of domain `Error` instances across gRPC protocol boundaries.
 - Clean server handler signatures without boilerplate error mapping.
 - Preserves complete diagnostic telemetry across network hops via trailers.
 

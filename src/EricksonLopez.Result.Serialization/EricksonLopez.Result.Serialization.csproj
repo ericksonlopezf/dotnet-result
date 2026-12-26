@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Copyright © Erickson Lopez. MIT License. -->
   <PropertyGroup>
-    <TargetFrameworks>net8.0;net9.0;net10.0</TargetFrameworks>
-    <LangVersion>latest</LangVersion>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>14.0</LangVersion>
     <AssemblyName>EricksonLopez.Result.Serialization</AssemblyName>
     <RootNamespace>EricksonLopez.Result.Serialization</RootNamespace>
     <IsPackable>true</IsPackable>
@@ -16,19 +16,28 @@
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageTags>$(CommonPackageTags);result;serialization;json;system-text-json;json-converter</PackageTags>
     <Nullable>enable</Nullable>
-    <!-- NOTE: This package uses reflection (MakeGenericType, Activator.CreateInstance) in ResultJsonConverterFactory.CreateConverter.
-         It is NOT NativeAOT or Trimming compatible. Do NOT add IsAotCompatible=true here.
-         For NativeAOT, use a custom JsonSerializerContext with source generation instead. -->
-    <IsAotCompatible>false</IsAotCompatible>
-    <EnableTrimAnalyzer>false</EnableTrimAnalyzer>
+    <IsAotCompatible>true</IsAotCompatible>
+    <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
+
 
   <ItemGroup>
     <ProjectReference Include="..\EricksonLopez.Result\EricksonLopez.Result.csproj" />
     <ProjectReference Include="..\EricksonLopez.Result.Serialization.Generators\EricksonLopez.Result.Serialization.Generators.csproj"
                       OutputItemType="Analyzer"
-                      ReferenceOutputAssembly="false" />
+                      ReferenceOutputAssembly="false"
+                      PrivateAssets="all"
+                      GlobalPropertiesToRemove="PublishAot;IsAotCompatible;PublishTrimmed;EnableTrimAnalyzer;TargetFramework;RuntimeIdentifier;SelfContained" />
   </ItemGroup>
+
+  <Target Name="_PackBundledGenerators" BeforeTargets="_GetPackageFiles">
+    <ItemGroup>
+      <None Include="..\EricksonLopez.Result.Serialization.Generators\bin\$(Configuration)\netstandard2.0\EricksonLopez.Result.Serialization.Generators.dll"
+            Pack="true"
+            PackagePath="analyzers/dotnet/cs"
+            Visible="false" />
+    </ItemGroup>
+  </Target>
 </Project>
 

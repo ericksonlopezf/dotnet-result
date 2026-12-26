@@ -43,13 +43,15 @@ result.Ensure(val => val < limit, error);
 
 **Decompiled C# Compiler Output for Conventional Lambda:**
 ```csharp
-class <>c__DisplayClass0_0
+var display = new DisplayClass0(); // 🚨 Heap Allocation!
+display.limit = 100;
+result.Ensure(new Func<int, bool>(display.Predicate), error);
+
+sealed class DisplayClass0
 {
     public int limit;
+    public bool Predicate(int val) => val < limit;
 }
-var display = new <>c__DisplayClass0_0(); // 🚨 Heap Allocation!
-display.limit = 100;
-result.Ensure(new Func<int, bool>(display.<Method>b__0), error);
 ```
 
 ### `TState` Closure-Free Pipeline
@@ -100,20 +102,17 @@ public static Result Combine(params ReadOnlySpan<Result> results)
 
 ---
 
-## 4. Lazy `TraceId` Stringification
+## 4. Ambient `TraceId` Capture
 
-Every `Error` instance captures the ambient OpenTelemetry trace ID when created within an active `Activity`.
+Every `Error` instance captures the ambient OpenTelemetry trace ID when created within an active `Activity`, unless constructed via `Error.Sentinel(...)` or `Error.None` (which skip ambient trace capture).
 
-Standard implementations call `Activity.Current.TraceId.ToString()` immediately, allocating a 32-character `string` on the heap even if the `TraceId` is never inspected.
-
-`EricksonLopez.Result` stores the raw 16-byte `ActivityTraceId` struct on the stack/class layout and materializes the 32-character string lazily:
+When `Activity.Current` is non-null, `Error` materializes the 32-character W3C hex string eagerly (`act.TraceId.ToHexString()`); when no `Activity` is active or when using `Error.Sentinel(...)`, `_traceId` remains `null` with zero string allocation:
 
 ```csharp
-private readonly ActivityTraceId? _traceIdValue; // 16-byte struct (128-bit trace ID)
-private readonly string? _traceIdOverride;
+private readonly string? _traceId;
 
-// String stringified ONLY when accessed
-public string? TraceId => _traceIdOverride ?? (_traceIdValue.HasValue ? _traceIdValue.Value.ToString() : null);
+// Captured eagerly when Activity.Current is active; null when inactive or using Error.Sentinel(...)
+public string? TraceId => _traceId;
 ```
 
-This saves **32 string bytes + heap header overhead** for every domain error created in traced applications!
+Using `Error.Sentinel(...)` for `static readonly Error` definitions ensures zero trace-string allocation and prevents cross-request `TraceId` leakage!

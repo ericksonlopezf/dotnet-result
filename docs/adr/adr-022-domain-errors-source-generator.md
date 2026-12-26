@@ -11,9 +11,9 @@ Defining domain error factory methods manually in large domain models is repetit
 
 ## Decision
 We implemented an incremental Roslyn source generator in `EricksonLopez.Result.DomainErrors.Generators`:
-1. It monitors `AdditionalFiles` matching `*.errors.json`.
-2. It parses schema files with zero third-party dependencies using a dedicated, high-efficiency JSON parser (`DomainErrorJsonParser`).
-3. It emits compile-time `public static partial class` definitions with parameterized factory methods constructing immutable `Error` instances via `Error.Create(...)`.
+1. It monitors `AdditionalFiles` matching both `*.errors.json` and `*.domainerrors.json`.
+2. It parses schema files with zero third-party dependencies using a strict RFC 8259 recursive-descent JSON parser (`DomainErrorJsonParser`, enforcing `MaxDepth = 32` and `MaxJsonLength = 1 MiB`) and emits diagnostics `RESULT_DOM_001` (invalid identifier, parameter type whitelist violation, or malformed format placeholder), `RESULT_DOM_002` (duplicate factory method), `RESULT_DOM_003` (malformed/oversized JSON), and `RESULT_DOM_004` (unrecognized `type`, `severity`, or `retryability` token).
+3. It emits compile-time `public static partial class` definitions with C#-keyword-safe parameterized factory methods constructing immutable `Error` instances via `Error.Create(...)`, using pure value-equatable record models (`DomainErrorClassModel`, `DomainErrorModel`, `DomainErrorParameterModel`) for zero-retention incremental IDE caching.
 4. It fully integrates with Native AOT, generates zero runtime overhead, and supports localization keys via `DescriptionKey`.
 
 ## Consequences

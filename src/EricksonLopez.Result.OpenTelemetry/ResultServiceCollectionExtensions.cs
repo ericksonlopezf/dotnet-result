@@ -1,8 +1,8 @@
 // Copyright © Erickson Lopez. MIT License.
 using System;
 using System.Diagnostics.Metrics;
-using EricksonLopez.Result;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace EricksonLopez.Result.OpenTelemetry;
 
@@ -12,35 +12,36 @@ namespace EricksonLopez.Result.OpenTelemetry;
 public static class ResultServiceCollectionExtensions
 {
     /// <summary>
-    /// Adds <see cref="ResultMetrics"/> as a singleton to the service collection, integrating it with the
-    /// application's <see cref="IMeterFactory"/>.
+    /// Adds <see cref="ResultMetrics"/> as a singleton to the service collection using <c>TryAddSingleton</c>,
+    /// integrating it with the application's <see cref="IMeterFactory"/> and default cardinality cap
+    /// (<see cref="ResultMetrics.DefaultMaxDistinctErrorCodes"/>).
     /// </summary>
     /// <param name="services">The service collection.</param>
-    /// <returns>The original service collection for chaining.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="services"/> is <see langword="null"/></exception>
-    /// <remarks>
-    /// The <see cref="Meter"/> is created via <see cref="IMeterFactory"/> and is disposed automatically
-    /// when the host disposes the DI container. <see cref="ResultMetrics.Dispose"/> is a no-op for the
-    /// meter itself when registered this way (<c>ownsMeter: false</c>). Do NOT also call the static
-    /// <see cref="ResultMetrics.StaticTrackSuccess"/> / <see cref="ResultMetrics.StaticTrackFailure"/>
-    /// methods in the same application — that would cause double-counting via two separate meters.
-    /// </remarks>
+    /// <returns>The original <see cref="IServiceCollection"/> for chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="services"/> is <see langword="null"/>.</exception>
     public static IServiceCollection AddResultMetrics(this IServiceCollection services)
+        => AddResultMetrics(services, ResultMetrics.DefaultMaxDistinctErrorCodes);
+
+    /// <summary>
+    /// Adds <see cref="ResultMetrics"/> as a singleton to the service collection using <c>TryAddSingleton</c>
+    /// with a configurable distinct error code cap.
+    /// </summary>
+    /// <param name="services">The service collection.</param>
+    /// <param name="maxDistinctErrorCodes">Maximum distinct error codes and operation names tracked before collapsing to <see cref="ResultMetrics.OverflowTagValue"/>. Must be greater than zero.</param>
+    /// <returns>The original <see cref="IServiceCollection"/> for chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="services"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxDistinctErrorCodes"/> is less than or equal to zero.</exception>
+    public static IServiceCollection AddResultMetrics(this IServiceCollection services, int maxDistinctErrorCodes)
     {
         ArgumentNullException.ThrowIfNull(services);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxDistinctErrorCodes);
 
-        services.AddSingleton(sp =>
+        services.TryAddSingleton(sp =>
         {
             var meterFactory = sp.GetRequiredService<IMeterFactory>();
-            // IMeterFactory creates and owns the meter. Passing ownsMeter: false (explicit) ensures
-            // ResultMetrics.Dispose() does NOT dispose the meter — the factory disposes it when
-            // the DI container is torn down (e.g., on application shutdown).
             var meter = meterFactory.Create(ResultMetrics.MeterName, ResultMetrics.AssemblyVersion);
-            return new ResultMetrics(meter, ownsMeter: false);
+            return new ResultMetrics(meter, ownsMeter: false, maxDistinctErrorCodes: maxDistinctErrorCodes);
         });
         return services;
     }
 }
-
-
-

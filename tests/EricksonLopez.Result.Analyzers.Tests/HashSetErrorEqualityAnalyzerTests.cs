@@ -36,7 +36,7 @@ public class HashSetErrorEqualityAnalyzerTests
             "Pass ErrorEqualityComparer.Strict to compare all fields, or ErrorEqualityComparer.Default " +
             "if semantic deduplication is explicitly desired.",
             rule.Description.ToString());
-        Assert.Equal("https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/analyzers.md#RESULT007", rule.HelpLinkUri);
+        Assert.Equal("https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/analyzers.md#result007", rule.HelpLinkUri);
     }
 
     [Fact]
@@ -304,7 +304,7 @@ public class TestClass
     }
 
     [Fact]
-    public async Task RESULT007_TriggersOn_Linq_DistinctBy_WithoutComparer()
+    public async Task RESULT007_TriggersOn_Linq_DistinctBy_WithoutComparer_WhenKeyIsError()
     {
         const string source = @"
 
@@ -312,7 +312,7 @@ public class TestClass
 {
     public void Method(IEnumerable<Error> errors)
     {
-        var distinct = errors.DistinctBy(e => e.Code);
+        var distinct = errors.DistinctBy(e => e);
     }
 }";
         var diagnostics = await AnalyzerTestHelper.GetDiagnosticsAsync<HashSetErrorEqualityAnalyzer>(source);
@@ -321,7 +321,7 @@ public class TestClass
     }
 
     [Fact]
-    public async Task RESULT007_TriggersOn_Linq_DistinctBy_WithExplicitNullComparer()
+    public async Task RESULT007_TriggersOn_Linq_DistinctBy_WithExplicitNullComparer_WhenKeyIsError()
     {
         const string source = @"
 
@@ -329,7 +329,7 @@ public class TestClass
 {
     public void Method(IEnumerable<Error> errors)
     {
-        var distinct = errors.DistinctBy(e => e.Code, (IEqualityComparer<string>)null);
+        var distinct = errors.DistinctBy(e => e, (IEqualityComparer<Error>)null);
     }
 }";
         var diagnostics = await AnalyzerTestHelper.GetDiagnosticsAsync<HashSetErrorEqualityAnalyzer>(source);
@@ -338,7 +338,58 @@ public class TestClass
     }
 
     [Fact]
-    public async Task RESULT007_TriggersOn_Linq_GroupBy_WithoutComparer()
+    public async Task RESULT007_TriggersOn_Linq_GroupBy_WithoutComparer_WhenKeyIsError()
+    {
+        const string source = @"
+
+public class TestClass
+{
+    public void Method(IEnumerable<Error> errors)
+    {
+        var grouped = errors.GroupBy(e => e);
+    }
+}";
+        var diagnostics = await AnalyzerTestHelper.GetDiagnosticsAsync<HashSetErrorEqualityAnalyzer>(source);
+        var diag = Assert.Single(diagnostics, d => d.Id == "RESULT007");
+        Assert.Contains("'GroupBy<Error>'", diag.GetMessage());
+    }
+
+    [Fact]
+    public async Task RESULT007_TriggersOn_Linq_GroupBy_WithExplicitNullComparer_WhenKeyIsError()
+    {
+        const string source = @"
+
+public class TestClass
+{
+    public void Method(IEnumerable<Error> errors)
+    {
+        var grouped = errors.GroupBy(e => e, (IEqualityComparer<Error>)null);
+    }
+}";
+        var diagnostics = await AnalyzerTestHelper.GetDiagnosticsAsync<HashSetErrorEqualityAnalyzer>(source);
+        var diag = Assert.Single(diagnostics, d => d.Id == "RESULT007");
+        Assert.Contains("'GroupBy<Error>'", diag.GetMessage());
+    }
+
+    [Fact]
+    public async Task RESULT007_DoesNotTriggerOn_Linq_DistinctBy_WhenKeyIsNotError()
+    {
+        const string source = @"
+
+public class TestClass
+{
+    public void Method(IEnumerable<Error> errors)
+    {
+        var byCode = errors.DistinctBy(e => e.Code);
+        var byDesc = errors.DistinctBy(e => e.Description);
+    }
+}";
+        var diagnostics = await AnalyzerTestHelper.GetDiagnosticsAsync<HashSetErrorEqualityAnalyzer>(source);
+        Assert.Empty(diagnostics);
+    }
+
+    [Fact]
+    public async Task RESULT007_DoesNotTriggerOn_Linq_GroupBy_And_ToDictionary_WhenKeyIsNotError()
     {
         const string source = @"
 
@@ -347,15 +398,15 @@ public class TestClass
     public void Method(IEnumerable<Error> errors)
     {
         var grouped = errors.GroupBy(e => e.Code);
+        var dict = errors.ToDictionary(e => e.Code);
     }
 }";
         var diagnostics = await AnalyzerTestHelper.GetDiagnosticsAsync<HashSetErrorEqualityAnalyzer>(source);
-        var diag = Assert.Single(diagnostics, d => d.Id == "RESULT007");
-        Assert.Contains("'GroupBy<Error>'", diag.GetMessage());
+        Assert.Empty(diagnostics);
     }
 
     [Fact]
-    public async Task RESULT007_TriggersOn_Linq_GroupBy_WithExplicitNullComparer()
+    public async Task RESULT007_TriggersOn_Linq_ToDictionary_And_ToLookup_WhenKeyIsError()
     {
         const string source = @"
 
@@ -363,12 +414,12 @@ public class TestClass
 {
     public void Method(IEnumerable<Error> errors)
     {
-        var grouped = errors.GroupBy(e => e.Code, (IEqualityComparer<string>)null);
+        var dict = errors.ToDictionary(e => e, e => e.Code);
+        var lookup = errors.ToLookup(e => e);
     }
 }";
         var diagnostics = await AnalyzerTestHelper.GetDiagnosticsAsync<HashSetErrorEqualityAnalyzer>(source);
-        var diag = Assert.Single(diagnostics, d => d.Id == "RESULT007");
-        Assert.Contains("'GroupBy<Error>'", diag.GetMessage());
+        Assert.Equal(2, diagnostics.Count(d => d.Id == "RESULT007"));
     }
 
     [Fact]
@@ -430,7 +481,7 @@ public class TestClass
 {
     public void Method(IEnumerable<Error> errors)
     {
-        var distinct = errors.DistinctBy(e => e.Code, StringComparer.Ordinal);
+        var distinct = errors.DistinctBy(e => e, ErrorEqualityComparer.Strict);
     }
 }";
         var diagnostics = await AnalyzerTestHelper.GetDiagnosticsAsync<HashSetErrorEqualityAnalyzer>(source);
@@ -446,7 +497,7 @@ public class TestClass
 {
     public void Method(IEnumerable<Error> errors)
     {
-        var grouped = errors.GroupBy(e => e.Code, StringComparer.Ordinal);
+        var grouped = errors.GroupBy(e => e, ErrorEqualityComparer.Strict);
     }
 }";
         var diagnostics = await AnalyzerTestHelper.GetDiagnosticsAsync<HashSetErrorEqualityAnalyzer>(source);
@@ -523,6 +574,47 @@ public class TestClass
 }";
         var diagnostics = await AnalyzerTestHelper.GetDiagnosticsAsync<HashSetErrorEqualityAnalyzer>(source);
         Assert.Empty(diagnostics);
+    }
+
+    [Fact]
+    public async Task RESULT007_TriggersOn_Except_Intersect_Union_And_ByVariants_WithErrorType()
+    {
+        const string source = @"
+public class TestClass
+{
+    public void Method(IEnumerable<Error> errors, IEnumerable<Error> other)
+    {
+        _ = errors.Except(other);
+        _ = errors.Intersect(other);
+        _ = errors.Union(other);
+        _ = errors.ExceptBy(other, e => e);
+        _ = errors.IntersectBy(other, e => e);
+        _ = errors.UnionBy(other, e => e);
+    }
+}";
+        var diagnostics = await AnalyzerTestHelper.GetDiagnosticsAsync<HashSetErrorEqualityAnalyzer>(source);
+        Assert.Equal(6, diagnostics.Count(d => d.Id == "RESULT007"));
+    }
+
+    [Fact]
+    public async Task RESULT007_Handles_TwoTypeArg_ToDictionary_Over_KeyValuePairs_And_ImmutableHashSet()
+    {
+        const string source = @"
+using System.Collections.Immutable;
+
+public class TestClass
+{
+    public void Method(
+        IEnumerable<KeyValuePair<Error, string>> errorKeyPairs,
+        IEnumerable<KeyValuePair<string, Error>> errorValuePairs)
+    {
+        _ = errorKeyPairs.ToDictionary();   // TKey = Error -> WARN
+        _ = errorValuePairs.ToDictionary(); // TKey = string -> NO WARN
+        _ = ImmutableHashSet.Create<Error>(); // WARN
+    }
+}";
+        var diagnostics = await AnalyzerTestHelper.GetDiagnosticsAsync<HashSetErrorEqualityAnalyzer>(source);
+        Assert.Equal(2, diagnostics.Count(d => d.Id == "RESULT007"));
     }
 }
 

@@ -8,13 +8,12 @@ const {
   MAX_REPORT_AGE_DAYS
 } = require('./verify-mutation-gate');
 
-console.log('Running tests for verify-mutation-gate.js...\n');
+console.log('Running tests for verify-mutation-gate.js (4 Invariant Conditions)...\n');
 
 const describe = (name, fn) => fn();
 const it = (name, fn) => fn();
-const test = it;
 
-describe('verify-mutation-gate', () => {
+describe('verify-mutation-gate unit tests', () => {
   // Test 1: loadThresholds from stryker-config.json
   it('loadThresholds loads correct values from stryker-config.json', () => {
     const thresholds = loadThresholds();
@@ -63,256 +62,298 @@ describe('verify-mutation-gate', () => {
   });
 });
 
-// Test 4: verifyMutationGate with mock direct target SHA (Reusing valid evidence)
 (async () => {
-  const mockContext = {
-    repo: { owner: 'ericksonlopezf', repo: 'dotnet-result' },
-    sha: 'abc1234567890'
-  };
+  // Test 4: verifyMutationGate with valid fresh evidence on main
+  {
+    const mockContext = {
+      repo: { owner: 'ericksonlopezf', repo: 'dotnet-shared-kernel' },
+      sha: 'fresh1234567890'
+    };
 
-  const freshDate = new Date().toISOString();
+    const freshDate = new Date().toISOString();
 
-  const mockGithub = {
-    rest: {
-      repos: {
-        listCommits: async () => ({
-          data: [{ sha: 'abc1234567890' }]
-        }),
-        getCombinedStatusForRef: async ({ ref }) => {
-          if (ref === 'abc1234567890') {
-            return {
-              data: {
-                statuses: [
-                  {
-                    context: 'mutation-testing/stryker',
-                    state: 'success',
-                    description: 'Score: 100.0% (18/18 packages >= 95%) - ✅ HIGH',
-                    updated_at: freshDate,
-                    target_url: 'https://github.com/ericksonlopezf/dotnet-result/actions/runs/12345'
-                  }
-                ]
-              }
-            };
-          }
-          return { data: { statuses: [] } };
-        }
-      }
-    }
-  };
-
-  const outputs = {};
-  const mockCore = {
-    setOutput: (k, v) => { outputs[k] = v; }
-  };
-
-  const res = await verifyMutationGate({ github: mockGithub, context: mockContext, core: mockCore });
-  assert.strictEqual(res.needsStryker, false, 'Should not need Stryker execution when valid 100% evidence exists');
-  assert.strictEqual(res.canProceed, true, 'Should allow publication without re-running Stryker');
-  assert.strictEqual(outputs.needs_stryker, 'false');
-  assert.strictEqual(outputs.can_proceed, 'true');
-  console.log('✅ Test 4 Passed: verifyMutationGate reuses valid fresh Stryker evidence on main');
-})();
-
-// Test 5: verifyMutationGate with score below break threshold (triggers conditional execution)
-(async () => {
-  const mockContext = {
-    repo: { owner: 'ericksonlopezf', repo: 'dotnet-result' },
-    sha: 'fail1234567890'
-  };
-
-  const freshDate = new Date().toISOString();
-
-  const mockGithub = {
-    rest: {
-      repos: {
-        listCommits: async () => ({
-          data: [{ sha: 'fail1234567890' }]
-        }),
-        getCombinedStatusForRef: async () => {
-          return {
-            data: {
-              statuses: [
-                {
-                  context: 'mutation-testing/stryker',
-                  state: 'failure',
-                  description: 'Score: 80.0% (14/18 packages >= 95%) - ❌ FAILED',
-                  updated_at: freshDate,
-                  target_url: 'https://github.com/ericksonlopezf/dotnet-result/actions/runs/12346'
+    const mockGithub = {
+      rest: {
+        repos: {
+          listCommits: async () => ({
+            data: [{ sha: 'fresh1234567890' }]
+          }),
+          getCombinedStatusForRef: async ({ ref }) => {
+            if (ref === 'fresh1234567890') {
+              return {
+                data: {
+                  statuses: [
+                    {
+                      context: 'mutation-testing/stryker',
+                      state: 'success',
+                      description: 'Score: 100.0% (8/8 packages >= 95%) - ✅ HIGH',
+                      updated_at: freshDate,
+                      target_url: 'https://github.com/ericksonlopezf/dotnet-shared-kernel/actions/runs/12345'
+                    }
+                  ]
                 }
-              ]
+              };
             }
-          };
-        }
-      }
-    }
-  };
-
-  const outputs = {};
-  const mockCore = {
-    setOutput: (k, v) => { outputs[k] = v; }
-  };
-
-  const res = await verifyMutationGate({ github: mockGithub, context: mockContext, core: mockCore });
-  assert.strictEqual(res.needsStryker, true, 'Should trigger Stryker when previous run failed');
-  assert.strictEqual(res.canProceed, false);
-  assert.strictEqual(outputs.needs_stryker, 'true');
-  assert.strictEqual(outputs.can_proceed, 'false');
-  console.log('✅ Test 5 Passed: verifyMutationGate triggers conditional run when previous score was sub-break');
-})();
-
-// Test 6: verifyMutationGate with score 95.0% (WARNING threshold - release allowed)
-(async () => {
-  const mockContext = {
-    repo: { owner: 'ericksonlopezf', repo: 'dotnet-result' },
-    sha: 'warn1234567890'
-  };
-
-  const freshDate = new Date().toISOString();
-
-  const mockGithub = {
-    rest: {
-      repos: {
-        listCommits: async () => ({
-          data: [{ sha: 'warn1234567890' }]
-        }),
-        getCombinedStatusForRef: async ({ ref }) => {
-          if (ref === 'warn1234567890') {
-            return {
-              data: {
-                statuses: [
-                  {
-                    context: 'mutation-testing/stryker',
-                    state: 'success',
-                    description: 'Score: 95.0% (18/18 packages >= 95%) - 🟠 WARNING',
-                    updated_at: freshDate,
-                    target_url: 'https://github.com/ericksonlopezf/dotnet-result/actions/runs/12347'
-                  }
-                ]
-              }
-            };
+            return { data: { statuses: [] } };
           }
-          return { data: { statuses: [] } };
         }
       }
-    }
-  };
+    };
 
-  const outputs = {};
-  const mockCore = {
-    setOutput: (k, v) => { outputs[k] = v; }
-  };
+    const outputs = {};
+    const mockCore = {
+      setOutput: (k, v) => { outputs[k] = v; }
+    };
 
-  const res = await verifyMutationGate({ github: mockGithub, context: mockContext, core: mockCore });
-  assert.strictEqual(res.needsStryker, false, 'Should allow release for 95.0% WARNING score without re-running');
-  assert.strictEqual(res.canProceed, true);
-  console.log('✅ Test 6 Passed: verifyMutationGate allows release for 95.0% WARNING score');
-})();
+    const res = await verifyMutationGate({ github: mockGithub, context: mockContext, core: mockCore });
+    assert.strictEqual(res.needsStryker, false, 'Should not need Stryker when valid evidence exists');
+    assert.strictEqual(res.canProceed, true, 'Should allow publication without re-running Stryker');
+    assert.strictEqual(outputs.needs_stryker, 'false');
+    assert.strictEqual(outputs.can_proceed, 'true');
+    console.log('✅ Test 4 Passed: verifyMutationGate reuses valid fresh Stryker evidence on main');
+  }
 
-// Test 7: verifyMutationGate with expired report (> 7 days - triggers conditional execution)
-(async () => {
-  const mockContext = {
-    repo: { owner: 'ericksonlopezf', repo: 'dotnet-result' },
-    sha: 'exp1234567890'
-  };
+  // Test 5: Condition 1 - No prior run on main -> needs_stryker = true
+  {
+    const mockContext = {
+      repo: { owner: 'ericksonlopezf', repo: 'dotnet-shared-kernel' },
+      sha: 'notfound123'
+    };
 
-  // 10 days ago
-  const oldDate = new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString();
+    const mockGithub = {
+      rest: {
+        repos: {
+          listCommits: async () => ({ data: [] }),
+        },
+        actions: {
+          listWorkflowRuns: async () => ({ data: { workflow_runs: [] } })
+        }
+      }
+    };
 
-  const mockGithub = {
-    rest: {
-      repos: {
-        listCommits: async () => ({
-          data: [{ sha: 'exp1234567890' }]
-        }),
-        getCombinedStatusForRef: async () => {
-          return {
+    const outputs = {};
+    const mockCore = {
+      setOutput: (k, v) => { outputs[k] = v; }
+    };
+
+    const res = await verifyMutationGate({ github: mockGithub, context: mockContext, core: mockCore });
+    assert.strictEqual(res.needsStryker, true, 'Condition 1: Must trigger Stryker when no evidence is found');
+    assert.strictEqual(res.canProceed, false);
+    assert.strictEqual(outputs.needs_stryker, 'true');
+    assert.strictEqual(outputs.can_proceed, 'false');
+    console.log('✅ Test 5 Passed: Condition 1 (No Prior Run) triggers needs_stryker');
+  }
+
+  // Test 6: Condition 2 - Expired report (> 7 days TTL) -> needs_stryker = true
+  {
+    const mockContext = {
+      repo: { owner: 'ericksonlopezf', repo: 'dotnet-shared-kernel' },
+      sha: 'expired123'
+    };
+
+    // 26 days old (incident scenario)
+    const oldDate = new Date(Date.now() - 26 * 24 * 60 * 60 * 1000).toISOString();
+
+    const mockGithub = {
+      rest: {
+        repos: {
+          listCommits: async () => ({
+            data: [{ sha: 'expired123' }]
+          }),
+          getCombinedStatusForRef: async () => ({
             data: {
               statuses: [
                 {
                   context: 'mutation-testing/stryker',
                   state: 'success',
-                  description: 'Score: 100% - ✅ HIGH',
+                  description: 'Score: 100.0% - ✅ HIGH',
                   updated_at: oldDate,
-                  target_url: 'https://github.com/ericksonlopezf/dotnet-result/actions/runs/12349'
+                  target_url: 'https://github.com/ericksonlopezf/dotnet-shared-kernel/actions/runs/999'
                 }
               ]
             }
-          };
+          })
         }
       }
-    }
-  };
+    };
 
-  const outputs = {};
-  const mockCore = {
-    setOutput: (k, v) => { outputs[k] = v; }
-  };
+    const outputs = {};
+    const mockCore = {
+      setOutput: (k, v) => { outputs[k] = v; }
+    };
 
-  const res = await verifyMutationGate({ github: mockGithub, context: mockContext, core: mockCore });
-  assert.strictEqual(res.needsStryker, true, 'Should trigger Stryker when report is expired (> 7 days)');
-  assert.strictEqual(res.canProceed, false);
-  console.log('✅ Test 7 Passed: verifyMutationGate triggers conditional run for expired report (> 7 days)');
-})();
+    const res = await verifyMutationGate({ github: mockGithub, context: mockContext, core: mockCore });
+    assert.strictEqual(res.needsStryker, true, 'Condition 2: Expired report must trigger Stryker');
+    assert.strictEqual(res.canProceed, false);
+    assert.strictEqual(outputs.needs_stryker, 'true');
+    assert.strictEqual(outputs.can_proceed, 'false');
+    console.log('✅ Test 6 Passed: Condition 2 (TTL Expired) triggers needs_stryker');
+  }
 
-// Test 8: verifyMutationGate with code drift in src/ (triggers conditional execution)
-(async () => {
-  const mockContext = {
-    repo: { owner: 'ericksonlopezf', repo: 'dotnet-result' },
-    sha: 'newSha123456789'
-  };
+  // Test 7: Condition 3 - Production code drift in src/ -> needs_stryker = true
+  {
+    const mockContext = {
+      repo: { owner: 'ericksonlopezf', repo: 'dotnet-shared-kernel' },
+      sha: 'targetSha789'
+    };
 
-  const freshDate = new Date().toISOString();
+    const freshDate = new Date().toISOString();
 
-  const mockGithub = {
-    rest: {
-      repos: {
-        listCommits: async () => {
-          return {
-            data: [
-              { sha: 'newSha123456789' },
-              { sha: 'oldEvaluatedCommit123' }
-            ]
-          };
-        },
-        getCombinedStatusForRef: async ({ ref }) => {
-          if (ref === 'oldEvaluatedCommit123') {
-            return {
-              data: {
-                statuses: [
-                  {
-                    context: 'mutation-testing/stryker',
-                    state: 'success',
-                    description: 'Score: 100% - ✅ HIGH',
-                    updated_at: freshDate,
-                    target_url: 'https://github.com/ericksonlopezf/dotnet-result/actions/runs/12350'
-                  }
-                ]
-              }
-            };
-          }
-          return { data: { statuses: [] } };
-        },
-        compareCommits: async () => {
-          return {
+    const mockGithub = {
+      rest: {
+        repos: {
+          listCommits: async () => ({
+            data: [{ sha: 'baseSha123' }]
+          }),
+          getCombinedStatusForRef: async () => ({
+            data: {
+              statuses: [
+                {
+                  context: 'mutation-testing/stryker',
+                  state: 'success',
+                  description: 'Score: 100.0% - ✅ HIGH',
+                  updated_at: freshDate,
+                  target_url: 'https://github.com/ericksonlopezf/dotnet-shared-kernel/actions/runs/1000'
+                }
+              ]
+            }
+          }),
+          compareCommits: async () => ({
             data: {
               files: [
-                { filename: 'src/EricksonLopez.Result/Result.cs' },
+                { filename: 'src/EricksonLopez.SharedKernel/Domain/Entity.cs' },
                 { filename: 'README.md' }
               ]
             }
-          };
+          })
         }
       }
-    }
-  };
+    };
 
-  const outputs = {};
-  const mockCore = {
-    setOutput: (k, v) => { outputs[k] = v; }
-  };
+    const outputs = {};
+    const mockCore = {
+      setOutput: (k, v) => { outputs[k] = v; }
+    };
 
-  const res = await verifyMutationGate({ github: mockGithub, context: mockContext, core: mockCore });
-  assert.strictEqual(res.needsStryker, true, 'Should trigger Stryker when src/ code drift is detected');
-  assert.strictEqual(res.canProceed, false);
-  console.log('✅ Test 8 Passed: verifyMutationGate triggers conditional run when src/ was modified');
+    const res = await verifyMutationGate({ github: mockGithub, context: mockContext, core: mockCore });
+    assert.strictEqual(res.needsStryker, true, 'Condition 3: Code drift in src/ must trigger Stryker');
+    assert.strictEqual(res.canProceed, false);
+    assert.strictEqual(res.runAll, false, 'Condition 3 with fresh passing baseline must run incrementally');
+    assert.strictEqual(res.baseRef, 'baseSha123', 'Condition 3 must target evaluatedCommit as baseRef');
+    assert.strictEqual(outputs.needs_stryker, 'true');
+    assert.strictEqual(outputs.run_all, 'false');
+    assert.strictEqual(outputs.base_ref, 'baseSha123');
+    console.log('✅ Test 7 Passed: Condition 3 (Production Code Drift) triggers incremental needs_stryker');
+  }
+
+  // Test 8: Condition 4 - Prior run below break threshold (< 95%) -> needs_stryker = true
+  {
+    const mockContext = {
+      repo: { owner: 'ericksonlopezf', repo: 'dotnet-shared-kernel' },
+      sha: 'failedScore123'
+    };
+
+    const freshDate = new Date().toISOString();
+
+    const mockGithub = {
+      rest: {
+        repos: {
+          listCommits: async () => ({
+            data: [{ sha: 'failedScore123' }]
+          }),
+          getCombinedStatusForRef: async () => ({
+            data: {
+              statuses: [
+                {
+                  context: 'mutation-testing/stryker',
+                  state: 'failure',
+                  description: 'Score: 92.4% (< 95%) - ❌ FAILED',
+                  updated_at: freshDate,
+                  target_url: 'https://github.com/ericksonlopezf/dotnet-shared-kernel/actions/runs/1001'
+                }
+              ]
+            }
+          })
+        }
+      }
+    };
+
+    const outputs = {};
+    const mockCore = {
+      setOutput: (k, v) => { outputs[k] = v; }
+    };
+
+    const res = await verifyMutationGate({ github: mockGithub, context: mockContext, core: mockCore });
+    assert.strictEqual(res.needsStryker, true, 'Condition 4: Failed threshold must trigger Stryker');
+    assert.strictEqual(res.canProceed, false);
+    assert.strictEqual(outputs.needs_stryker, 'true');
+    console.log('✅ Test 8 Passed: Condition 4 (Score Regression / Gate Failure) triggers needs_stryker');
+  }
+
+  // Test 9: skip_mutation_gate emergency bypass
+  {
+    process.env.SKIP_MUTATION_GATE = 'true';
+    const mockContext = {
+      repo: { owner: 'ericksonlopezf', repo: 'dotnet-shared-kernel' },
+      sha: 'bypass123'
+    };
+
+    const outputs = {};
+    const mockCore = {
+      setOutput: (k, v) => { outputs[k] = v; }
+    };
+
+    const res = await verifyMutationGate({ github: {}, context: mockContext, core: mockCore });
+    assert.strictEqual(res.needsStryker, false);
+    assert.strictEqual(res.canProceed, true);
+    assert.strictEqual(res.bypassed, true);
+    delete process.env.SKIP_MUTATION_GATE;
+    console.log('✅ Test 9 Passed: skip_mutation_gate bypass functions correctly');
+  }
+
+  // Test 10: VersionPrefix-only bump in Directory.Build.props reuses fresh weekly baseline
+  {
+    const mockContext = {
+      repo: { owner: 'ericksonlopezf', repo: 'dotnet-domain-primitives' },
+      sha: 'releaseMergeSha400'
+    };
+    const freshDate = new Date().toISOString();
+    const mockGithub = {
+      rest: {
+        repos: {
+          listCommits: async () => ({ data: [{ sha: 'weeklyBaseline123' }] }),
+          getCombinedStatusForRef: async () => ({
+            data: {
+              statuses: [
+                {
+                  context: 'mutation-testing/stryker',
+                  state: 'success',
+                  description: 'Score: 100.00% (14/14 packages >= 95%) - ✅ HIGH',
+                  updated_at: freshDate,
+                  target_url: 'https://github.com/ericksonlopezf/dotnet-domain-primitives/actions/runs/2000'
+                }
+              ]
+            }
+          }),
+          compareCommits: async () => ({
+            data: {
+              files: [
+                { filename: '.release-please-manifest.json', patch: '@@ -1,3 +1,3 @@\n-  ".": "3.0.0"\n+  ".": "4.0.0"' },
+                { filename: 'Directory.Build.props', patch: '@@ -4,3 +4,3 @@\n-    <VersionPrefix>3.0.0</VersionPrefix>\n+    <VersionPrefix>4.0.0</VersionPrefix>' }
+              ]
+            }
+          })
+        }
+      }
+    };
+    const outputs = {};
+    const mockCore = { setOutput: (k, v) => { outputs[k] = v; } };
+    const res = await verifyMutationGate({ github: mockGithub, context: mockContext, core: mockCore });
+    assert.strictEqual(res.needsStryker, false, 'VersionPrefix-only Release Please bump must reuse fresh weekly baseline');
+    assert.strictEqual(res.canProceed, true);
+    assert.strictEqual(outputs.needs_stryker, 'false');
+    console.log('✅ Test 10 Passed: VersionPrefix-only Release Please diff reuses fresh weekly baseline');
+  }
+
+  console.log('\n🎉 ALL 10 QUALITY GATE TESTS PASSED!\n');
 })();

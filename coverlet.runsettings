@@ -4,7 +4,9 @@
     <DataCollectors>
       <DataCollector friendlyName="XPlat code coverage">
         <Configuration>
-          <Exclude>[*Tests*]*</Exclude>
+          <Format>cobertura,opencover</Format>
+          <Exclude>[*Tests*]*,[*]*JsonSerializerContext*</Exclude>
+          <ExcludeByFile>**/*.g.cs</ExcludeByFile>
         </Configuration>
       </DataCollector>
     </DataCollectors>

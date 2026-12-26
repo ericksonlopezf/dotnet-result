@@ -138,6 +138,25 @@ public class EntityFrameworkResultTests
         using var context = CreateContext(Guid.NewGuid().ToString());
         await Assert.ThrowsAsync<ArgumentNullException>(() => context.Items.FirstOrDefaultToResultAsync(null!, Error.Failure("A", "B")));
         await Assert.ThrowsAsync<ArgumentNullException>(() => context.Items.SingleOrDefaultToResultAsync(null!, Error.Failure("A", "B")));
+        await Assert.ThrowsAsync<ArgumentNullException>(() => context.Items.FirstOrDefaultToResultAsync(x => true, null!));
+        await Assert.ThrowsAsync<ArgumentNullException>(() => context.Items.SingleOrDefaultToResultAsync(x => true, null!));
+    }
+
+    [Fact]
+    public async Task SingleOrDefaultToResultAsync_OnDisposedDbContext_ReturnsUnexpectedInsteadOfMultipleEntitiesConflict()
+    {
+        var context = CreateContext(Guid.NewGuid().ToString());
+        var query = context.Items;
+        context.Dispose();
+
+        var result = await query.SingleOrDefaultToResultAsync(
+            x => x.Id == 1,
+            Error.NotFound("Item.NotFound", "Not found"));
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be(EntityFrameworkErrorCodes.Unexpected);
+        result.Error.Type.Should().Be(ErrorType.Unexpected);
+        result.Error.Description.Should().NotContain("Dispose");
     }
 
     [Fact]
@@ -148,6 +167,7 @@ public class EntityFrameworkResultTests
         resConcurrency.IsFailure.Should().BeTrue();
         resConcurrency.Error.Type.Should().Be(ErrorType.Conflict);
         resConcurrency.Error.Code.Should().Be(EntityFrameworkErrorCodes.ConcurrencyConflict);
+        resConcurrency.Error.Retryability.Should().Be(ErrorRetryability.Transient);
 
         using var updateCtx = new FaultyDbContext(new DbUpdateException("update error"));
         var resUpdate = await updateCtx.SaveChangesAsyncToResult();
@@ -170,6 +190,21 @@ public class EntityFrameworkResultTests
 
         using var canceledCtx = new FaultyDbContext(new OperationCanceledException());
         await Assert.ThrowsAsync<OperationCanceledException>(() => canceledCtx.SaveChangesAsyncToResult());
+
+        using var fatalCtx = new FaultyDbContext(new BadImageFormatException("fatal bad image"));
+        await Assert.ThrowsAsync<BadImageFormatException>(() => fatalCtx.SaveChangesAsyncToResult());
+
+        using var transientDbCtx = new FaultyDbContext(new DbUpdateException("transient", new TransientTestDbException()));
+        var resTransient = await transientDbCtx.SaveChangesAsyncToResult();
+        resTransient.IsFailure.Should().BeTrue();
+        resTransient.Error.Type.Should().Be(ErrorType.Unavailable);
+        resTransient.Error.Code.Should().Be(EntityFrameworkErrorCodes.TransientFailure);
+        resTransient.Error.Retryability.Should().Be(ErrorRetryability.Transient);
+    }
+
+    private sealed class TransientTestDbException : System.Data.Common.DbException
+    {
+        public override bool IsTransient => true;
     }
 
     [Fact]

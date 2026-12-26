@@ -73,7 +73,7 @@ public class ResultActivityAsyncExtensionsTests : IDisposable
 
         await result.TraceOutcome("Op1", activity, metrics);
 
-        Assert.Equal(ActivityStatusCode.Ok, activity.Status);
+        Assert.Equal(ActivityStatusCode.Unset, activity.Status);
         Assert.Equal("Op1", activity.GetTagItem("ericksonlopez.result.operation.name"));
         Assert.Equal("success", activity.GetTagItem("ericksonlopez.result.outcome"));
 
@@ -90,7 +90,7 @@ public class ResultActivityAsyncExtensionsTests : IDisposable
 
         await result.TraceOutcome("Op1", activity, metrics);
 
-        Assert.Equal(ActivityStatusCode.Ok, activity.Status);
+        Assert.Equal(ActivityStatusCode.Unset, activity.Status);
         Assert.Equal("Op1", activity.GetTagItem("ericksonlopez.result.operation.name"));
         Assert.Equal("success", activity.GetTagItem("ericksonlopez.result.outcome"));
 
@@ -108,7 +108,7 @@ public class ResultActivityAsyncExtensionsTests : IDisposable
         await result.TraceOutcome("Op2", activity, metrics);
 
         Assert.Equal(ActivityStatusCode.Error, activity.Status);
-        Assert.Equal("Desc", activity.StatusDescription);
+        Assert.Equal("F", activity.StatusDescription);
         Assert.Equal("failure", activity.GetTagItem("error.type"));
         Assert.Equal("F", activity.GetTagItem("ericksonlopez.result.error.code"));
         Assert.Equal("error", activity.GetTagItem("ericksonlopez.result.error.severity"));
@@ -129,7 +129,7 @@ public class ResultActivityAsyncExtensionsTests : IDisposable
         await result.TraceOutcome("Op2", activity, metrics);
 
         Assert.Equal(ActivityStatusCode.Error, activity.Status);
-        Assert.Equal("Desc", activity.StatusDescription);
+        Assert.Equal("F", activity.StatusDescription);
         Assert.Equal("failure", activity.GetTagItem("error.type"));
         Assert.Equal("F", activity.GetTagItem("ericksonlopez.result.error.code"));
         Assert.Equal("error", activity.GetTagItem("ericksonlopez.result.error.severity"));
@@ -176,7 +176,7 @@ public class ResultActivityAsyncExtensionsTests : IDisposable
 
         await result.TraceOnFailure("Op4", activity); // testing with null metrics
 
-        Assert.Equal(ActivityStatusCode.Error, activity.Status);
+        Assert.Equal(ActivityStatusCode.Unset, activity.Status);
         Assert.Equal("failure", activity.GetTagItem("ericksonlopez.result.outcome"));
         Assert.Empty(_measurements); // null metrics means no metrics
     }
@@ -189,7 +189,7 @@ public class ResultActivityAsyncExtensionsTests : IDisposable
 
         await result.TraceOnFailure("Op4", activity); // testing with null metrics
 
-        Assert.Equal(ActivityStatusCode.Error, activity.Status);
+        Assert.Equal(ActivityStatusCode.Unset, activity.Status);
         Assert.Equal("failure", activity.GetTagItem("ericksonlopez.result.outcome"));
         Assert.Empty(_measurements); // null metrics means no metrics
     }
@@ -226,7 +226,7 @@ public class ResultActivityAsyncExtensionsTests : IDisposable
 
         await result.TraceOnSuccess("Op6", activity);
 
-        Assert.Equal(ActivityStatusCode.Ok, activity.Status);
+        Assert.Equal(ActivityStatusCode.Unset, activity.Status);
         Assert.Equal("success", activity.GetTagItem("ericksonlopez.result.outcome"));
     }
 
@@ -238,7 +238,7 @@ public class ResultActivityAsyncExtensionsTests : IDisposable
 
         await result.TraceOnSuccess("Op6", activity);
 
-        Assert.Equal(ActivityStatusCode.Ok, activity.Status);
+        Assert.Equal(ActivityStatusCode.Unset, activity.Status);
         Assert.Equal("success", activity.GetTagItem("ericksonlopez.result.outcome"));
     }
 
@@ -251,7 +251,7 @@ public class ResultActivityAsyncExtensionsTests : IDisposable
 
         await result.TraceOutcome("Op7", activity, metrics);
 
-        Assert.Equal(ActivityStatusCode.Ok, activity.Status);
+        Assert.Equal(ActivityStatusCode.Unset, activity.Status);
         Assert.Equal("success", activity.GetTagItem("ericksonlopez.result.outcome"));
         var measurement = Assert.Single(_measurements);
         Assert.Contains(measurement.Tags.ToArray(), t => t.Key == "ericksonlopez.result.outcome" && (string)t.Value! == "success");
@@ -266,7 +266,7 @@ public class ResultActivityAsyncExtensionsTests : IDisposable
 
         await result.TraceOutcome("Op7", activity, metrics);
 
-        Assert.Equal(ActivityStatusCode.Ok, activity.Status);
+        Assert.Equal(ActivityStatusCode.Unset, activity.Status);
         Assert.Equal("success", activity.GetTagItem("ericksonlopez.result.outcome"));
         var measurement = Assert.Single(_measurements);
         Assert.Contains(measurement.Tags.ToArray(), t => t.Key == "ericksonlopez.result.outcome" && (string)t.Value! == "success");
@@ -281,7 +281,7 @@ public class ResultActivityAsyncExtensionsTests : IDisposable
 
         await result.TraceOutcome("Op8", activity, metrics);
 
-        Assert.Equal(ActivityStatusCode.Error, activity.Status);
+        Assert.Equal(ActivityStatusCode.Unset, activity.Status);
         Assert.Equal("conflict", activity.GetTagItem("error.type"));
         Assert.Equal("C", activity.GetTagItem("ericksonlopez.result.error.code"));
         var measurement = Assert.Single(_measurements);
@@ -297,7 +297,7 @@ public class ResultActivityAsyncExtensionsTests : IDisposable
 
         await result.TraceOutcome("Op8", activity, metrics);
 
-        Assert.Equal(ActivityStatusCode.Error, activity.Status);
+        Assert.Equal(ActivityStatusCode.Unset, activity.Status);
         Assert.Equal("conflict", activity.GetTagItem("error.type"));
         Assert.Equal("C", activity.GetTagItem("ericksonlopez.result.error.code"));
         var measurement = Assert.Single(_measurements);
@@ -378,7 +378,7 @@ public class ResultActivityAsyncExtensionsTests : IDisposable
 
         await result.TraceOnSuccess("Op12", activity);
 
-        Assert.Equal(ActivityStatusCode.Ok, activity.Status);
+        Assert.Equal(ActivityStatusCode.Unset, activity.Status);
         Assert.Equal("Op12", activity.GetTagItem("ericksonlopez.result.operation.name"));
         Assert.Equal("success", activity.GetTagItem("ericksonlopez.result.outcome"));
     }
@@ -391,7 +391,7 @@ public class ResultActivityAsyncExtensionsTests : IDisposable
 
         await result.TraceOnSuccess("Op12", activity);
 
-        Assert.Equal(ActivityStatusCode.Ok, activity.Status);
+        Assert.Equal(ActivityStatusCode.Unset, activity.Status);
         Assert.Equal("Op12", activity.GetTagItem("ericksonlopez.result.operation.name"));
         Assert.Equal("success", activity.GetTagItem("ericksonlopez.result.outcome"));
     }
@@ -527,7 +527,7 @@ public class ResultActivityAsyncExtensionsTests : IDisposable
 
         await result.TraceOutcome("Op1", activity, metrics);
 
-        Assert.Equal(ActivityStatusCode.Ok, activity.Status);
+        Assert.Equal(ActivityStatusCode.Unset, activity.Status);
         Assert.Equal("Op1", activity.GetTagItem("ericksonlopez.result.operation.name"));
         Assert.Equal("success", activity.GetTagItem("ericksonlopez.result.outcome"));
 
@@ -544,7 +544,7 @@ public class ResultActivityAsyncExtensionsTests : IDisposable
 
         await result.TraceOutcome("Op1", activity, metrics);
 
-        Assert.Equal(ActivityStatusCode.Ok, activity.Status);
+        Assert.Equal(ActivityStatusCode.Unset, activity.Status);
         Assert.Equal("Op1", activity.GetTagItem("ericksonlopez.result.operation.name"));
         Assert.Equal("success", activity.GetTagItem("ericksonlopez.result.outcome"));
 
@@ -562,7 +562,7 @@ public class ResultActivityAsyncExtensionsTests : IDisposable
         await result.TraceOutcome("Op2", activity, metrics);
 
         Assert.Equal(ActivityStatusCode.Error, activity.Status);
-        Assert.Equal("Desc", activity.StatusDescription);
+        Assert.Equal("F", activity.StatusDescription);
         Assert.Equal("failure", activity.GetTagItem("error.type"));
         Assert.Equal("F", activity.GetTagItem("ericksonlopez.result.error.code"));
         Assert.Equal("error", activity.GetTagItem("ericksonlopez.result.error.severity"));
@@ -583,7 +583,7 @@ public class ResultActivityAsyncExtensionsTests : IDisposable
         await result.TraceOutcome("Op2", activity, metrics);
 
         Assert.Equal(ActivityStatusCode.Error, activity.Status);
-        Assert.Equal("Desc", activity.StatusDescription);
+        Assert.Equal("F", activity.StatusDescription);
         Assert.Equal("failure", activity.GetTagItem("error.type"));
         Assert.Equal("F", activity.GetTagItem("ericksonlopez.result.error.code"));
         Assert.Equal("error", activity.GetTagItem("ericksonlopez.result.error.severity"));
@@ -630,7 +630,7 @@ public class ResultActivityAsyncExtensionsTests : IDisposable
 
         await result.TraceOnFailure("Op4", activity); // testing with null metrics
 
-        Assert.Equal(ActivityStatusCode.Error, activity.Status);
+        Assert.Equal(ActivityStatusCode.Unset, activity.Status);
         Assert.Equal("failure", activity.GetTagItem("ericksonlopez.result.outcome"));
         Assert.Empty(_measurements); // null metrics means no metrics
     }
@@ -643,7 +643,7 @@ public class ResultActivityAsyncExtensionsTests : IDisposable
 
         await result.TraceOnFailure("Op4", activity); // testing with null metrics
 
-        Assert.Equal(ActivityStatusCode.Error, activity.Status);
+        Assert.Equal(ActivityStatusCode.Unset, activity.Status);
         Assert.Equal("failure", activity.GetTagItem("ericksonlopez.result.outcome"));
         Assert.Empty(_measurements); // null metrics means no metrics
     }
@@ -680,7 +680,7 @@ public class ResultActivityAsyncExtensionsTests : IDisposable
 
         await result.TraceOnSuccess("Op6", activity);
 
-        Assert.Equal(ActivityStatusCode.Ok, activity.Status);
+        Assert.Equal(ActivityStatusCode.Unset, activity.Status);
         Assert.Equal("success", activity.GetTagItem("ericksonlopez.result.outcome"));
     }
 
@@ -692,7 +692,7 @@ public class ResultActivityAsyncExtensionsTests : IDisposable
 
         await result.TraceOnSuccess("Op6", activity);
 
-        Assert.Equal(ActivityStatusCode.Ok, activity.Status);
+        Assert.Equal(ActivityStatusCode.Unset, activity.Status);
         Assert.Equal("success", activity.GetTagItem("ericksonlopez.result.outcome"));
     }
 
@@ -705,7 +705,7 @@ public class ResultActivityAsyncExtensionsTests : IDisposable
 
         await result.TraceOutcome("Op7", activity, metrics);
 
-        Assert.Equal(ActivityStatusCode.Ok, activity.Status);
+        Assert.Equal(ActivityStatusCode.Unset, activity.Status);
         Assert.Equal("success", activity.GetTagItem("ericksonlopez.result.outcome"));
         var measurement = Assert.Single(_measurements);
         Assert.Contains(measurement.Tags.ToArray(), t => t.Key == "ericksonlopez.result.outcome" && (string)t.Value! == "success");
@@ -720,7 +720,7 @@ public class ResultActivityAsyncExtensionsTests : IDisposable
 
         await result.TraceOutcome("Op7", activity, metrics);
 
-        Assert.Equal(ActivityStatusCode.Ok, activity.Status);
+        Assert.Equal(ActivityStatusCode.Unset, activity.Status);
         Assert.Equal("success", activity.GetTagItem("ericksonlopez.result.outcome"));
         var measurement = Assert.Single(_measurements);
         Assert.Contains(measurement.Tags.ToArray(), t => t.Key == "ericksonlopez.result.outcome" && (string)t.Value! == "success");
@@ -735,7 +735,7 @@ public class ResultActivityAsyncExtensionsTests : IDisposable
 
         await result.TraceOutcome("Op8", activity, metrics);
 
-        Assert.Equal(ActivityStatusCode.Error, activity.Status);
+        Assert.Equal(ActivityStatusCode.Unset, activity.Status);
         Assert.Equal("conflict", activity.GetTagItem("error.type"));
         Assert.Equal("C", activity.GetTagItem("ericksonlopez.result.error.code"));
         var measurement = Assert.Single(_measurements);
@@ -751,7 +751,7 @@ public class ResultActivityAsyncExtensionsTests : IDisposable
 
         await result.TraceOutcome("Op8", activity, metrics);
 
-        Assert.Equal(ActivityStatusCode.Error, activity.Status);
+        Assert.Equal(ActivityStatusCode.Unset, activity.Status);
         Assert.Equal("conflict", activity.GetTagItem("error.type"));
         Assert.Equal("C", activity.GetTagItem("ericksonlopez.result.error.code"));
         var measurement = Assert.Single(_measurements);
@@ -832,7 +832,7 @@ public class ResultActivityAsyncExtensionsTests : IDisposable
 
         await result.TraceOnSuccess("Op12", activity);
 
-        Assert.Equal(ActivityStatusCode.Ok, activity.Status);
+        Assert.Equal(ActivityStatusCode.Unset, activity.Status);
         Assert.Equal("Op12", activity.GetTagItem("ericksonlopez.result.operation.name"));
         Assert.Equal("success", activity.GetTagItem("ericksonlopez.result.outcome"));
     }
@@ -845,7 +845,7 @@ public class ResultActivityAsyncExtensionsTests : IDisposable
 
         await result.TraceOnSuccess("Op12", activity);
 
-        Assert.Equal(ActivityStatusCode.Ok, activity.Status);
+        Assert.Equal(ActivityStatusCode.Unset, activity.Status);
         Assert.Equal("Op12", activity.GetTagItem("ericksonlopez.result.operation.name"));
         Assert.Equal("success", activity.GetTagItem("ericksonlopez.result.outcome"));
     }
@@ -1059,6 +1059,20 @@ public class ResultActivityAsyncExtensionsTests : IDisposable
         Assert.True(r10.IsFailure);
         Assert.True(r11.IsFailure);
         Assert.True(r12.IsFailure);
+    }
+
+    [Fact]
+    public void Task_AsyncExtensions_ThrowArgumentNullException_Eagerly_On_NullTask()
+    {
+        Task<Result> nullTask = null!;
+        Task<Result<int>> nullTaskT = null!;
+
+        Assert.Throws<ArgumentNullException>((Action)(() => { _ = nullTask.TraceOutcome("Op"); }));
+        Assert.Throws<ArgumentNullException>((Action)(() => { _ = nullTask.TraceOnFailure("Op"); }));
+        Assert.Throws<ArgumentNullException>((Action)(() => { _ = nullTask.TraceOnSuccess("Op"); }));
+        Assert.Throws<ArgumentNullException>((Action)(() => { _ = nullTaskT.TraceOutcome("Op"); }));
+        Assert.Throws<ArgumentNullException>((Action)(() => { _ = nullTaskT.TraceOnFailure("Op"); }));
+        Assert.Throws<ArgumentNullException>((Action)(() => { _ = nullTaskT.TraceOnSuccess("Op"); }));
     }
 }
 

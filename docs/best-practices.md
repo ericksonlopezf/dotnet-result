@@ -56,14 +56,20 @@ Always assign appropriate `ErrorType`, `ErrorSeverity`, and `ErrorRetryability` 
 public static class PaymentErrors
 {
     public static readonly Error InsufficientFunds =
-        Error.Conflict("Payment.InsufficientFunds", "Account balance is insufficient.")
-             .WithSeverity(ErrorSeverity.Warning)
-             .WithRetryability(ErrorRetryability.Permanent);
+        Error.Sentinel(
+            "Payment.InsufficientFunds",
+            "Account balance is insufficient.",
+            ErrorType.Conflict,
+            ErrorSeverity.Warning,
+            ErrorRetryability.Permanent);
 
     public static readonly Error GatewayTimeout =
-        Error.Unavailable("Payment.GatewayTimeout", "Payment gateway did not respond.")
-             .WithSeverity(ErrorSeverity.Error)
-             .WithRetryability(ErrorRetryability.Transient);
+        Error.Sentinel(
+            "Payment.GatewayTimeout",
+            "Payment gateway did not respond.",
+            ErrorType.Unavailable,
+            ErrorSeverity.Error,
+            ErrorRetryability.Transient);
 }
 ```
 

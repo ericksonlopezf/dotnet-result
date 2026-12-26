@@ -1,8 +1,6 @@
 // Copyright © Erickson Lopez. MIT License.
 using System;
 using System.Collections.Generic;
-using System.Diagnostics.CodeAnalysis;
-using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using EricksonLopez.Result;
@@ -13,36 +11,71 @@ namespace EricksonLopez.Result.Serialization;
 /// Represents an AOT-compliant <see cref="JsonConverter{T}"/> for <see cref="Error"/>.
 /// Uses manual property matching and switch-based enum parsing to avoid reflection in NativeAOT scenarios.
 /// </summary>
-/// <remarks>
-/// <para>
-/// <b>Metadata round-trip is partially lossy.</b>
-/// Values stored in <see cref="Error.Metadata"/> are serialized preserving native JSON types:
-/// numbers (<c>int</c>, <c>long</c>, <c>double</c>, etc.) are written as JSON numbers,
-/// booleans as JSON booleans, strings as JSON strings, and collections as JSON arrays.
-/// On deserialization, numbers are recovered as <c>long</c> or <c>double</c>, booleans as <c>bool</c>,
-/// and all other values (including <see cref="DateTime"/>, <see cref="Guid"/>, custom objects)
-/// are deserialized as <c>string</c>. The original CLR numeric type (e.g., <c>int</c> vs <c>long</c>) may differ.
-/// </para>
-/// <para>
-/// If you require type-faithful metadata round-tripping, store metadata as a typed DTO and use a separate
-/// property on your domain object rather than relying on <see cref="Error.Metadata"/>.
-/// </para>
-/// </remarks>
 public sealed class ErrorJsonConverter : JsonConverter<Error>
 {
-    /// <summary>Gets the maximum allowed recursion depth to prevent stack overflow denial-of-service.</summary>
+    /// <summary>Represents the maximum allowed recursion depth to prevent stack overflow denial-of-service.</summary>
     public const int MaxAllowedDepth = 32;
 
-    /// <inheritdoc/>
-    // Stryker disable all : Serialization boilerplate
-    public override Error Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
-        => ReadCore(ref reader, typeToConvert, options, 0);
+    /// <summary>Represents the maximum allowed element count per metadata collection or object to prevent breadth denial-of-service.</summary>
+    public const int MaxMetadataBreadth = 1024;
 
-    private static Error ReadCore(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options, int depth)
+    private readonly bool _strictEnums;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ErrorJsonConverter"/> class.
+    /// </summary>
+    public ErrorJsonConverter()
+        : this(strictEnums: false)
     {
-        if (depth > MaxAllowedDepth)
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ErrorJsonConverter"/> class with configurable enum validation strictness.
+    /// </summary>
+    /// <param name="strictEnums">
+    /// When <see langword="true"/>, unrecognized <c>type</c>, <c>severity</c>, or <c>retryability</c> strings throw <see cref="JsonException"/>
+    /// instead of falling back to defaults.
+    /// </param>
+    public ErrorJsonConverter(bool strictEnums)
+    {
+        _strictEnums = strictEnums;
+    }
+
+    /// <summary>
+    /// Reads and converts a JSON object into an <see cref="Error"/> instance within configured depth and breadth limits.
+    /// </summary>
+    /// <param name="reader">The UTF-8 JSON reader positioned at the start of the object.</param>
+    /// <param name="typeToConvert">The target type to convert.</param>
+    /// <param name="options">Serializer options controlling depth limits and formatting.</param>
+    /// <returns>The deserialized <see cref="Error"/> instance.</returns>
+    /// <exception cref="JsonException">The JSON payload is malformed, missing required fields, violates depth or breadth limits, or contains invalid enum values in strict mode.</exception>
+    public override Error Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        => ReadCore(ref reader, options, depth: 0, GetEffectiveMaxDepth(options));
+
+    internal static bool TryReadNextSignificantToken(ref Utf8JsonReader reader)
+    {
+        while (reader.Read())
         {
-            throw new JsonException($"Maximum Error nesting depth of {MaxAllowedDepth} exceeded.");
+            if (reader.TokenType != JsonTokenType.Comment)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static int GetEffectiveMaxDepth(JsonSerializerOptions? options)
+    {
+        int configured = options?.MaxDepth ?? 0;
+        return configured > 0 ? Math.Min(MaxAllowedDepth, configured) : MaxAllowedDepth;
+    }
+
+    private Error ReadCore(ref Utf8JsonReader reader, JsonSerializerOptions options, int depth, int maxDepth)
+    {
+        if (depth > maxDepth)
+        {
+            throw new JsonException($"Maximum Error nesting depth of {maxDepth} exceeded.");
         }
 
         if (reader.TokenType != JsonTokenType.StartObject)
@@ -61,58 +94,80 @@ public sealed class ErrorJsonConverter : JsonConverter<Error>
         List<Error>? innerErrors = null;
         Dictionary<string, object>? metadata = null;
 
+        bool closedObject = false;
         while (reader.Read())
         {
             if (reader.TokenType == JsonTokenType.EndObject)
             {
+                closedObject = true;
                 break;
+            }
+
+            if (reader.TokenType == JsonTokenType.Comment)
+            {
+                continue;
             }
 
             if (reader.TokenType == JsonTokenType.PropertyName)
             {
                 var propertyName = reader.GetString();
-                reader.Read();
+                if (!TryReadNextSignificantToken(ref reader))
+                {
+                    throw new JsonException($"Unexpected end of JSON while reading property '{propertyName}'.");
+                }
 
                 switch (propertyName?.ToLowerInvariant())
                 {
                     case "code":
-                        code = reader.GetString();
+                        code = ReadNullableString(ref reader, "code");
                         break;
                     case "description":
-                        description = reader.GetString();
+                        description = ReadNullableString(ref reader, "description");
                         break;
                     case "descriptionkey":
-                        descriptionKey = reader.GetString();
+                        descriptionKey = ReadNullableString(ref reader, "descriptionKey");
                         break;
                     case "type":
-                        type = ParseErrorType(reader.GetString());
+                        type = ParseErrorType(ReadNullableString(ref reader, "type"), _strictEnums);
                         break;
                     case "severity":
-                        severity = ParseErrorSeverity(reader.GetString());
+                        severity = ParseErrorSeverity(ReadNullableString(ref reader, "severity"), _strictEnums);
                         break;
                     case "retryability":
-                        retryability = ParseErrorRetryability(reader.GetString());
+                        retryability = ParseErrorRetryability(ReadNullableString(ref reader, "retryability"), _strictEnums);
                         break;
                     case "traceid":
-                        traceId = reader.GetString();
+                        traceId = ReadNullableString(ref reader, "traceId");
                         break;
                     case "correlationid":
-                        correlationId = reader.GetString();
+                        correlationId = ReadNullableString(ref reader, "correlationId");
                         break;
                     case "innererrors":
-                        innerErrors = ReadInnerErrors(ref reader, options, depth);
+                        innerErrors = ReadInnerErrors(ref reader, options, depth, maxDepth);
                         break;
                     case "metadata":
                         if (reader.TokenType == JsonTokenType.StartObject)
                         {
-                            metadata = ReadMetadataObject(ref reader, depth + 1);
+                            metadata = ReadMetadataObject(ref reader, depth + 1, maxDepth);
+                        }
+                        else if (!reader.TrySkip())
+                        {
+                            throw new JsonException("Unexpected end of JSON while skipping 'metadata' property.");
                         }
                         break;
                     default:
-                        reader.Skip();
+                        if (!reader.TrySkip())
+                        {
+                            throw new JsonException($"Unexpected end of JSON while skipping property '{propertyName}'.");
+                        }
                         break;
                 }
             }
+        }
+
+        if (!closedObject)
+        {
+            throw new JsonException("Unexpected end of JSON while reading Error object.");
         }
 
         if (string.IsNullOrWhiteSpace(code) || string.IsNullOrWhiteSpace(description))
@@ -120,10 +175,6 @@ public sealed class ErrorJsonConverter : JsonConverter<Error>
             throw new JsonException("Missing required fields 'code' or 'description'.");
         }
 
-        // Use ErrorBuilder to construct the deserialized Error without calling the protected constructor.
-        // WithTraceId() ensures the stored traceId string is used as-is (no Activity.Current capture).
-        // WithType/Severity/Retryability use the parsed enum values (defaulting to Failure/Error/NotApplicable
-        // if not present in the JSON).
         var builder = Error.Create(code!, description!)
             .WithType(type)
             .WithSeverity(severity)
@@ -132,30 +183,65 @@ public sealed class ErrorJsonConverter : JsonConverter<Error>
             .WithCorrelationId(correlationId);
 
         if (descriptionKey is not null)
+        {
             builder = builder.WithDescriptionKey(descriptionKey);
+        }
 
         if (innerErrors is { Count: > 0 })
+        {
             builder = builder.WithInnerErrors(innerErrors);
+        }
 
         if (metadata is { Count: > 0 })
+        {
             builder = builder.WithMetadata(metadata);
+        }
 
         return builder.Build();
     }
 
-    private static List<Error>? ReadInnerErrors(ref Utf8JsonReader reader, JsonSerializerOptions options, int depth)
+    private static string? ReadNullableString(ref Utf8JsonReader reader, string propertyName) => reader.TokenType switch
+    {
+        JsonTokenType.String => reader.GetString(),
+        JsonTokenType.Null => null,
+        _ => throw new JsonException($"Expected string or null token for property '{propertyName}', but found {reader.TokenType}.")
+    };
+
+    private List<Error>? ReadInnerErrors(ref Utf8JsonReader reader, JsonSerializerOptions options, int depth, int maxDepth)
     {
         if (reader.TokenType != JsonTokenType.StartArray)
         {
+            if (!reader.TrySkip())
+            {
+                throw new JsonException("Unexpected end of JSON while skipping 'innerErrors' property.");
+            }
             return null;
         }
 
         var innerErrors = new List<Error>();
         while (true)
         {
-            reader.Read();
-            if (reader.TokenType == JsonTokenType.EndArray) break;
-            var innerError = ReadCore(ref reader, typeof(Error), options, depth + 1);
+            if (!reader.Read())
+            {
+                throw new JsonException("Unexpected end of JSON while reading 'innerErrors' array.");
+            }
+
+            if (reader.TokenType == JsonTokenType.EndArray)
+            {
+                break;
+            }
+
+            if (reader.TokenType == JsonTokenType.Comment)
+            {
+                continue;
+            }
+
+            if (innerErrors.Count >= MaxMetadataBreadth)
+            {
+                throw new JsonException($"Maximum InnerErrors count of {MaxMetadataBreadth} exceeded.");
+            }
+
+            var innerError = ReadCore(ref reader, options, depth + 1, maxDepth);
             if (innerError is not null)
             {
                 innerErrors.Add(innerError);
@@ -165,9 +251,31 @@ public sealed class ErrorJsonConverter : JsonConverter<Error>
         return innerErrors;
     }
 
-    /// <inheritdoc/>
+    /// <summary>
+    /// Writes an <see cref="Error"/> instance (including inner errors and metadata) as JSON.
+    /// </summary>
+    /// <param name="writer">The UTF-8 JSON writer to emit into.</param>
+    /// <param name="value">The <see cref="Error"/> instance to serialize, or <see langword="null"/> to write a JSON null token.</param>
+    /// <param name="options">Serializer options controlling depth limits and formatting.</param>
+    /// <exception cref="JsonException">The error graph exceeds the maximum allowed recursion depth.</exception>
     public override void Write(Utf8JsonWriter writer, Error value, JsonSerializerOptions options)
     {
+        if (value is null)
+        {
+            writer.WriteNullValue();
+            return;
+        }
+
+        WriteCore(writer, value, options, depth: 0, GetEffectiveMaxDepth(options));
+    }
+
+    private static void WriteCore(Utf8JsonWriter writer, Error value, JsonSerializerOptions options, int depth, int maxDepth)
+    {
+        if (depth > maxDepth)
+        {
+            throw new JsonException($"Maximum Error nesting depth of {maxDepth} exceeded.");
+        }
+
         writer.WriteStartObject();
         writer.WriteString("code", value.Code);
         writer.WriteString("description", value.Description);
@@ -184,7 +292,7 @@ public sealed class ErrorJsonConverter : JsonConverter<Error>
             writer.WriteStartArray();
             foreach (var inner in value.InnerErrors)
             {
-                Write(writer, inner, options);
+                WriteCore(writer, inner, options, depth + 1, maxDepth);
             }
             writer.WriteEndArray();
         }
@@ -196,133 +304,165 @@ public sealed class ErrorJsonConverter : JsonConverter<Error>
             foreach (var kvp in value.Metadata)
             {
                 writer.WritePropertyName(kvp.Key);
-                WriteMetadataValue(writer, kvp.Value);
+                WriteMetadataValue(writer, kvp.Value, depth + 1, maxDepth);
             }
             writer.WriteEndObject();
         }
 
         writer.WriteEndObject();
     }
-    // ─── AOT-safe metadata value reading (mirrors WriteMetadataValue) ────────────
 
-    /// <summary>
-    /// Recursively deserializes a JSON element into its corresponding CLR type.
-    /// Mirrors <see cref="WriteMetadataValue"/> to ensure full round-trip fidelity.
-    /// Reads a JSON object directly from the <see cref="Utf8JsonReader"/> as a metadata dictionary.
-    /// The reader must be positioned at <see cref="JsonTokenType.StartObject"/>.
-    /// </summary>
-    /// <param name="reader">The JSON reader positioned at the start of the object.</param>
-    /// <param name="depth">The current recursion depth.</param>
-    /// <returns>A dictionary containing the deserialized metadata key-value pairs.</returns>
-    /// <remarks>
-    /// This replaces the previous <c>JsonDocument.ParseValue(ref reader)</c> approach,
-    /// avoiding the intermediate <c>JsonDocument</c> heap allocation. Values are deserialized
-    /// using the same type-mapping rules as the previous <c>DeserializeMetadataValue</c> method.
-    /// </remarks>
-    private static Dictionary<string, object> ReadMetadataObject(ref Utf8JsonReader reader, int depth = 0)
+    private static Dictionary<string, object> ReadMetadataObject(ref Utf8JsonReader reader, int valueDepth, int maxDepth)
     {
-        if (depth > MaxAllowedDepth)
-        {
-            throw new JsonException($"Maximum Error nesting depth of {MaxAllowedDepth} exceeded.");
-        }
-
-        // reader is at StartObject
         var dict = new Dictionary<string, object>(StringComparer.Ordinal);
-        // Stryker disable once Logical : Stream reader loop termination
-        while (reader.Read() && reader.TokenType != JsonTokenType.EndObject)
+        while (true)
         {
+            if (!reader.Read())
+            {
+                throw new JsonException("Unexpected end of JSON while reading Error metadata object.");
+            }
+
+            if (reader.TokenType == JsonTokenType.EndObject)
+            {
+                break;
+            }
+
+            if (reader.TokenType == JsonTokenType.Comment)
+            {
+                continue;
+            }
+
             if (reader.TokenType == JsonTokenType.PropertyName)
             {
                 var key = reader.GetString()!;
-                reader.Read(); // advance to value token
+                if (string.IsNullOrWhiteSpace(key))
+                {
+                    throw new JsonException("Error metadata keys cannot be empty or whitespace.");
+                }
 
-                var value = ReadMetadataValue(ref reader, depth + 1);
+                if (dict.Count >= MaxMetadataBreadth && !dict.ContainsKey(key))
+                {
+                    throw new JsonException($"Maximum Error metadata key count of {MaxMetadataBreadth} exceeded.");
+                }
+
+                if (!TryReadNextSignificantToken(ref reader))
+                {
+                    throw new JsonException($"Unexpected end of JSON while reading value for metadata key '{key}'.");
+                }
+
+                var value = ReadMetadataValue(ref reader, valueDepth, maxDepth);
                 if (value is not null)
+                {
                     dict[key] = value;
+                }
             }
         }
+
         return dict;
     }
 
-    /// <summary>
-    /// Reads a single metadata value from the current position of the <see cref="Utf8JsonReader"/>.
-    /// Supports string, number (long/double), boolean, <see langword="null"/>, array, and nested object values.
-    /// </summary>
-    /// <param name="reader">The JSON reader positioned at the value token.</param>
-    /// <param name="depth">The current recursion depth.</param>
-    /// <returns>The deserialized CLR value, or <see langword="null"/>.</returns>
-    private static object? ReadMetadataValue(ref Utf8JsonReader reader, int depth = 0) => reader.TokenType switch
+    private static object? ReadMetadataValue(ref Utf8JsonReader reader, int depth, int maxDepth)
     {
-        JsonTokenType.String => reader.GetString(),
-        JsonTokenType.Number => reader.TryGetInt64(out var l) ? (object)l : reader.GetDouble(),
-        JsonTokenType.True => true,
-        JsonTokenType.False => false,
-        JsonTokenType.Null => null,
-        JsonTokenType.StartArray => ReadMetadataArray(ref reader, depth),
-        JsonTokenType.StartObject => ReadMetadataNestedObject(ref reader, depth),
-        _ => null // Skip unknown token types
-    };
-
-    private static List<object?> ReadMetadataArray(ref Utf8JsonReader reader, int depth)
-    {
-        if (depth > MaxAllowedDepth)
+        if (depth > maxDepth)
         {
-            throw new JsonException($"Maximum Error nesting depth of {MaxAllowedDepth} exceeded.");
+            throw new JsonException($"Maximum Error nesting depth of {maxDepth} exceeded.");
         }
 
-        // reader is at StartArray
+        return reader.TokenType switch
+        {
+            JsonTokenType.String => reader.GetString(),
+            JsonTokenType.Number => reader.TryGetInt64(out var l)
+                ? (object)l
+                : reader.TryGetUInt64(out var ul)
+                    ? (object)ul
+                    : (object)reader.GetDouble(),
+            JsonTokenType.True => true,
+            JsonTokenType.False => false,
+            JsonTokenType.Null => null,
+            JsonTokenType.StartArray => ReadMetadataArray(ref reader, depth, maxDepth),
+            JsonTokenType.StartObject => ReadMetadataNestedObject(ref reader, depth, maxDepth),
+            _ => null
+        };
+    }
+
+    private static List<object?> ReadMetadataArray(ref Utf8JsonReader reader, int depth, int maxDepth)
+    {
         var list = new List<object?>();
-        // Stryker disable once Logical : Stream reader loop termination
-        while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
+        while (true)
         {
-            list.Add(ReadMetadataValue(ref reader, depth + 1));
+            if (!reader.Read())
+            {
+                throw new JsonException("Unexpected end of JSON while reading Error metadata array.");
+            }
+
+            if (reader.TokenType == JsonTokenType.EndArray)
+            {
+                break;
+            }
+
+            if (reader.TokenType == JsonTokenType.Comment)
+            {
+                continue;
+            }
+
+            if (list.Count >= MaxMetadataBreadth)
+            {
+                throw new JsonException($"Maximum Error metadata array length of {MaxMetadataBreadth} exceeded.");
+            }
+
+            list.Add(ReadMetadataValue(ref reader, depth + 1, maxDepth));
         }
+
         return list;
     }
 
-    private static Dictionary<string, object?> ReadMetadataNestedObject(ref Utf8JsonReader reader, int depth)
+    private static Dictionary<string, object?> ReadMetadataNestedObject(ref Utf8JsonReader reader, int depth, int maxDepth)
     {
-        if (depth > MaxAllowedDepth)
-        {
-            throw new JsonException($"Maximum Error nesting depth of {MaxAllowedDepth} exceeded.");
-        }
-
-        // reader is at StartObject
         var dict = new Dictionary<string, object?>(StringComparer.Ordinal);
-        // Stryker disable once Logical : Stream reader loop termination
-        while (reader.Read() && reader.TokenType != JsonTokenType.EndObject)
+        while (true)
         {
-            if (reader.TokenType != JsonTokenType.PropertyName)
-                continue;
+            if (!reader.Read())
+            {
+                throw new JsonException("Unexpected end of JSON while reading nested Error metadata object.");
+            }
 
-            var key = reader.GetString()!;
-            reader.Read(); // advance to value token
-            dict[key] = ReadMetadataValue(ref reader, depth + 1);
+            if (reader.TokenType == JsonTokenType.EndObject)
+            {
+                break;
+            }
+
+            if (reader.TokenType == JsonTokenType.Comment)
+            {
+                continue;
+            }
+
+            if (reader.TokenType == JsonTokenType.PropertyName)
+            {
+                var key = reader.GetString()!;
+                if (dict.Count >= MaxMetadataBreadth && !dict.ContainsKey(key))
+                {
+                    throw new JsonException($"Maximum Error metadata nested object key count of {MaxMetadataBreadth} exceeded.");
+                }
+
+                if (!TryReadNextSignificantToken(ref reader))
+                {
+                    throw new JsonException($"Unexpected end of JSON while reading value for nested metadata key '{key}'.");
+                }
+
+                dict[key] = ReadMetadataValue(ref reader, depth + 1, maxDepth);
+            }
         }
+
         return dict;
     }
 
-    // ─── AOT-safe metadata value writing (type-switch, no reflection) ────────────
-
-    /// <summary>
-    /// Writes a metadata value preserving its native JSON type when possible.
-    /// Primitives (numbers, booleans, strings) are written as native JSON values.
-    /// Collections implementing <see cref="System.Collections.IEnumerable"/> are written as JSON arrays.
-    /// Unknown types fall back to <see cref="object.ToString"/>.
-    /// </summary>
-    /// <param name="writer">The JSON writer to output to.</param>
-    /// <param name="value">The metadata value to write.</param>
-    /// <remarks>
-    /// Provides AOT-safe serialization: uses a type-switch on known CLR types and does not
-    /// use <c>JsonSerializer.Serialize</c> or reflection-based serialization.
-    /// <para>
-    /// <b>Round-trip note:</b> On deserialization, numbers are recovered as <c>long</c> or <c>double</c>,
-    /// booleans as <c>bool</c>, and strings as <c>string</c>. The original CLR numeric type
-    /// (e.g., <c>int</c> vs <c>long</c>) may differ after round-tripping.
-    /// </para>
-    /// </remarks>
-    private static void WriteMetadataValue(Utf8JsonWriter writer, object? value)
+    private static void WriteMetadataValue(Utf8JsonWriter writer, object? value, int depth, int maxDepth)
     {
+        if (depth > maxDepth)
+        {
+            throw new JsonException($"Maximum Error nesting depth of {maxDepth} exceeded.");
+        }
+
         switch (value)
         {
             case null:
@@ -367,7 +507,6 @@ public sealed class ErrorJsonConverter : JsonConverter<Error>
             case sbyte sb:
                 writer.WriteNumberValue(sb);
                 break;
-            // Well-known types that have standard JSON string representations
             case DateTime dt:
                 writer.WriteStringValue(dt.ToString("O", System.Globalization.CultureInfo.InvariantCulture));
                 break;
@@ -378,19 +517,25 @@ public sealed class ErrorJsonConverter : JsonConverter<Error>
                 writer.WriteStringValue(g.ToString());
                 break;
             case TimeSpan ts:
-                // Stryker disable once String : In .NET TimeSpan.ToString("") defaults to "c" invariant format
                 writer.WriteStringValue(ts.ToString("c", System.Globalization.CultureInfo.InvariantCulture));
                 break;
-            // Collections: write as JSON array with recursive element handling
+            case System.Collections.IDictionary dictionary:
+                writer.WriteStartObject();
+                foreach (System.Collections.DictionaryEntry entry in dictionary)
+                {
+                    writer.WritePropertyName(Convert.ToString(entry.Key, System.Globalization.CultureInfo.InvariantCulture)!);
+                    WriteMetadataValue(writer, entry.Value, depth + 1, maxDepth);
+                }
+                writer.WriteEndObject();
+                break;
             case System.Collections.IEnumerable enumerable:
                 writer.WriteStartArray();
                 foreach (var item in enumerable)
                 {
-                    WriteMetadataValue(writer, item);
+                    WriteMetadataValue(writer, item, depth + 1, maxDepth);
                 }
                 writer.WriteEndArray();
                 break;
-            // Fallback: IFormattable types get invariant formatting, others get ToString()
             case IFormattable formattable:
                 writer.WriteStringValue(formattable.ToString(null, System.Globalization.CultureInfo.InvariantCulture));
                 break;
@@ -400,10 +545,9 @@ public sealed class ErrorJsonConverter : JsonConverter<Error>
         }
     }
 
-    // ─── AOT-safe enum parsing (switch-based, no Enum.TryParse reflection) ─────
-
-    private static ErrorType ParseErrorType(string? value)
+    private static ErrorType ParseErrorType(string? value, bool strict)
     {
+        if (value is null || string.Equals(value, "Failure", StringComparison.OrdinalIgnoreCase)) return ErrorType.Failure;
         if (string.Equals(value, "Validation", StringComparison.OrdinalIgnoreCase)) return ErrorType.Validation;
         if (string.Equals(value, "NotFound", StringComparison.OrdinalIgnoreCase) ||
             string.Equals(value, "not_found", StringComparison.OrdinalIgnoreCase)) return ErrorType.NotFound;
@@ -415,25 +559,42 @@ public sealed class ErrorJsonConverter : JsonConverter<Error>
         if (string.Equals(value, "Domain", StringComparison.OrdinalIgnoreCase)) return ErrorType.Domain;
         if (string.Equals(value, "Infrastructure", StringComparison.OrdinalIgnoreCase)) return ErrorType.Infrastructure;
         if (string.Equals(value, "Custom", StringComparison.OrdinalIgnoreCase)) return ErrorType.Custom;
+        if (strict)
+        {
+            throw new JsonException($"Unrecognized ErrorType value '{value}'.");
+        }
         return ErrorType.Failure;
     }
 
-    private static ErrorSeverity ParseErrorSeverity(string? value)
+    private static ErrorSeverity ParseErrorSeverity(string? value, bool strict)
     {
+        if (value is null || string.Equals(value, "Error", StringComparison.OrdinalIgnoreCase)) return ErrorSeverity.Error;
         if (string.Equals(value, "Info", StringComparison.OrdinalIgnoreCase)) return ErrorSeverity.Info;
         if (string.Equals(value, "Warning", StringComparison.OrdinalIgnoreCase)) return ErrorSeverity.Warning;
         if (string.Equals(value, "Critical", StringComparison.OrdinalIgnoreCase)) return ErrorSeverity.Critical;
+        if (strict)
+        {
+            throw new JsonException($"Unrecognized ErrorSeverity value '{value}'.");
+        }
         return ErrorSeverity.Error;
     }
 
-    private static ErrorRetryability ParseErrorRetryability(string? value)
+    private static ErrorRetryability ParseErrorRetryability(string? value, bool strict)
     {
+        if (value is null ||
+            string.Equals(value, "NotApplicable", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(value, "not_applicable", StringComparison.OrdinalIgnoreCase))
+        {
+            return ErrorRetryability.NotApplicable;
+        }
         if (string.Equals(value, "Transient", StringComparison.OrdinalIgnoreCase)) return ErrorRetryability.Transient;
         if (string.Equals(value, "Permanent", StringComparison.OrdinalIgnoreCase)) return ErrorRetryability.Permanent;
+        if (strict)
+        {
+            throw new JsonException($"Unrecognized ErrorRetryability value '{value}'.");
+        }
         return ErrorRetryability.NotApplicable;
     }
-
-    // ─── AOT-safe enum serialization — delegates to shared ErrorEnumStrings ─────
 
     private static string ErrorTypeToString(ErrorType type)
         => ErrorEnumStrings.ErrorTypeToString(type);
@@ -443,9 +604,4 @@ public sealed class ErrorJsonConverter : JsonConverter<Error>
 
     private static string ErrorRetryabilityToString(ErrorRetryability retryability)
         => ErrorEnumStrings.ErrorRetryabilityToString(retryability);
-} // Stryker restore all
-
-
-
-
-
+}

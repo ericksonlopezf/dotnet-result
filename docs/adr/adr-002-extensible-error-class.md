@@ -32,8 +32,8 @@ Extensibility is achieved entirely through **composition** rather than inheritan
 
 ### Positive
 - **Guaranteed Equality Semantics**: `IEquatable<Error>` comparisons and hash codes are strictly consistent and safe across all hash-based collections (`HashSet<Error>`, `Dictionary<Error, T>`).
-- **Rich Error Taxonomy**: Comprehensive 10-dimensional semantic error model without class hierarchy explosion.
-- **Zero-Alloc Construction via Struct Builder**: `ErrorBuilder` is a mutable struct that builds immutable `Error` instances without intermediary heap allocations.
+- **Rich Error Taxonomy**: Comprehensive 11-value `ErrorType` semantic error model (`Failure`, `Validation`, `NotFound`, `Conflict`, `Unauthorized`, `Forbidden`, `Unavailable`, `Unexpected`, `Domain`, `Infrastructure`, `Custom`) without class hierarchy explosion.
+- **Struct-Based Builder (`ErrorBuilder`)**: `ErrorBuilder` is an immutable `readonly struct` (`RESULT003` enforces return-value assignment as a compile error) avoiding builder class allocation on the stack, while metadata dictionaries and inner-error arrays allocate on the heap only when populated.
 - **Analyzers Protection**: Roslyn analyzer `RESULT007` protects callers when using `Error` in hash sets and dictionaries.
 
 ### Negative / Trade-Offs

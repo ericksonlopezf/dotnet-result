@@ -29,7 +29,6 @@ public class ResultPipelineBenchmarks
         _capturedMultiplier = 10;
     }
 
-    // ─── Map ───────────────────────────────────────────────────────────────
 
     [Benchmark(Baseline = true)]
     public Result<int> Map_Success_Lambda()
@@ -47,7 +46,6 @@ public class ResultPipelineBenchmarks
     public Result<int> Map_Failure_TState()
         => _failureResult.Map(_capturedMultiplier, static (mul, x) => x * mul);
 
-    // ─── Bind ──────────────────────────────────────────────────────────────
 
     [Benchmark]
     public Result<string> Bind_Success_Lambda()
@@ -61,7 +59,6 @@ public class ResultPipelineBenchmarks
     public Result<string> Bind_Failure_Lambda()
         => _failureResult.Bind(x => Result.Success(x.ToString()));
 
-    // ─── Match ─────────────────────────────────────────────────────────────
 
     [Benchmark]
     public string Match_Success_Lambda()
@@ -76,7 +73,6 @@ public class ResultPipelineBenchmarks
             static (p, x) => $"{p}:{x}",
             static (p, e) => $"{p}:{e.Code}");
 
-    // ─── Ensure ────────────────────────────────────────────────────────────
 
     private static readonly Error ThresholdError = Error.Validation("Bench.Threshold", "Below threshold");
 
@@ -92,7 +88,6 @@ public class ResultPipelineBenchmarks
     public Result<int> Ensure_Success_Fails()
         => _successResult.Ensure(x => x > 100, ThresholdError);
 
-    // ─── Tap ───────────────────────────────────────────────────────────────
 
     private int _sideEffect;
 
@@ -104,7 +99,6 @@ public class ResultPipelineBenchmarks
     public Result<int> Tap_Success_TState()
         => _successResult.TapOnSuccess(this, static (self, x) => self._sideEffect = x);
 
-    // ─── Full Pipeline ─────────────────────────────────────────────────────
 
     [Benchmark]
     public Result<string> FullPipeline_Lambda()

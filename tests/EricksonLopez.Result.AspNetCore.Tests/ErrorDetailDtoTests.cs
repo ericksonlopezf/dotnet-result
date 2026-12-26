@@ -85,10 +85,13 @@ public class ErrorDetailDtoTests
         listDeserialized![0].Code.Should().Be("CODE");
 
         var ctx = new AspNetCoreJsonSerializerContext(new JsonSerializerOptions());
+        ctx.GetTypeInfo(typeof(Microsoft.AspNetCore.Mvc.ProblemDetails)).Should().NotBeNull();
         ctx.GetTypeInfo(typeof(ErrorDetailDto)).Should().NotBeNull();
         ctx.GetTypeInfo(typeof(List<ErrorDetailDto>)).Should().NotBeNull();
         ctx.GetTypeInfo(typeof(string)).Should().NotBeNull();
-        ctx.GetTypeInfo(typeof(int)).Should().BeNull();
+        ctx.GetTypeInfo(typeof(int)).Should().NotBeNull();
+        ctx.GetTypeInfo(typeof(Guid)).Should().NotBeNull();
+        ctx.GetTypeInfo(typeof(Version)).Should().BeNull();
     }
 }
 

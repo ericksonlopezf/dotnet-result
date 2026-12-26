@@ -22,9 +22,14 @@ public static class ResultHttpExtensions
     /// <param name="result">The failed result to convert, passed by readonly reference.</param>
     /// <param name="options">Optional HTTP options to customize status codes and problem details mapping, or <see langword="null"/> to use default options.</param>
     /// <returns>An <see cref="Microsoft.AspNetCore.Http.IResult"/> representing the ProblemDetails response.</returns>
-    /// <exception cref="InvalidOperationException"><paramref name="result"/> is a successful result</exception>
+    /// <exception cref="InvalidOperationException"><paramref name="result"/> is a successful result or an uninitialized <see langword="default"/> value.</exception>
     public static Microsoft.AspNetCore.Http.IResult ToProblemDetails(this in Result result, ResultHttpOptions? options = null)
     {
+        if (result.IsUninitialized)
+        {
+            throw new InvalidOperationException("Result is in an uninitialized state. Use Result.Success() or Result.Failure(error) instead of default(Result).");
+        }
+
         if (result.IsSuccess)
         {
             throw new InvalidOperationException("Cannot create ProblemDetails from a successful result.");
@@ -40,9 +45,14 @@ public static class ResultHttpExtensions
     /// <param name="result">The failed result to convert, passed by readonly reference.</param>
     /// <param name="options">Optional HTTP options to customize status codes and problem details mapping, or <see langword="null"/> to use default options.</param>
     /// <returns>An <see cref="Microsoft.AspNetCore.Http.IResult"/> representing the ProblemDetails response.</returns>
-    /// <exception cref="InvalidOperationException"><paramref name="result"/> is a successful result</exception>
+    /// <exception cref="InvalidOperationException"><paramref name="result"/> is a successful result or an uninitialized <see langword="default"/> value.</exception>
     public static Microsoft.AspNetCore.Http.IResult ToProblemDetails<T>(this in Result<T> result, ResultHttpOptions? options = null)
     {
+        if (result.IsUninitialized)
+        {
+            throw new InvalidOperationException("Result<T> is in an uninitialized state. Use Result.Success(value) or Result.Failure<T>(error) instead of default(Result<T>).");
+        }
+
         if (result.IsSuccess)
         {
             throw new InvalidOperationException("Cannot create ProblemDetails from a successful result.");
@@ -57,15 +67,18 @@ public static class ResultHttpExtensions
     /// <param name="result">The result to convert, passed by readonly reference.</param>
     /// <param name="options">Optional HTTP options to customize status codes and problem details mapping, or <see langword="null"/> to use default options.</param>
     /// <returns>An <see cref="Microsoft.AspNetCore.Http.IResult"/> representing either the success status response or the failure ProblemDetails response.</returns>
+    /// <exception cref="InvalidOperationException"><paramref name="result"/> is an uninitialized <see langword="default"/> value.</exception>
     /// <remarks>
+    /// <para>
     /// The following success status codes map to <c>TypedResults.*</c> methods for full OpenAPI inference:
     /// 200 OK, 201 Created, 202 Accepted, 204 No Content. All other codes use
     /// <see cref="Microsoft.AspNetCore.Http.TypedResults.StatusCode"/> which is opaque to OpenAPI tooling.
     /// If you configure a non-standard success code and need OpenAPI to infer it, use
     /// <see cref="ToHttpResult{T}(in Result{T}, ResultHttpOptions?)"/> or return the
     /// <see cref="Microsoft.AspNetCore.Http.TypedResults"/> value directly from your endpoint handler.
+    /// </para>
     /// <para>
-    /// <b>⚠️ RFC 9110 §15.3.2 note</b>: When <see cref="ResultHttpOptions.DefaultSuccessStatusCode"/> is
+    /// RFC 9110 §15.3.2 note: When <see cref="ResultHttpOptions.DefaultSuccessStatusCode"/> is
     /// <see cref="StatusCodes.Status201Created"/>, the generated response does NOT include a
     /// <c>Location</c> header. RFC 9110 §15.3.2 states that a 201 response SHOULD include a
     /// <c>Location</c> header with the URI of the newly created resource. If a <c>Location</c>
@@ -96,6 +109,7 @@ public static class ResultHttpExtensions
     /// <param name="result">The result to convert, passed by readonly reference.</param>
     /// <param name="options">Optional HTTP options to customize status codes and problem details mapping, or <see langword="null"/> to use default options.</param>
     /// <returns>An <see cref="Microsoft.AspNetCore.Http.IResult"/> representing either the 200 OK response or the failure ProblemDetails response.</returns>
+    /// <exception cref="InvalidOperationException"><paramref name="result"/> is an uninitialized <see langword="default"/> value.</exception>
     public static Microsoft.AspNetCore.Http.IResult ToHttpResult<T>(this in Result<T> result, ResultHttpOptions? options = null)
     {
         var opt = options ?? DefaultOptions;
@@ -128,7 +142,7 @@ public static class ResultHttpExtensions
             dictionary.Add("traceId", error.TraceId);
         }
 
-        if (error.CorrelationId is not null)
+        if (options.IncludeCorrelationId && ResultHttpOptions.IsSafeCorrelationId(error.CorrelationId))
         {
             dictionary.Add("correlationId", error.CorrelationId);
         }
@@ -157,6 +171,11 @@ public static class ResultHttpExtensions
         {
             foreach (var kvp in error.Metadata)
             {
+                if (!options.ShouldIncludeMetadataKey(kvp.Key))
+                {
+                    continue;
+                }
+
                 var key = kvp.Key;
                 // Guard against overwriting built-in ProblemDetails extension keys.
                 // These keys are already populated from Error properties (lines above):
@@ -187,6 +206,91 @@ public static class ResultHttpExtensions
             type: typeUri,
             detail: description,
             extensions: dictionary);
+    }
+
+    internal static Microsoft.AspNetCore.Mvc.ProblemDetails BuildProblemDetailsObject(
+        in Error error,
+        ResultHttpOptions? options,
+        out int statusCode)
+    {
+        var opt = options ?? DefaultOptions;
+        if (!opt.GetFrozenStatusCodeMap().TryGetValue(error.Type, out statusCode))
+        {
+            statusCode = StatusCodes.Status500InternalServerError;
+        }
+
+        var description = opt.IncludeDescription
+            ? error.Description
+            : opt.DefaultFallbackDescription;
+
+        var section = GetRfcSection(statusCode);
+        var typeUri = string.Equals(opt.TypeUriBase, "about:blank", StringComparison.Ordinal)
+            ? "about:blank"
+            : $"{opt.TypeUriBase}{section}";
+
+        var problem = new Microsoft.AspNetCore.Mvc.ProblemDetails
+        {
+            Status = statusCode,
+            Title = GetTitle(error.Type, statusCode, opt),
+            Type = typeUri,
+            Detail = description
+        };
+
+        problem.Extensions["errorCode"] = error.Code;
+        problem.Extensions["severity"] = ErrorSeverityToString(error.Severity);
+        problem.Extensions["retryability"] = ErrorRetryabilityToString(error.Retryability);
+
+        if (opt.IncludeTraceId && error.TraceId is not null)
+        {
+            problem.Extensions["traceId"] = error.TraceId;
+        }
+
+        if (opt.IncludeCorrelationId && ResultHttpOptions.IsSafeCorrelationId(error.CorrelationId))
+        {
+            problem.Extensions["correlationId"] = error.CorrelationId;
+        }
+
+        if (error.HasInnerErrors)
+        {
+            var innerErrors = new List<ErrorDetailDto>(error.InnerErrors.Length);
+            foreach (var innerError in error.InnerErrors)
+            {
+                var innerDescription = opt.IncludeDescription
+                    ? innerError.Description
+                    : opt.DefaultFallbackDescription;
+                innerErrors.Add(new ErrorDetailDto(
+                    innerError.Code,
+                    innerDescription,
+                    ErrorTypeToString(innerError.Type),
+                    ErrorSeverityToString(innerError.Severity),
+                    ErrorRetryabilityToString(innerError.Retryability),
+                    innerError.DescriptionKey,
+                    opt.IncludeTraceId ? innerError.TraceId : null));
+            }
+
+            problem.Extensions["errors"] = innerErrors;
+        }
+
+        if (error.HasMetadata)
+        {
+            foreach (var kvp in error.Metadata)
+            {
+                if (!opt.ShouldIncludeMetadataKey(kvp.Key))
+                {
+                    continue;
+                }
+
+                var key = kvp.Key;
+                if (key is "errorCode" or "severity" or "retryability" or "errors" or "traceId" or "correlationId")
+                {
+                    key = $"meta.{key}";
+                }
+
+                problem.Extensions[key] = SerializeMetadataValue(kvp.Value);
+            }
+        }
+
+        return problem;
     }
 
     private static string GetRfcSection(int statusCode) => statusCode switch
@@ -320,8 +424,6 @@ public static class ResultHttpExtensions
         _ => "Operation Failed"
     };
 
-    // ─── Stable enum string serialization — delegates to shared ErrorEnumStrings ──
-
     private static string ErrorTypeToString(ErrorType type)
         => ErrorEnumStrings.ErrorTypeToString(type);
 
@@ -343,7 +445,7 @@ public static class ResultHttpExtensions
     /// Provides AOT-safe serialization: avoids <c>JsonSerializer</c> or reflection-based serialization.
     /// ASP.NET Core's built-in JSON serializer handles the returned primitives and lists correctly.
     /// <para>
-    /// <b>⚠️ Depth limit:</b> Recursion is capped at 5 levels. Circular or deeply nested object graphs
+    /// Depth limit: Recursion is capped at 5 levels. Circular or deeply nested object graphs
     /// in metadata are safely truncated using <c>"[Depth Limit Exceeded]"</c> at the depth limit. Metadata values
     /// should be primitives or flat collections for predictable serialization behavior.
     /// </para>

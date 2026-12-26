@@ -3,17 +3,17 @@
 > **Single Source of Truth & Execution Guide**  
 > Repository: `EricksonLopez.Result`  
 > Solution: [`EricksonLopez.Result.slnx`](../EricksonLopez.Result.slnx)  
-> Target Frameworks: `.NET 8.0`, `.NET 9.0`, `.NET 10.0`
+> Target Frameworks: `.NET 10.0 LTS` (`net10.0`) for Runtime & Test Suites, and `.NET Standard 2.0` (`netstandard2.0`) exclusively for Roslyn Analyzers & Source Generators
 
 ---
 
 ## 1. Objectives
 
 1. **Total Correctness Guarantee**: Exhaustively test 100% of domain and infrastructure behavior across all components in the `EricksonLopez.Result` framework.
-2. **Strict Coverage Metrics**:
-   - **Line Coverage**: **100%** (5,345 / 5,345 covered lines)
-   - **Branch Coverage**: **100%** (2,390 / 2,390 covered branches)
-   - **Method Coverage**: **100%** (844 / 844 covered methods)
+2. **Strict Coverage Metrics (`.codecov.yml` & OpenCover Gates)**:
+   - **Deduplicated Line Coverage**: **≥ 99.0%** (Hard floor: 98.0%)
+   - **Deduplicated Branch Coverage**: **≥ 95.0%**
+   - **Property-Based & Contract Verification**: `FsCheck` (`MaxTest = 1000`) across `Result`, `Result<T>`, `Result<T, E>`, and `Maybe<T>` on `.NET 10.0 LTS`.
 3. **Mutation Resilience (Mutation Testing)**:
    - **Global Mutation Score**: **≥ 98%** (Target: 100%)
    - Stryker.NET Configuration (`stryker-config.json`): `high=100`, `low=98`, `break=95`.
@@ -76,7 +76,7 @@ graph TD
 | Project | Type | Description & Scope |
 |---|---|---|
 | [`EricksonLopez.Result`](../src/EricksonLopez.Result) | Core Monad | `Result`, `Result<T>`, `Error`, `ErrorBuilder`, monadic extensions (`Map`, `Bind`, `Ensure`, `Recover`, `Tap`, `Match`, `Execute`), LINQ, and async pipelines. |
-| [`EricksonLopez.Result.Analyzers`](../src/EricksonLopez.Result.Analyzers) | Roslyn Analyzer | Static analyzers and code fixes (RESULT001–RESULT013, RESULT_OTEL_001, RESULT_GEN_001). |
+| [`EricksonLopez.Result.Analyzers`](../src/EricksonLopez.Result.Analyzers) | Roslyn Analyzer | Static analyzers and code fixes (`RESULT001`, `RESULT003`–`RESULT010`, `RESULT012`–`RESULT014`, `RESULT_OTEL_001`). |
 | [`EricksonLopez.Result.AspNetCore`](../src/EricksonLopez.Result.AspNetCore) | Web Integration | Mapping to HTTP `IResult`, RFC 9457 ProblemDetails, endpoint filters, and routing extensions. |
 | [`EricksonLopez.Result.DomainErrors.Generators`](../src/EricksonLopez.Result.DomainErrors.Generators) | Source Generator | Roslyn incremental source generator producing strongly-typed domain error classes from `*.errors.json`. |
 | [`EricksonLopez.Result.EntityFrameworkCore`](../src/EricksonLopez.Result.EntityFrameworkCore) | Persistence Adapter | EF Core database operations with automatic concurrency and update exception mapping (`SaveChangesAsyncToResult`, query extensions). |
@@ -89,11 +89,11 @@ graph TD
 | [`EricksonLopez.Result.OpenTelemetry`](../src/EricksonLopez.Result.OpenTelemetry) | Observability | Activity tracing (`Activity`) and BCL runtime metrics (`Meter`/`Counter`). |
 | [`EricksonLopez.Result.Polly`](../src/EricksonLopez.Result.Polly) | Resilience Pipeline | Polly v8 resilience pipelines and Result-aware retry strategies (`ExecuteResult`, `ExecuteResultAsync`, `AddResultRetry`). |
 | [`EricksonLopez.Result.Serialization`](../src/EricksonLopez.Result.Serialization) | JSON Converters | System.Text.Json converters for `Result`, `Result<T>`, `Maybe<T>`, and `Error` with polymorphic and AOT support. |
-| [`EricksonLopez.Result.Serialization.Generators`](../src/EricksonLopez.Result.Serialization.Generators) | Source Generator | Roslyn source generators for compile-time serialization converters and version constants. |
+| [`EricksonLopez.Result.Serialization.Generators`](../src/EricksonLopez.Result.Serialization.Generators) | Source Generator | Roslyn source generator for compile-time AOT-safe `System.Text.Json` converter registrations (`AddResultConverters()`). |
 | [`EricksonLopez.Result.Testing`](../src/EricksonLopez.Result.Testing) | Core Testing | Framework-agnostic fluent assertions (`ShouldBeSuccess`, `ShouldBeFailure`) and assertion exception types. |
 | [`EricksonLopez.Result.Testing.NUnit`](../src/EricksonLopez.Result.Testing.NUnit) | Test Adapter | Testing assertion integration adapted for NUnit (`AssertionException`). |
 | [`EricksonLopez.Result.Testing.XUnit`](../src/EricksonLopez.Result.Testing.XUnit) | Test Adapter | Testing assertion integration adapted for xUnit (`XunitException`). |
-| [`EricksonLopez.Result.Dapr`](../src/EricksonLopez.Result.Dapr) | Cloud / Distributed | Dapr distributed state store and pub/sub extensions (`GetStateAsync`, `SaveStateAsync`, `PublishEventAsync`). |
+| [`EricksonLopez.Result.Dapr`](../src/EricksonLopez.Result.Dapr) | Cloud / Distributed | Dapr distributed state store and pub/sub extensions (`GetStateWithResultAsync`, `GetStateAndETagWithResultAsync`, `SaveStateWithResultAsync`, `DeleteStateWithResultAsync`, `PublishEventWithResultAsync`, `ToDaprTopicResult`). |
 | [`EricksonLopez.Result.Grpc`](../src/EricksonLopez.Result.Grpc) | Protocol Bridge | gRPC server interceptor (`ResultServerInterceptor`), status mapping (`ToStatusCode`), and client call extensions. |
 
 ---

@@ -1,31 +1,31 @@
 
-BenchmarkDotNet v0.15.8, Linux Ubuntu 26.04.1 LTS (Resolute Raccoon)
-AMD EPYC 9V45 4.50GHz, 1 CPU, 4 logical and 2 physical cores
-.NET SDK 10.0.405
-  [Host]    : .NET 10.0.16 (10.0.16, 10.0.1626.57010), X64 RyuJIT x86-64-v4
-  .NET 9.0  : .NET 9.0.23 (9.0.23, 9.0.2326.52216), X64 RyuJIT x86-64-v4
-  .NET 10.0 : .NET 10.0.16 (10.0.16, 10.0.1626.57010), X64 RyuJIT x86-64-v4
-  .NET 8.0  : .NET 8.0.34 (8.0.34, 8.0.3426.52217), X64 RyuJIT x86-64-v4
+BenchmarkDotNet v0.15.8, Linux Ubuntu 24.04.5 LTS (Noble Numbat)
+AMD EPYC 7763 2.45GHz, 1 CPU, 4 logical and 2 physical cores
+.NET SDK 10.0.401
+  [Host]    : .NET 10.0.12 (10.0.12, 10.0.1226.42308), X64 RyuJIT x86-64-v3
+  .NET 9.0  : .NET 9.0.20 (9.0.20, 9.0.2026.41315), X64 RyuJIT x86-64-v3
+  .NET 10.0 : .NET 10.0.12 (10.0.12, 10.0.1226.42308), X64 RyuJIT x86-64-v3
+  .NET 8.0  : .NET 8.0.31 (8.0.31, 8.0.3126.42015), X64 RyuJIT x86-64-v3
 
 
- Method                       | Job       | Runtime   | FieldCount | Mean       | Ratio | Gen0   | Allocated | Alloc Ratio |
------------------------------ |---------- |---------- |----------- |-----------:|------:|-------:|----------:|------------:|
- ValidateAll_AllSuccess       | .NET 9.0  | .NET 9.0  | 4          |   5.322 ns |  0.68 |      - |         - |          NA |
- ValidateAll_AllSuccess       | .NET 10.0 | .NET 10.0 | 4          |   5.796 ns |  0.74 |      - |         - |          NA |
- ValidateAll_AllSuccess       | .NET 8.0  | .NET 8.0  | 4          |   7.825 ns |  1.00 |      - |         - |          NA |
- ValidateAll_OneFailure       | .NET 10.0 | .NET 10.0 | 4          |  36.319 ns |  4.64 | 0.0086 |     144 B |          NA |
- ValidateAll_OneFailure       | .NET 9.0  | .NET 9.0  | 4          |  36.410 ns |  4.65 | 0.0086 |     144 B |          NA |
- ValidateAll_OneFailure       | .NET 8.0  | .NET 8.0  | 4          |  47.702 ns |  6.10 | 0.0086 |     144 B |          NA |
- ValidateAll_MultipleFailures | .NET 9.0  | .NET 9.0  | 4          | 141.487 ns | 18.09 | 0.0329 |     552 B |          NA |
- ValidateAll_MultipleFailures | .NET 10.0 | .NET 10.0 | 4          | 169.036 ns | 21.61 | 0.0329 |     552 B |          NA |
- ValidateAll_MultipleFailures | .NET 8.0  | .NET 8.0  | 4          | 180.823 ns | 23.11 | 0.0329 |     552 B |          NA |
-                              |           |           |            |            |       |        |           |             |
- ValidateAll_AllSuccess       | .NET 9.0  | .NET 9.0  | 10         |   7.477 ns |  0.68 |      - |         - |          NA |
- ValidateAll_AllSuccess       | .NET 10.0 | .NET 10.0 | 10         |   9.021 ns |  0.82 |      - |         - |          NA |
- ValidateAll_AllSuccess       | .NET 8.0  | .NET 8.0  | 10         |  10.982 ns |  1.00 |      - |         - |          NA |
- ValidateAll_OneFailure       | .NET 9.0  | .NET 9.0  | 10         |  41.024 ns |  3.74 | 0.0086 |     144 B |          NA |
- ValidateAll_OneFailure       | .NET 10.0 | .NET 10.0 | 10         |  43.966 ns |  4.01 | 0.0086 |     144 B |          NA |
- ValidateAll_OneFailure       | .NET 8.0  | .NET 8.0  | 10         |  59.212 ns |  5.39 | 0.0086 |     144 B |          NA |
- ValidateAll_MultipleFailures | .NET 9.0  | .NET 9.0  | 10         | 282.569 ns | 25.74 | 0.0615 |    1032 B |          NA |
- ValidateAll_MultipleFailures | .NET 10.0 | .NET 10.0 | 10         | 290.297 ns | 26.45 | 0.0615 |    1032 B |          NA |
- ValidateAll_MultipleFailures | .NET 8.0  | .NET 8.0  | 10         | 350.070 ns | 31.89 | 0.0615 |    1032 B |          NA |
+ Method                       | Job       | Runtime   | FieldCount | Mean      | Ratio | Gen0   | Allocated | Alloc Ratio |
+----------------------------- |---------- |---------- |----------- |----------:|------:|-------:|----------:|------------:|
+ ValidateAll_AllSuccess       | .NET 9.0  | .NET 9.0  | 4          |  10.10 ns |  0.72 |      - |         - |          NA |
+ ValidateAll_AllSuccess       | .NET 10.0 | .NET 10.0 | 4          |  12.33 ns |  0.88 |      - |         - |          NA |
+ ValidateAll_AllSuccess       | .NET 8.0  | .NET 8.0  | 4          |  14.05 ns |  1.00 |      - |         - |          NA |
+ ValidateAll_OneFailure       | .NET 9.0  | .NET 9.0  | 4          |  69.05 ns |  4.91 | 0.0086 |     144 B |          NA |
+ ValidateAll_OneFailure       | .NET 10.0 | .NET 10.0 | 4          |  79.37 ns |  5.65 | 0.0086 |     144 B |          NA |
+ ValidateAll_OneFailure       | .NET 8.0  | .NET 8.0  | 4          |  97.54 ns |  6.94 | 0.0086 |     144 B |          NA |
+ ValidateAll_MultipleFailures | .NET 9.0  | .NET 9.0  | 4          | 284.15 ns | 20.22 | 0.0329 |     552 B |          NA |
+ ValidateAll_MultipleFailures | .NET 10.0 | .NET 10.0 | 4          | 308.00 ns | 21.91 | 0.0329 |     552 B |          NA |
+ ValidateAll_MultipleFailures | .NET 8.0  | .NET 8.0  | 4          | 365.67 ns | 26.02 | 0.0329 |     552 B |          NA |
+                              |           |           |            |           |       |        |           |             |
+ ValidateAll_AllSuccess       | .NET 9.0  | .NET 9.0  | 10         |  15.50 ns |  0.60 |      - |         - |          NA |
+ ValidateAll_AllSuccess       | .NET 10.0 | .NET 10.0 | 10         |  24.74 ns |  0.96 |      - |         - |          NA |
+ ValidateAll_AllSuccess       | .NET 8.0  | .NET 8.0  | 10         |  25.69 ns |  1.00 |      - |         - |          NA |
+ ValidateAll_OneFailure       | .NET 9.0  | .NET 9.0  | 10         |  80.29 ns |  3.13 | 0.0086 |     144 B |          NA |
+ ValidateAll_OneFailure       | .NET 10.0 | .NET 10.0 | 10         |  91.62 ns |  3.57 | 0.0086 |     144 B |          NA |
+ ValidateAll_OneFailure       | .NET 8.0  | .NET 8.0  | 10         | 113.70 ns |  4.43 | 0.0086 |     144 B |          NA |
+ ValidateAll_MultipleFailures | .NET 9.0  | .NET 9.0  | 10         | 492.11 ns | 19.16 | 0.0610 |    1032 B |          NA |
+ ValidateAll_MultipleFailures | .NET 10.0 | .NET 10.0 | 10         | 504.36 ns | 19.64 | 0.0610 |    1032 B |          NA |
+ ValidateAll_MultipleFailures | .NET 8.0  | .NET 8.0  | 10         | 635.36 ns | 24.74 | 0.0610 |    1032 B |          NA |

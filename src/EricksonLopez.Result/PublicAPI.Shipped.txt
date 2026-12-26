@@ -4,7 +4,6 @@ static EricksonLopez.Result.Result.TryAsync<T>(System.Func<System.Threading.Canc
 EricksonLopez.Result.Result.TryGetError(out EricksonLopez.Result.Error? error, out bool isUninitialized) -> bool
 EricksonLopez.Result.Result<TValue>.TryGetError(out EricksonLopez.Result.Error? error, out bool isUninitialized) -> bool
 EricksonLopez.Result.Result<TValue>.Deconstruct(out bool isSuccess, out EricksonLopez.Result.Error? error) -> void
-EricksonLopez.Result.Result<TValue>.WithoutValue() -> EricksonLopez.Result.Result
 EricksonLopez.Result.Result<TValue>.DiscardValue() -> EricksonLopez.Result.Result
 static EricksonLopez.Result.Error.Create(string! code, string! description) -> EricksonLopez.Result.ErrorBuilder
 EricksonLopez.Result.ErrorBuilder
@@ -38,19 +37,7 @@ EricksonLopez.Result.Result<TValue>.Ensure(System.Func<TValue, bool>! predicate,
 EricksonLopez.Result.Result<TValue>.Ensure<TState>(TState state, System.Func<TState, TValue, bool>! predicate, System.Func<EricksonLopez.Result.Error!>! errorFactory) -> EricksonLopez.Result.Result<TValue>
 EricksonLopez.Result.Result<TValue>.Ensure(System.Func<TValue, bool>! predicate, System.Func<TValue, EricksonLopez.Result.Error!>! errorFactory) -> EricksonLopez.Result.Result<TValue>
 EricksonLopez.Result.Result<TValue>.Ensure<TState>(TState state, System.Func<TState, TValue, bool>! predicate, System.Func<TState, TValue, EricksonLopez.Result.Error!>! errorFactory) -> EricksonLopez.Result.Result<TValue>
-EricksonLopez.Result.Result.MatchError<TOut>(System.Func<EricksonLopez.Result.Error!, TOut>! onFailure, TOut successDefault) -> TOut
-EricksonLopez.Result.Result.MatchError<TState, TOut>(TState state, System.Func<TState, EricksonLopez.Result.Error!, TOut>! onFailure, TOut successDefault) -> TOut
-EricksonLopez.Result.Result<TValue>.MatchError<TOut>(System.Func<EricksonLopez.Result.Error!, TOut>! onFailure, TOut successDefault) -> TOut
-EricksonLopez.Result.Result<TValue>.MatchError<TState, TOut>(TState state, System.Func<TState, EricksonLopez.Result.Error!, TOut>! onFailure, TOut successDefault) -> TOut
-static EricksonLopez.Result.ResultExtensions.MatchError<TOut>(this System.Threading.Tasks.Task<EricksonLopez.Result.Result>! resultTask, System.Func<EricksonLopez.Result.Error!, TOut>! onFailure, TOut successDefault, System.Threading.CancellationToken cancellationToken = default) -> System.Threading.Tasks.Task<TOut>!
-static EricksonLopez.Result.ResultExtensions.MatchError<TState, TOut>(this System.Threading.Tasks.Task<EricksonLopez.Result.Result>! resultTask, TState state, System.Func<TState, EricksonLopez.Result.Error!, TOut>! onFailure, TOut successDefault, System.Threading.CancellationToken cancellationToken = default) -> System.Threading.Tasks.Task<TOut>!
-static EricksonLopez.Result.ResultExtensions.MatchError<T, TOut>(this System.Threading.Tasks.Task<EricksonLopez.Result.Result<T>!>! resultTask, System.Func<EricksonLopez.Result.Error!, TOut>! onFailure, TOut successDefault, System.Threading.CancellationToken cancellationToken = default) -> System.Threading.Tasks.Task<TOut>!
-static EricksonLopez.Result.ResultExtensions.MatchError<TState, T, TOut>(this System.Threading.Tasks.Task<EricksonLopez.Result.Result<T>!>! resultTask, TState state, System.Func<TState, EricksonLopez.Result.Error!, TOut>! onFailure, TOut successDefault, System.Threading.CancellationToken cancellationToken = default) -> System.Threading.Tasks.Task<TOut>!
 EricksonLopez.Result.Error.Error(string! code, string! description, EricksonLopez.Result.ErrorType type = EricksonLopez.Result.ErrorType.Failure, EricksonLopez.Result.ErrorSeverity severity = EricksonLopez.Result.ErrorSeverity.Error, EricksonLopez.Result.ErrorRetryability retryability = EricksonLopez.Result.ErrorRetryability.NotApplicable, string? descriptionKey = null, string? traceId = null, string? correlationId = null, System.Collections.Generic.IReadOnlyList<EricksonLopez.Result.Error!>? innerErrors = null, System.Collections.Generic.IReadOnlyDictionary<string!, object!>? metadata = null) -> void
-static EricksonLopez.Result.Result.TryAsync(System.Func<System.Threading.Tasks.ValueTask>! action, System.Func<System.Exception!, EricksonLopez.Result.Error!>! errorHandler) -> System.Threading.Tasks.Task<EricksonLopez.Result.Result>!
-static EricksonLopez.Result.Result.TryAsync(System.Func<System.Threading.CancellationToken, System.Threading.Tasks.ValueTask>! action, System.Func<System.Exception!, EricksonLopez.Result.Error!>! errorHandler, System.Threading.CancellationToken cancellationToken = default) -> System.Threading.Tasks.Task<EricksonLopez.Result.Result>!
-static EricksonLopez.Result.Result.TryAsync<T>(System.Func<System.Threading.Tasks.ValueTask<T>>! func, System.Func<System.Exception!, EricksonLopez.Result.Error!>! errorHandler) -> System.Threading.Tasks.Task<EricksonLopez.Result.Result<T>>!
-static EricksonLopez.Result.Result.TryAsync<T>(System.Func<System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<T>>! func, System.Func<System.Exception!, EricksonLopez.Result.Error!>! errorHandler, System.Threading.CancellationToken cancellationToken = default) -> System.Threading.Tasks.Task<EricksonLopez.Result.Result<T>>!
 EricksonLopez.Result.Result.TapOnSuccess(System.Action! onSuccess) -> EricksonLopez.Result.Result
 EricksonLopez.Result.Result.TapOnSuccess<TState>(TState state, System.Action<TState>! onSuccess) -> EricksonLopez.Result.Result
 EricksonLopez.Result.Result.Tap(System.Action! onSuccess) -> EricksonLopez.Result.Result

@@ -11,9 +11,9 @@ public class ResultLinqExtensionsValidationTests
     public void LinqExtensions_NullValidations()
     {
         var r = Result.Success(1);
-        Assert.Throws<NullReferenceException>(() => ResultLinqExtensions.Select<int, int>(r, null!));
-        Assert.Throws<NullReferenceException>(() => ResultLinqExtensions.SelectMany<int, int, int>(r, null!, (a, b) => 1));
-        Assert.Throws<NullReferenceException>(() => ResultLinqExtensions.SelectMany<int, int, int>(r, x => Result.Success(1), null!));
+        Assert.Throws<ArgumentNullException>("selector", () => ResultLinqExtensions.Select<int, int>(r, null!));
+        Assert.Throws<ArgumentNullException>("collectionSelector", () => ResultLinqExtensions.SelectMany<int, int, int>(r, null!, (a, b) => 1));
+        Assert.Throws<ArgumentNullException>("resultSelector", () => ResultLinqExtensions.SelectMany<int, int, int>(r, x => Result.Success(1), null!));
     }
 }
 

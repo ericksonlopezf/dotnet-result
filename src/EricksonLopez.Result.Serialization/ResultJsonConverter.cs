@@ -9,17 +9,18 @@ namespace EricksonLopez.Result.Serialization;
 /// <summary>
 /// Represents a <see cref="JsonConverter{T}"/> for non-generic <see cref="Result"/> instances.
 /// </summary>
-/// <remarks>
-/// Uses manual <see cref="Utf8JsonReader"/> traversal with case-insensitive property matching,
-/// consistent with <see cref="ErrorJsonConverter"/>. This avoids heap-allocating a <see cref="JsonDocument"/>
-/// and ensures interoperability with JSON produced by systems using PascalCase or camelCase naming.
-/// The <c>isFailure</c> property is accepted during deserialization for backward compatibility but is not required.
-/// </remarks>
 public sealed class ResultJsonConverter : JsonConverter<Result>
 {
     private static readonly ErrorJsonConverter DefaultErrorConverter = new();
 
-    /// <inheritdoc/>
+    /// <summary>
+    /// Reads and converts a JSON object into a non-generic <see cref="Result"/> instance.
+    /// </summary>
+    /// <param name="reader">The UTF-8 JSON reader positioned at the start of the object.</param>
+    /// <param name="typeToConvert">The target type to convert.</param>
+    /// <param name="options">Serializer options passed through when deserializing failure errors.</param>
+    /// <returns>The deserialized <see cref="Result"/> instance.</returns>
+    /// <exception cref="JsonException">The JSON payload is malformed, contradictory, represents an uninitialized state, or omits required fields.</exception>
     public override Result Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
         if (reader.TokenType != JsonTokenType.StartObject)
@@ -32,29 +33,39 @@ public sealed class ResultJsonConverter : JsonConverter<Result>
         bool isUninitialized = false;
         Error? error = null;
 
+        bool closedObject = false;
         while (reader.Read())
         {
             if (reader.TokenType == JsonTokenType.EndObject)
             {
+                closedObject = true;
                 break;
+            }
+
+            if (reader.TokenType == JsonTokenType.Comment)
+            {
+                continue;
             }
 
             if (reader.TokenType == JsonTokenType.PropertyName)
             {
                 var propertyName = reader.GetString();
-                reader.Read();
+                if (!ErrorJsonConverter.TryReadNextSignificantToken(ref reader))
+                {
+                    throw new JsonException($"Unexpected end of JSON while reading property '{propertyName}'.");
+                }
 
                 if (string.Equals(propertyName, "isUninitialized", StringComparison.OrdinalIgnoreCase))
                 {
-                    isUninitialized = reader.GetBoolean();
+                    isUninitialized = ReadBoolean(ref reader, "isUninitialized");
                 }
                 else if (string.Equals(propertyName, "isSuccess", StringComparison.OrdinalIgnoreCase))
                 {
-                    isSuccess = reader.GetBoolean();
+                    isSuccess = ReadBoolean(ref reader, "isSuccess");
                 }
                 else if (string.Equals(propertyName, "isFailure", StringComparison.OrdinalIgnoreCase))
                 {
-                    isFailure = reader.GetBoolean();
+                    isFailure = ReadBoolean(ref reader, "isFailure");
                 }
                 else if (string.Equals(propertyName, "error", StringComparison.OrdinalIgnoreCase))
                 {
@@ -63,16 +74,31 @@ public sealed class ResultJsonConverter : JsonConverter<Result>
                         error = DefaultErrorConverter.Read(ref reader, typeof(Error), options);
                     }
                 }
-                else
+                else if (!reader.TrySkip())
                 {
-                    reader.Skip();
+                    throw new JsonException($"Unexpected end of JSON while skipping property '{propertyName}'.");
                 }
             }
         }
 
-        if (isUninitialized || (isSuccess == false && isFailure == false && error is null))
+        if (!closedObject)
         {
-            return default;
+            throw new JsonException("Unexpected end of JSON while reading Result object.");
+        }
+
+        if (isUninitialized)
+        {
+            throw new JsonException("Uninitialized Result state ('isUninitialized': true) is not valid in JSON payloads.");
+        }
+
+        if (isSuccess == true && isFailure == true)
+        {
+            throw new JsonException("Contradictory 'isSuccess' and 'isFailure' values in Result JSON.");
+        }
+
+        if (isSuccess == false && isFailure == false)
+        {
+            throw new JsonException("Contradictory 'isSuccess' and 'isFailure' values in Result JSON.");
         }
 
         if (isSuccess is null)
@@ -89,25 +115,32 @@ public sealed class ResultJsonConverter : JsonConverter<Result>
 
         if (isSuccess.Value)
         {
+            if (error is not null)
+            {
+                throw new JsonException("Contradictory Result JSON: 'isSuccess' is true while 'error' is non-null.");
+            }
+
             return Result.Success();
         }
 
         return Result.Failure(error ?? Error.Failure("Serialization.Error", "Invalid Result JSON structure: failure without error."));
     }
 
-    /// <inheritdoc/>
+    /// <summary>
+    /// Writes a non-generic <see cref="Result"/> instance as JSON.
+    /// </summary>
+    /// <param name="writer">The UTF-8 JSON writer to emit into.</param>
+    /// <param name="value">The <see cref="Result"/> instance to serialize.</param>
+    /// <param name="options">Serializer options passed through when serializing failure errors.</param>
+    /// <exception cref="JsonException"><paramref name="value"/> is an uninitialized <see langword="default"/> <see cref="Result"/>, or its error exceeds recursion depth limits.</exception>
     public override void Write(Utf8JsonWriter writer, Result value, JsonSerializerOptions options)
     {
-        writer.WriteStartObject();
         if (value.IsUninitialized)
         {
-            writer.WriteBoolean("isUninitialized", true);
-            writer.WriteBoolean("isSuccess", false);
-            writer.WriteBoolean("isFailure", false);
-            writer.WriteEndObject();
-            return;
+            throw new JsonException("Cannot serialize an uninitialized Result.");
         }
 
+        writer.WriteStartObject();
         writer.WriteBoolean("isSuccess", value.IsSuccess);
         writer.WriteBoolean("isFailure", value.IsFailure);
         if (value.IsFailure)
@@ -116,5 +149,15 @@ public sealed class ResultJsonConverter : JsonConverter<Result>
             DefaultErrorConverter.Write(writer, value.Error, options);
         }
         writer.WriteEndObject();
+    }
+
+    private static bool ReadBoolean(ref Utf8JsonReader reader, string propertyName)
+    {
+        if (reader.TokenType != JsonTokenType.True && reader.TokenType != JsonTokenType.False)
+        {
+            throw new JsonException($"Expected boolean token for property '{propertyName}', but found {reader.TokenType}.");
+        }
+
+        return reader.GetBoolean();
     }
 }

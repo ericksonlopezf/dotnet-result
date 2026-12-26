@@ -17,7 +17,6 @@ namespace EricksonLopez.Result.OpenApi.Tests;
 
 public class ResultOpenApiExtensionsTests
 {
-    // ────────────────────────── ProducesResultProblemDetails ──────────────────────────
 
     [Fact]
     public void ProducesResultProblemDetails_WhenBuilderNull_ThrowsArgumentNullException()
@@ -62,7 +61,7 @@ public class ResultOpenApiExtensionsTests
         statusCodes.Should().Contain(StatusCodes.Status409Conflict);
         statusCodes.Should().Contain(StatusCodes.Status500InternalServerError);
 
-        foreach (var status in new[] { 400, 404, 409, 500 })
+        foreach (var status in new[] { 400, 401, 403, 404, 409, 422, 500, 503 })
         {
             var entry = metadata.First(m => m.StatusCode == status);
             entry.ContentTypes.Should().Contain("application/problem+json");
@@ -71,7 +70,6 @@ public class ResultOpenApiExtensionsTests
         await app.StopAsync();
     }
 
-    // ────────────────────────── ProducesResult<TResponse> ──────────────────────────
 
     [Fact]
     public void ProducesResultT_WhenBuilderNull_ThrowsArgumentNullException()
@@ -144,11 +142,11 @@ public class ResultOpenApiExtensionsTests
         successMetadata.Should().NotBeNull();
         successMetadata!.Type.Should().Be<TestPayload>();
         successMetadata.ContentTypes.Should().Contain("application/json");
+        metadata.Should().NotContain(m => m.Type == typeof(Result<TestPayload>));
 
         await app.StopAsync();
     }
 
-    // ────────────────────────── ProducesResult (Non-Generic) ──────────────────────────
 
     [Fact]
     public void ProducesResult_WhenBuilderNull_ThrowsArgumentNullException()
@@ -217,6 +215,52 @@ public class ResultOpenApiExtensionsTests
 
         var successMetadata = metadata.FirstOrDefault(m => m.StatusCode == StatusCodes.Status200OK);
         successMetadata.Should().NotBeNull();
+
+        await app.StopAsync();
+    }
+
+    [Fact]
+    public async Task ProducesResult_WhenInferredMetadataPresentAtIndexZeroOrAddedLater_RemovesItViaAddAndFinally()
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseTestServer();
+        await using var app = builder.Build();
+
+        bool addRanT = false;
+        bool seenDuringAddT = true;
+        var rbT = app.MapGet("/clean-t", () => Result.Success(new TestPayload(1, "A")));
+        rbT.Add(eb => eb.Metadata.Insert(0, new ProducesResponseTypeMetadata(200, typeof(Result<TestPayload>), ["application/json"])));
+        rbT.ProducesResult<TestPayload>();
+        rbT.Add(eb => { addRanT = true; seenDuringAddT = eb.Metadata.OfType<IProducesResponseTypeMetadata>().Any(m => m.Type == typeof(Result<TestPayload>)); });
+
+        // Register a second endpoint without post-Finally insertion to prove Finally removes late-added metadata
+        var rbTLate = app.MapGet("/clean-t-late", () => Result.Success(new TestPayload(2, "B")));
+        rbTLate.ProducesResult<TestPayload>();
+        rbTLate.Add(eb => eb.Metadata.Insert(0, new ProducesResponseTypeMetadata(200, typeof(Result<TestPayload>), ["application/json"])));
+
+        bool addRanNonGeneric = false;
+        bool seenDuringAddNonGeneric = true;
+        var rbNon = app.MapGet("/clean-r", () => Result.Success());
+        rbNon.Add(eb => eb.Metadata.Insert(0, new ProducesResponseTypeMetadata(200, typeof(Result), ["application/json"])));
+        rbNon.ProducesResult();
+        rbNon.Add(eb => { addRanNonGeneric = true; seenDuringAddNonGeneric = eb.Metadata.OfType<IProducesResponseTypeMetadata>().Any(m => m.Type == typeof(Result)); });
+        rbNon.Add(eb => eb.Metadata.Insert(0, new ProducesResponseTypeMetadata(200, typeof(Result), ["application/json"])));
+
+        await app.StartAsync();
+
+        var dataSource = app.Services.GetRequiredService<EndpointDataSource>();
+        _ = dataSource.Endpoints.Count;
+
+        addRanT.Should().BeTrue();
+        seenDuringAddT.Should().BeFalse();
+        addRanNonGeneric.Should().BeTrue();
+        seenDuringAddNonGeneric.Should().BeFalse();
+
+        var epTLate = dataSource.Endpoints.OfType<RouteEndpoint>().First(e => e.RoutePattern.RawText == "/clean-t-late");
+        epTLate.Metadata.OfType<IProducesResponseTypeMetadata>().Should().NotContain(m => m.Type == typeof(Result<TestPayload>));
+
+        var epNon = dataSource.Endpoints.OfType<RouteEndpoint>().First(e => e.RoutePattern.RawText == "/clean-r");
+        epNon.Metadata.OfType<IProducesResponseTypeMetadata>().Should().NotContain(m => m.Type == typeof(Result));
 
         await app.StopAsync();
     }

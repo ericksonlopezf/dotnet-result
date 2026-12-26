@@ -1,9 +1,7 @@
 // Copyright © Erickson Lopez. MIT License.
 using System;
-using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
-using EricksonLopez.Result;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Operations;
@@ -13,34 +11,6 @@ namespace EricksonLopez.Result.Analyzers;
 /// <summary>
 /// Reports diagnostics when <c>Error</c> collections or LINQ operations omit an explicit equality comparer.
 /// </summary>
-/// <remarks>
-/// <para>
-/// Warns when:
-/// <list type="bullet">
-///   <item><c>HashSet&lt;Error&gt;</c> or <c>Dictionary&lt;Error, TValue&gt;</c> is instantiated without
-///   <c>ErrorEqualityComparer.Strict</c> (or <c>ErrorEqualityComparer.Default</c> if intentional).</item>
-///   <item>LINQ <c>Enumerable.Distinct()</c>, <c>Enumerable.ToHashSet()</c>
-///   is called without <c>ErrorEqualityComparer.Strict</c> on an <c>IEnumerable&lt;Error&gt;</c>.</item>
-///   <item>LINQ <c>Enumerable.DistinctBy()</c>, <c>Enumerable.GroupBy()</c>
-///   use <c>Error</c> as the source type without an explicit strict comparer.</item>
-/// </list>
-/// </para>
-/// <para>
-/// <b>Root cause:</b> <c>Error.Equals(Error?)</c> performs a
-/// <i>shallow</i> equality check on 5 semantic fields (<c>Code</c>, <c>Description</c>, <c>Type</c>,
-/// <c>Severity</c>, <c>Retryability</c>). Fields like <c>TraceId</c>, <c>CorrelationId</c>,
-/// and <c>Metadata</c> are intentionally excluded because they vary per request.
-/// </para>
-/// <para>
-/// This means that when two errors share the same semantic fields but differ in <c>TraceId</c>
-/// or <c>Metadata</c>, any collection or LINQ operation using the default comparer will silently
-/// deduplicate them - losing one of the errors.
-/// </para>
-/// <para>
-/// <b>Fix:</b> Use <c>ErrorEqualityComparer.Strict</c> to include all fields in equality checks,
-/// or use <c>ErrorEqualityComparer.Default</c> if semantic deduplication is intentional.
-/// </para>
-/// </remarks>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class HashSetErrorEqualityAnalyzer : DiagnosticAnalyzer
 {
@@ -51,13 +21,27 @@ public sealed class HashSetErrorEqualityAnalyzer : DiagnosticAnalyzer
     private const string DictionaryMetadataName = "Dictionary`2";
     private const string ErrorFullName = "EricksonLopez.Result.Error";
 
-    // LINQ method names that are subject to silent deduplication
-    private static readonly ImmutableHashSet<string> LinqDeduplicationMethods = ImmutableHashSet.Create(
-        System.StringComparer.Ordinal,
+    private static readonly ImmutableHashSet<string> SourceBasedLinqMethods = ImmutableHashSet.Create(
+        StringComparer.Ordinal,
         "Distinct",
+        "ToHashSet",
+        "ToImmutableHashSet",
+        "ToFrozenSet",
+        "Except",
+        "Intersect",
+        "Union");
+
+    private static readonly ImmutableHashSet<string> KeyBasedLinqMethods = ImmutableHashSet.Create(
+        StringComparer.Ordinal,
         "DistinctBy",
         "GroupBy",
-        "ToHashSet");
+        "ToDictionary",
+        "ToImmutableDictionary",
+        "ToFrozenDictionary",
+        "ToLookup",
+        "ExceptBy",
+        "IntersectBy",
+        "UnionBy");
 
     private static readonly DiagnosticDescriptor Rule = new(
         id: DiagnosticId,
@@ -73,7 +57,7 @@ public sealed class HashSetErrorEqualityAnalyzer : DiagnosticAnalyzer
             "errors with identical codes but different TraceIds will be silently deduplicated. " +
             "Pass ErrorEqualityComparer.Strict to compare all fields, or ErrorEqualityComparer.Default " +
             "if semantic deduplication is explicitly desired.",
-        helpLinkUri: "https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/analyzers.md#RESULT007");
+        helpLinkUri: "https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/analyzers.md#result007");
 
     /// <inheritdoc/>
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics
@@ -85,38 +69,35 @@ public sealed class HashSetErrorEqualityAnalyzer : DiagnosticAnalyzer
         context.EnableConcurrentExecution();
         context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
 
-        // Check 1: HashSet<Error>/Dictionary<Error,...> instantiation without comparer
         context.RegisterOperationAction(AnalyzeObjectCreation, OperationKind.ObjectCreation);
-
-        // Check 2: LINQ Distinct(), DistinctBy(), GroupBy(), ToHashSet() without explicit Error comparer
         context.RegisterOperationAction(AnalyzeLinqInvocation, OperationKind.Invocation);
     }
 
     private static void AnalyzeObjectCreation(OperationAnalysisContext context)
     {
         var objectCreation = (IObjectCreationOperation)context.Operation;
-        if (objectCreation.Type is not INamedTypeSymbol type) return;
+        if (objectCreation.Type is not INamedTypeSymbol type)
+        {
+            return;
+        }
 
         bool isHashSet = type.OriginalDefinition.MetadataName == HashSetMetadataName;
         bool isDictionary = type.OriginalDefinition.MetadataName == DictionaryMetadataName;
 
-        if (!isHashSet && !isDictionary) return;
+        if (!isHashSet && !isDictionary)
+        {
+            return;
+        }
 
-        // For HashSet<T>, the Error type is at index 0. For Dictionary<K,V>, it's at index 0 (the key).
-        if (type.TypeArguments[0].ToDisplayString() != ErrorFullName) return;
+        if (type.TypeArguments.Length == 0 || type.TypeArguments[0].ToDisplayString() != ErrorFullName)
+        {
+            return;
+        }
 
-        // Check if any argument passed to the constructor is an IEqualityComparer<Error>
-        bool hasComparer = objectCreation.Arguments.Any(arg =>
-            arg.Parameter!.Type is INamedTypeSymbol paramType &&
-            paramType.OriginalDefinition.MetadataName == "IEqualityComparer`1" &&
-            arg.ArgumentKind == ArgumentKind.Explicit &&
-            (!arg.Value.ConstantValue.HasValue || arg.Value.ConstantValue.Value is not null));
-
-        if (!hasComparer)
+        if (!HasExplicitEqualityComparerArgument(objectCreation.Arguments))
         {
             var collectionType = isHashSet ? "HashSet<Error>" : "Dictionary<Error, ...>";
-            var diagnostic = Diagnostic.Create(Rule, objectCreation.Syntax.GetLocation(), collectionType);
-            context.ReportDiagnostic(diagnostic);
+            context.ReportDiagnostic(Diagnostic.Create(Rule, objectCreation.Syntax.GetLocation(), collectionType));
         }
     }
 
@@ -125,30 +106,109 @@ public sealed class HashSetErrorEqualityAnalyzer : DiagnosticAnalyzer
         var invocation = (IInvocationOperation)context.Operation;
         var method = invocation.TargetMethod;
 
-        // Quick name-based pre-filter
-        if (!LinqDeduplicationMethods.Contains(method.Name))
-            return;
+        // Also check ImmutableHashSet.Create<Error> / ImmutableDictionary.Create<Error, TValue>
+        if (GetImmutableCollectionCreateLabelWithoutComparer(invocation, method) is { } immutableLabel)
+        {
+            context.ReportDiagnostic(Diagnostic.Create(Rule, invocation.Syntax.GetLocation(), immutableLabel));
+        }
 
-        // Must be in System.Linq namespace
-        if (method.ContainingNamespace.ToDisplayString() != "System.Linq")
-            return;
+        bool isSourceBased = SourceBasedLinqMethods.Contains(method.Name);
+        bool isKeyBased = KeyBasedLinqMethods.Contains(method.Name);
 
-        if (method.TypeArguments[0].ToDisplayString() != ErrorFullName)
+        if (!isSourceBased && !isKeyBased)
+        {
             return;
+        }
 
-        bool hasComparer = invocation.Arguments.Any(arg =>
-            arg.Parameter!.Type is INamedTypeSymbol paramType &&
+        var containingNs = method.ContainingNamespace?.ToDisplayString();
+        if (containingNs != "System.Linq" &&
+            containingNs != "System.Collections.Immutable" &&
+            containingNs != "System.Collections.Frozen")
+        {
+            return;
+        }
+
+        if (method.TypeArguments.Length == 0)
+        {
+            return;
+        }
+
+        ITypeSymbol? comparedKeyType;
+        if (isSourceBased)
+        {
+            comparedKeyType = method.TypeArguments[0];
+        }
+        else
+        {
+            comparedKeyType = ResolveKeyTypeForKeyBasedMethod(method);
+        }
+
+        if (comparedKeyType?.ToDisplayString() != ErrorFullName)
+        {
+            return;
+        }
+
+        if (!HasExplicitEqualityComparerArgument(invocation.Arguments))
+        {
+            context.ReportDiagnostic(Diagnostic.Create(Rule, invocation.Syntax.GetLocation(), $"{method.Name}<Error>"));
+        }
+    }
+
+    private static ITypeSymbol? ResolveKeyTypeForKeyBasedMethod(IMethodSymbol method)
+    {
+        // Look for keySelector parameter (Func<TSource, TKey>): its return type is unambiguously TKey.
+        foreach (var param in method.Parameters)
+        {
+            if (param.Name == "keySelector" &&
+                param.Type is INamedTypeSymbol { Arity: 2 } funcType)
+            {
+                return funcType.TypeArguments[1];
+            }
+        }
+
+        // .NET 8+ ToDictionary<TKey, TValue>(IEnumerable<KeyValuePair<TKey, TValue>>, IEqualityComparer<TKey>?)
+        // or ToFrozenDictionary<TKey, TValue>(IEnumerable<KeyValuePair<TKey, TValue>>, ...) has TKey at TypeArguments[0]!
+        if (method.TypeArguments.Length == 2 &&
+            (method.Name == "ToDictionary" || method.Name == "ToImmutableDictionary" || method.Name == "ToFrozenDictionary"))
+        {
+            return method.TypeArguments[0];
+        }
+
+        return null;
+    }
+
+    private static string? GetImmutableCollectionCreateLabelWithoutComparer(
+        IInvocationOperation invocation,
+        IMethodSymbol method)
+    {
+        if ((method.Name != "Create" && method.Name != "CreateRange" && method.Name != "CreateBuilder") ||
+            method.ContainingNamespace?.ToDisplayString() != "System.Collections.Immutable" ||
+            method.TypeArguments.Length == 0 ||
+            method.TypeArguments[0].ToDisplayString() != ErrorFullName)
+        {
+            return null;
+        }
+
+        var typeName = method.ContainingType?.Name;
+        if (typeName != "ImmutableHashSet" && typeName != "ImmutableDictionary")
+        {
+            return null;
+        }
+
+        if (HasExplicitEqualityComparerArgument(invocation.Arguments))
+        {
+            return null;
+        }
+
+        return $"{typeName}.{method.Name}<Error>";
+    }
+
+    private static bool HasExplicitEqualityComparerArgument(ImmutableArray<IArgumentOperation> arguments)
+    {
+        return arguments.Any(static arg =>
+            arg.Parameter?.Type is INamedTypeSymbol paramType &&
             paramType.OriginalDefinition.MetadataName == "IEqualityComparer`1" &&
             arg.ArgumentKind == ArgumentKind.Explicit &&
             (!arg.Value.ConstantValue.HasValue || arg.Value.ConstantValue.Value is not null));
-
-        if (!hasComparer)
-        {
-            var diagnostic = Diagnostic.Create(Rule, invocation.Syntax.GetLocation(), $"{method.Name}<Error>");
-            context.ReportDiagnostic(diagnostic);
-        }
     }
 }
-
-
-

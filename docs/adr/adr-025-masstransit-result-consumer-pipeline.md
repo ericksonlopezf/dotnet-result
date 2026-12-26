@@ -11,8 +11,8 @@ MassTransit is a widely adopted message bus framework in enterprise .NET distrib
 
 ## Decision
 We created `EricksonLopez.Result.MassTransit`:
-1. `ResultFault`: An immutable, transport-safe message contract capturing `Code`, `Description`, `Type`, `Severity`, `Retryability`, `TraceId`, `CorrelationId`, and `Metadata`.
-2. `ResultConsumeFilter<TMessage>`: An `IFilter<ConsumeContext<TMessage>>` interceptor that coordinates message pipelines and fault transformations.
+1. `ResultFault`: An immutable, transport-safe message contract capturing `Code`, `Description`, `Type`, `Severity`, `Retryability`, `TraceId`, `CorrelationId`, and `Metadata` (with sensitive metadata keys redacted and default opaque exception descriptions unless `includeExceptionDetails: true` is opted in).
+2. `ResultConsumeFilter<TMessage>` and `ConsumeContextResultExtensions.PublishResultOutcomeAsync`: Coordinate domain `Result` / `IResultOutcome` execution so transient failures (`ErrorRetryability.Transient` or `IsRetryable`) throw `ResultTransientFaultException` to trigger MassTransit broker redelivery/retry policies, whereas permanent failures publish `ResultFault` without poison-message retry loops.
 3. Explicit Non-AOT Isolation: Consistent with ADR-018 for MediatR, `EricksonLopez.Result.MassTransit` explicitly declares `<IsAotCompatible>false</IsAotCompatible>` and `<IsTrimmable>false</IsTrimmable>` to reflect MassTransit's dynamic runtime reflection model while protecting the remainder of the ecosystem.
 
 ## Consequences

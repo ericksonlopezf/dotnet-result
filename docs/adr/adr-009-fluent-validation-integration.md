@@ -32,7 +32,7 @@ We created a dedicated companion package `EricksonLopez.Result.FluentValidation`
 ### Positive
 - Eliminates boilerplate FluentValidation → Result conversion code.
 - Each `ValidationFailure` is mapped to a structured `Error` with `ErrorType.Validation`, preserving the full validation context as immutable metadata.
-- `EnsureValid()` integrates validation seamlessly into monadic pipelines.
+- `EnsureValid()` integrates validation directly into monadic pipelines.
 - AOT-compatible — no reflection used in the library.
 
 ### Negative / Trade-Offs

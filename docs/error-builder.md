@@ -30,19 +30,20 @@ Chain the calls into a single fluent expression ending in `.Build()`, or reassig
 
 ```csharp
 // ❌ WRONG (Triggers RESULT003 — mutations are discarded!):
-var builder = ErrorBuilder.Validation("User.Invalid", "Validation failed");
+var builder = Error.Create("User.Invalid", "Validation failed").WithType(ErrorType.Validation);
 builder.WithInnerError(Error.Validation("User.Name", "Name is required"));
 builder.WithMetadata("Field", "Name");
-return builder.Build(); // The built Error will have NO inner errors and NO metadata!
+return builder.Build(); // The built Error would lose the discarded mutations!
 
 // ✅ CORRECT (Fluent method chaining):
-return ErrorBuilder.Validation("User.Invalid", "Validation failed")
+return Error.Create("User.Invalid", "Validation failed")
+    .WithType(ErrorType.Validation)
     .WithInnerError(Error.Validation("User.Name", "Name is required"))
     .WithMetadata("Field", "Name")
     .Build();
 
 // ✅ CORRECT (Reassignment):
-var builder = ErrorBuilder.Validation("User.Invalid", "Validation failed");
+var builder = Error.Create("User.Invalid", "Validation failed").WithType(ErrorType.Validation);
 builder = builder.WithInnerError(Error.Validation("User.Name", "Name is required"));
 builder = builder.WithMetadata("Field", "Name");
 return builder.Build();
@@ -72,17 +73,17 @@ var error = Error.Validation("Order.Invalid", "Invalid order")
     .WithMetadata("Attempt", attempt);
 
 // ✅ CORRECT (Single allocation via dictionary batch):
-var metadata = new Dictionary<string, object?>
+var metadata = new Dictionary<string, object>
 {
     ["OrderId"] = orderId,
     ["UserId"] = userId,
     ["Attempt"] = attempt
 };
-var error = Error.Validation("Order.Invalid", "Invalid order")
-    .WithMetadata(metadata);
+var error = Error.Validation("Order.Invalid", "Invalid order", metadata);
 
 // ✅ CORRECT (Single allocation via ErrorBuilder):
-var error = ErrorBuilder.Validation("Order.Invalid", "Invalid order")
+var error = Error.Create("Order.Invalid", "Invalid order")
+    .WithType(ErrorType.Validation)
     .WithMetadata("OrderId", orderId)
     .WithMetadata("UserId", userId)
     .WithMetadata("Attempt", attempt)
@@ -107,14 +108,16 @@ Use the batch overload `ErrorBuilder.WithInnerErrors(IEnumerable<Error>)` or `Er
 
 ```csharp
 // ❌ WRONG (Triggers RESULT006 — repeated array resize allocations):
-var error = ErrorBuilder.Validation("Form.Invalid", "Form validation failed")
+var error = Error.Create("Form.Invalid", "Form validation failed")
+    .WithType(ErrorType.Validation)
     .WithInnerError(e1)
     .WithInnerError(e2)
     .WithInnerError(e3)
     .Build();
 
 // ✅ CORRECT (Single batch allocation):
-var error = ErrorBuilder.Validation("Form.Invalid", "Form validation failed")
-    .WithInnerErrors([e1, e2, e3])
+var error = Error.Create("Form.Invalid", "Form validation failed")
+    .WithType(ErrorType.Validation)
+    .WithInnerErrors(new[] { e1, e2, e3 })
     .Build();
 ```

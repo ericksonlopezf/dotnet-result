@@ -1,5 +1,4 @@
 // Copyright © Erickson Lopez. MIT License.
-#nullable disable
 using System;
 using System.Linq;
 using System.Linq.Expressions;
@@ -19,21 +18,20 @@ public class ResultDynamicInvocationTests
         var typesToTest = new[] { typeof(ResultExtensions) };
         foreach (var type in typesToTest)
         {
-            if (type == null) continue;
             var methods = type.GetMethods(BindingFlags.Public | BindingFlags.Static);
             foreach (var method in methods)
             {
-                if (!method.ReturnType.Name.Contains("Task")) continue;
+                if (!method.ReturnType.Name.Contains("Task", StringComparison.Ordinal)) continue;
 
                 MethodInfo targetMethod = method;
                 if (method.IsGenericMethodDefinition)
                 {
-                    var genArgs = method.GetGenericArguments().Select(g => typeof(int)).ToArray();
+                    var genArgs = method.GetGenericArguments().Select(_ => typeof(int)).ToArray();
                     targetMethod = method.MakeGenericMethod(genArgs);
                 }
 
                 var parameters = targetMethod.GetParameters();
-                var args = new object[parameters.Length];
+                var args = new object?[parameters.Length];
                 for (int i = 0; i < parameters.Length; i++)
                 {
                     args[i] = CreateDummy(parameters[i].ParameterType, false);
@@ -55,21 +53,20 @@ public class ResultDynamicInvocationTests
         var typesToTest = new[] { typeof(ResultExtensions) };
         foreach (var type in typesToTest)
         {
-            if (type == null) continue;
             var methods = type.GetMethods(BindingFlags.Public | BindingFlags.Static);
             foreach (var method in methods)
             {
-                if (!method.ReturnType.Name.Contains("Task")) continue;
+                if (!method.ReturnType.Name.Contains("Task", StringComparison.Ordinal)) continue;
 
                 MethodInfo targetMethod = method;
                 if (method.IsGenericMethodDefinition)
                 {
-                    var genArgs = method.GetGenericArguments().Select(g => typeof(int)).ToArray();
+                    var genArgs = method.GetGenericArguments().Select(_ => typeof(int)).ToArray();
                     targetMethod = method.MakeGenericMethod(genArgs);
                 }
 
                 var parameters = targetMethod.GetParameters();
-                var args = new object[parameters.Length];
+                var args = new object?[parameters.Length];
                 for (int i = 0; i < parameters.Length; i++)
                 {
                     args[i] = CreateDummy(parameters[i].ParameterType, true); // Fast path: all tasks completed!
@@ -91,7 +88,7 @@ public class ResultDynamicInvocationTests
         }
     }
 
-    private static object CreateDummy(Type type, bool forceCompleted)
+    private static object? CreateDummy(Type type, bool forceCompleted)
     {
         if (type == typeof(CancellationToken)) return CancellationToken.None;
         if (type == typeof(int)) return 0;
@@ -101,14 +98,14 @@ public class ResultDynamicInvocationTests
         {
             var inner = type.GetGenericArguments()[0];
             var tcsType = typeof(TaskCompletionSource<>).MakeGenericType(inner);
-            var tcs = Activator.CreateInstance(tcsType);
+            var tcs = Activator.CreateInstance(tcsType)!;
             if (forceCompleted)
             {
-                var setRes = tcsType.GetMethod("SetResult");
+                var setRes = tcsType.GetMethod("SetResult")!;
                 var dummyRes = CreateDummy(inner, false);
                 setRes.Invoke(tcs, new[] { dummyRes });
             }
-            return tcsType.GetProperty("Task").GetValue(tcs);
+            return tcsType.GetProperty("Task")!.GetValue(tcs);
         }
         if (type == typeof(Task))
         {
@@ -130,7 +127,7 @@ public class ResultDynamicInvocationTests
 
         if (typeof(Delegate).IsAssignableFrom(type))
         {
-            var invoke = type.GetMethod("Invoke");
+            var invoke = type.GetMethod("Invoke")!;
             var parameters = invoke.GetParameters().Select(p => Expression.Parameter(p.ParameterType)).ToArray();
 
             Expression body;
@@ -147,17 +144,17 @@ public class ResultDynamicInvocationTests
             return Expression.Lambda(type, body, parameters).Compile();
         }
 
-
         if (type == typeof(Result)) return Result.Success();
         if (type == typeof(void)) return null;
         if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Result<>))
         {
             var innerResult = type.GetGenericArguments()[0];
-            var successMethod = typeof(Result).GetMethods(BindingFlags.Public | BindingFlags.Static).First(m => m.Name == "Success" && m.IsGenericMethodDefinition && m.GetParameters().Length == 1).MakeGenericMethod(innerResult);
+            var successMethod = typeof(Result).GetMethods(BindingFlags.Public | BindingFlags.Static)
+                .First(m => m.Name == "Success" && m.IsGenericMethodDefinition && m.GetParameters().Length == 1)
+                .MakeGenericMethod(innerResult);
             return successMethod.Invoke(null, new[] { type.IsValueType ? Activator.CreateInstance(innerResult) : null });
         }
         return type.IsValueType ? Activator.CreateInstance(type) : null;
-
     }
 
     [Fact]
@@ -185,6 +182,7 @@ public class ResultDynamicInvocationTests
         var display = (string)method!.Invoke(result, null)!;
         Assert.Equal("Failure ()", display);
     }
+
     [Fact]
     public void Default_Result_ThrowsUninitialized()
     {
@@ -202,12 +200,12 @@ public class ResultDynamicInvocationTests
                 var targetMethod = method;
                 if (targetMethod.IsGenericMethodDefinition)
                 {
-                    var genArgs = targetMethod.GetGenericArguments().Select(t => typeof(int)).ToArray();
+                    var genArgs = targetMethod.GetGenericArguments().Select(_ => typeof(int)).ToArray();
                     targetMethod = targetMethod.MakeGenericMethod(genArgs);
                 }
 
                 var parameters = targetMethod.GetParameters();
-                var args = new object[parameters.Length];
+                var args = new object?[parameters.Length];
                 for (int i = 0; i < parameters.Length; i++)
                 {
                     args[i] = CreateDummy(parameters[i].ParameterType, false);
@@ -225,15 +223,17 @@ public class ResultDynamicInvocationTests
             }
         }
     }
+
     [Fact]
     public void ResultThrowHelper_ExceptionMessages()
     {
-        var ex1 = Assert.Throws<InvalidOperationException>(() => default(Result).Match(() => 1, e => 0));
+        var ex1 = Assert.Throws<InvalidOperationException>(() => default(Result).Match(() => 1, _ => 0));
         Assert.Equal("Cannot operate on an uninitialized default Result. Always construct Result via Result.Success() or Result.Failure(error).", ex1.Message);
 
-        var ex2 = Assert.Throws<InvalidOperationException>(() => default(Result<int>).Match(v => v, e => 0));
+        var ex2 = Assert.Throws<InvalidOperationException>(() => default(Result<int>).Match(v => v, _ => 0));
         Assert.Equal("Cannot operate on an uninitialized default Result<TValue>. Always construct Result<TValue> via Result.Success(value) or Result.Failure(error).", ex2.Message);
     }
+
     [Fact]
     public void ResultOfT_TryGetError_WithRealError_ReturnsRealError()
     {
@@ -249,7 +249,7 @@ public class ResultDynamicInvocationTests
     [Fact]
     public void ResultOfT_GetHashCode_WithNullValue_DoesNotThrow()
     {
-        var r = Result.Success<string>(null);
+        var r = Result.Success<string?>(null);
         var hc = r.GetHashCode(); // Should return 0 for value
         Assert.NotEqual(0, hc); // _state hashcode will make it non-zero overall
     }

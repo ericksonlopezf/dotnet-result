@@ -265,6 +265,63 @@ public class ResultJsonConverterCoverageTests
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().Be(42);
     }
+
+    [Fact]
+    public void ResultConverters_WhenContradictoryOrUninitializedJson_ThrowDescriptiveJsonExceptions()
+    {
+        var exUninitR = Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Result>("{ \"isUninitialized\": true }", Options));
+        exUninitR.Message.Should().Contain("Uninitialized");
+
+        var exContraR = Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Result>("{ \"isSuccess\": true, \"error\": { \"code\": \"E\", \"description\": \"D\" } }", Options));
+        exContraR.Message.Should().Contain("Contradictory");
+
+        var exWriteUninitR = Assert.Throws<JsonException>(() => JsonSerializer.Serialize(default(Result), Options));
+        exWriteUninitR.Message.Should().Contain("uninitialized");
+
+        var exUninitT = Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Result<int>>("{ \"isUninitialized\": true }", Options));
+        exUninitT.Message.Should().Contain("Uninitialized");
+
+        var exContraT1 = Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Result<int>>("{ \"isSuccess\": true, \"error\": { \"code\": \"E\", \"description\": \"D\" } }", Options));
+        exContraT1.Message.Should().Contain("Contradictory");
+
+        var exContraT2 = Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Result<int>>("{ \"isSuccess\": false, \"value\": 123 }", Options));
+        exContraT2.Message.Should().Contain("Contradictory");
+
+        var failNullVal = JsonSerializer.Deserialize<Result<string>>("{ \"isSuccess\": false, \"value\": null, \"error\": { \"code\": \"E\", \"description\": \"D\" } }", Options);
+        failNullVal.IsFailure.Should().BeTrue();
+
+        var exWriteUninitT = Assert.Throws<JsonException>(() => JsonSerializer.Serialize(default(Result<int>), Options));
+        exWriteUninitT.Message.Should().Contain("uninitialized");
+    }
+
+    [Fact]
+    public void ErrorJsonConverter_StrictEnums_AcceptsDefaultAndNullEnumsAndRejectsInvalidOnes()
+    {
+        var strictOpts = new JsonSerializerOptions
+        {
+            PropertyNameCaseInsensitive = true,
+            Converters = { new ErrorJsonConverter(strictEnums: true) }
+        };
+
+        var validDefaultJson = "{ \"code\": \"E.1\", \"description\": \"D\", \"type\": \"failure\", \"severity\": \"error\", \"retryability\": \"not_applicable\" }";
+        var e1 = JsonSerializer.Deserialize<Error>(validDefaultJson, strictOpts)!;
+        e1.Type.Should().Be(ErrorType.Failure);
+        e1.Severity.Should().Be(ErrorSeverity.Error);
+        e1.Retryability.Should().Be(ErrorRetryability.NotApplicable);
+
+        var validNullEnumJson = "{ \"code\": \"E.2\", \"description\": \"D\", \"type\": null, \"severity\": null, \"retryability\": null }";
+        var e2 = JsonSerializer.Deserialize<Error>(validNullEnumJson, strictOpts)!;
+        e2.Type.Should().Be(ErrorType.Failure);
+
+        var exType = Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Error>("{ \"code\": \"E\", \"description\": \"D\", \"type\": \"Bogus\" }", strictOpts));
+        exType.Message.Should().Contain("Bogus");
+
+        var exSev = Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Error>("{ \"code\": \"E\", \"description\": \"D\", \"severity\": \"Bogus\" }", strictOpts));
+        exSev.Message.Should().Contain("Bogus");
+
+        var exRetry = Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Error>("{ \"code\": \"E\", \"description\": \"D\", \"retryability\": \"Bogus\" }", strictOpts));
+        exRetry.Message.Should().Contain("Bogus");
+    }
 }
 
 

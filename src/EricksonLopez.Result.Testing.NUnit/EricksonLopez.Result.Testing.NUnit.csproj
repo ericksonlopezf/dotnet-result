@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Copyright © Erickson Lopez. MIT License. -->
   <PropertyGroup>
-    <TargetFrameworks>net8.0;net9.0;net10.0</TargetFrameworks>
-    <LangVersion>latest</LangVersion>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>14.0</LangVersion>
     <AssemblyName>EricksonLopez.Result.Testing.NUnit</AssemblyName>
     <RootNamespace>EricksonLopez.Result.Testing.NUnit</RootNamespace>
     <IsPackable>true</IsPackable>
@@ -20,7 +20,10 @@
     <RepositoryType>git</RepositoryType>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <Nullable>enable</Nullable>
+    <!-- EX-AOT-PARTIAL: NUnit assertion framework relies on runtime reflection for test adapters (not Native AOT compatible) -->
     <IsAotCompatible>false</IsAotCompatible>
+    <IsTrimmable>false</IsTrimmable>
+    <EnableTrimAnalyzer>false</EnableTrimAnalyzer>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <PackageTags>$(CommonPackageTags);result;nunit;unit-testing;assertions;test-adapter</PackageTags>
   </PropertyGroup>
@@ -34,8 +37,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Include="build\EricksonLopez.Result.Testing.NUnit.targets" Pack="true" PackagePath="build\EricksonLopez.Result.Testing.NUnit.targets" />
+    <None Include="build\EricksonLopez.Result.Testing.NUnit.targets" Pack="true" PackagePath="buildTransitive\EricksonLopez.Result.Testing.NUnit.targets" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="EricksonLopez.Result.Testing.NUnit.Tests" Key="$(PublicKey)" />
   </ItemGroup>
 </Project>
-
-

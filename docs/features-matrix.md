@@ -6,28 +6,28 @@
 
 ## 1. Feature Support by Framework Version
 
-| Feature / Package | .NET 8.0 LTS | .NET 9.0 STS | .NET 10.0 Preview/LTS | Native AOT |
-|---|:---:|:---:|:---:|:---:|
-| `EricksonLopez.Result` (Core) | ✅ Full | ✅ Full | ✅ Full | ✅ Certified |
-| `EricksonLopez.Result.Maybe` | ✅ Full | ✅ Full | ✅ Full | ✅ Certified |
-| `EricksonLopez.Result.Generic` | ✅ Full | ✅ Full | ✅ Full | ✅ Certified |
-| `EricksonLopez.Result.AspNetCore` | ✅ Full | ✅ Full | ✅ Full | ✅ Certified |
-| `EricksonLopez.Result.OpenApi` | ✅ Full | ✅ Full | ✅ Full | ✅ Certified |
-| `EricksonLopez.Result.OpenTelemetry` | ✅ Full | ✅ Full | ✅ Full | ✅ Certified |
-| `EricksonLopez.Result.FluentValidation` | ✅ Full | ✅ Full | ✅ Full | ✅ Certified |
-| `EricksonLopez.Result.MediatR` | ✅ Full | ✅ Full | ✅ Full | ⚠️ Non-AOT (Legacy, see ADR-018) |
-| `EricksonLopez.Result.Serialization` | ✅ Full | ✅ Full | ✅ Full | ✅ Certified |
-| `EricksonLopez.Result.Serialization.Generators` | `netstandard2.0` | `netstandard2.0` | `netstandard2.0` | ✅ Compiler Tool |
-| `EricksonLopez.Result.DomainErrors.Generators` | `netstandard2.0` | `netstandard2.0` | `netstandard2.0` | ✅ Compiler Tool |
-| `EricksonLopez.Result.EntityFrameworkCore` | ✅ Full | ✅ Full | ✅ Full | ✅ Certified |
-| `EricksonLopez.Result.Polly` | ✅ Full | ✅ Full | ✅ Full | ✅ Certified |
-| `EricksonLopez.Result.MassTransit` | ✅ Full | ✅ Full | ✅ Full | ⚠️ Non-AOT (see ADR-025) |
-| `EricksonLopez.Result.Dapr` | ✅ Full | ✅ Full | ✅ Full | ✅ Certified |
-| `EricksonLopez.Result.Grpc` | ✅ Full | ✅ Full | ✅ Full | ✅ Certified |
-| `EricksonLopez.Result.Analyzers` | `netstandard2.0` | `netstandard2.0` | `netstandard2.0` | ✅ Compiler Tool |
-| `EricksonLopez.Result.Testing` | ✅ Full | ✅ Full | ✅ Full | ❌ Test Only |
-| `EricksonLopez.Result.Testing.XUnit` | ✅ Full | ✅ Full | ✅ Full | ❌ Test Only |
-| `EricksonLopez.Result.Testing.NUnit` | ✅ Full | ✅ Full | ✅ Full | ❌ Test Only |
+| Feature / Package | Target Framework | .NET 10.0 LTS | Native AOT |
+|---|:---:|:---:|:---:|
+| `EricksonLopez.Result` (Core) | `net10.0` | ✅ Full | ✅ Certified |
+| `EricksonLopez.Result.Maybe` | `net10.0` | ✅ Full | ✅ Certified |
+| `EricksonLopez.Result.Generic` | `net10.0` | ✅ Full | ✅ Certified |
+| `EricksonLopez.Result.AspNetCore` | `net10.0` | ✅ Full | ✅ Certified |
+| `EricksonLopez.Result.OpenApi` | `net10.0` | ✅ Full | ✅ Certified |
+| `EricksonLopez.Result.OpenTelemetry` | `net10.0` | ✅ Full | ✅ Certified |
+| `EricksonLopez.Result.FluentValidation` | `net10.0` | ✅ Full | ✅ Certified |
+| `EricksonLopez.Result.MediatR` | `net10.0` | ✅ Full | ⚠️ Non-AOT (Legacy, see ADR-018) |
+| `EricksonLopez.Result.Serialization` | `net10.0` | ✅ Full | ✅ Certified |
+| `EricksonLopez.Result.Serialization.Generators` | `netstandard2.0` | ✅ Compiler Host | ✅ Compiler Tool |
+| `EricksonLopez.Result.DomainErrors.Generators` | `netstandard2.0` | ✅ Compiler Host | ✅ Compiler Tool |
+| `EricksonLopez.Result.EntityFrameworkCore` | `net10.0` | ✅ Full | ❌ Incompatible (`EX-AOT-PARTIAL`) |
+| `EricksonLopez.Result.Polly` | `net10.0` | ✅ Full | ✅ Certified |
+| `EricksonLopez.Result.MassTransit` | `net10.0` | ✅ Full | ❌ Incompatible (`EX-AOT-PARTIAL`, ADR-025) |
+| `EricksonLopez.Result.Dapr` | `net10.0` | ✅ Full | ✅ Certified |
+| `EricksonLopez.Result.Grpc` | `net10.0` | ✅ Full | ✅ Certified |
+| `EricksonLopez.Result.Analyzers` | `netstandard2.0` | ✅ Compiler Host | ✅ Compiler Tool |
+| `EricksonLopez.Result.Testing` | `net10.0` | ✅ Full | ✅ Certified |
+| `EricksonLopez.Result.Testing.XUnit` | `net10.0` | ✅ Full | ❌ Incompatible (`EX-AOT-PARTIAL`) |
+| `EricksonLopez.Result.Testing.NUnit` | `net10.0` | ✅ Full | ❌ Incompatible (`EX-AOT-PARTIAL`) |
 
 ---
 
@@ -55,13 +55,16 @@
 | Error Type (`ErrorType`) | Default Severity | HTTP Status Code (RFC 9457) | gRPC Status Code | Typical Domain Scenario |
 |---|---|:---:|:---:|---|
 | `Validation` | `Warning` | **400 Bad Request** | `InvalidArgument` | Input data invariant violations, FluentValidation failures |
-| `Unauthorized` | `Warning` | **401 Unauthorized** | `Unauthenticated` | Missing or invalid authentication tokens |
-| `Forbidden` | `Warning` | **403 Forbidden** | `PermissionDenied` | Authenticated user lacks permission for the resource |
-| `NotFound` | `Info` | **404 Not Found** | `NotFound` | Requested entity or aggregate root does not exist |
-| `Conflict` | `Warning` | **409 Conflict** | `AlreadyExists` / `Aborted` | Optimistic concurrency conflict, unique constraint violation |
+| `Unauthorized` | `Error` | **401 Unauthorized** | `Unauthenticated` | Missing or invalid authentication tokens |
+| `Forbidden` | `Error` | **403 Forbidden** | `PermissionDenied` | Authenticated user lacks permission for the resource |
+| `NotFound` | `Warning` | **404 Not Found** | `NotFound` | Requested entity or aggregate root does not exist |
+| `Conflict` | `Warning` | **409 Conflict** | `AlreadyExists` | Optimistic concurrency conflict, unique constraint violation |
+| `Domain` | `Error` | **422 Unprocessable Entity** | `FailedPrecondition` | Business rule or domain invariant violation |
 | `Unavailable` | `Error` | **503 Service Unavailable** | `Unavailable` | Circuit breaker open, downstream service unavailable |
-| `Failure` | `Error` | **500 Internal Server Error** | `Internal` | Business rule invariant violation or unhandled domain failure |
-| `Unexpected` | `Error` | **500 Internal Server Error** | `Internal` | Unexpected exception caught during pipeline execution |
+| `Infrastructure` | `Error` | **500 Internal Server Error** | `DataLoss` | Database, file system, or network I/O failure |
+| `Failure` | `Error` | **500 Internal Server Error** | `Internal` | General unclassified domain or operation failure |
+| `Unexpected` | `Critical` | **500 Internal Server Error** | `Internal` | Unexpected exception caught during pipeline execution |
+| `Custom` | `Error` | **500 Internal Server Error** | `Internal` | Application-defined error type (configurable) |
 
 ---
 
@@ -80,5 +83,10 @@
 | `RESULT010` | Warning | Enabled | Security | `Exception.Message` used in `ResultExceptionBehavior` | ❌ |
 | `RESULT012` | Warning | Enabled | Usage | Method returns `default(Result)` or `default(Result<T>)` | ✅ Return Result |
 | `RESULT013` | Warning | Enabled | Usage | Avoid implicit boolean conversion of `Result` or `Result<T>` | ✅ Use `.IsSuccess` / `.IsFailure` |
+| `RESULT014` | Warning | Enabled | Reliability | Potentially uninitialized `default(Result)` evaluated in boolean condition | ❌ |
 | `RESULT_OTEL_001` | Info | Enabled | Observability | `TraceOutcome()` called without `ResultMetrics` registered | ❌ |
 | `RESULT_GEN_001` | Warning | Enabled | Usage | `[JsonSerializable(typeof(Result))]` has no effect for converter generation | ❌ |
+| `RESULT_DOM_001` | Warning | Enabled | Usage | Invalid C# identifier, parameter type, or placeholder in `*.errors.json` | ❌ |
+| `RESULT_DOM_002` | Warning | Enabled | Usage | Duplicate domain error factory method in `*.errors.json` | ❌ |
+| `RESULT_DOM_003` | Warning | Enabled | Usage | Malformed, deeply nested, or oversized JSON in `*.errors.json` | ❌ |
+| `RESULT_DOM_004` | Warning | Enabled | Usage | Unrecognized `type`, `severity`, or `retryability` value in `*.errors.json` | ❌ |

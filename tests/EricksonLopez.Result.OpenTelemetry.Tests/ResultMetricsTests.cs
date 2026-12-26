@@ -263,18 +263,13 @@ public class ResultMetricsTests : IDisposable
 
         var t1 = Task.Run(() =>
         {
-            Monitor.Enter(staticLock);
-            try
+            lock (staticLock)
             {
                 Thread.Sleep(500); // Give Thread 2 time to pass outer check and block on lock
                 // Calling StaticTrackSuccess while holding the lock
-                // Since Monitor is reentrant, this will acquire the lock again, initialize, and return
+                // Since Lock is reentrant on the owning thread, this acquires the lock again, initializes, and returns
                 ResultMetrics.StaticTrackSuccess("ThreadAOp");
                 return ResultMetrics.StaticMeterForTesting;
-            }
-            finally
-            {
-                Monitor.Exit(staticLock);
             }
         });
 
@@ -368,6 +363,39 @@ public class ResultMetricsTests : IDisposable
         await Task.WhenAll(tasks);
         Assert.All(tasks, t => Assert.True(t.IsCompletedSuccessfully));
         ResultMetrics.ResetStaticMeterForTesting();
+    }
+
+    [Fact]
+    public void TrackFailure_Enforces_MaxDistinctErrorCodes_CardinalityCap_And_TagTruncation()
+    {
+        var meter = new Meter(ResultMetrics.MeterName, "1.0.0");
+        using var metrics = new ResultMetrics(meter, ownsMeter: true, maxDistinctErrorCodes: 8);
+        _measurements.Clear();
+
+        for (int i = 0; i < 50; i++)
+        {
+            metrics.TrackFailure("BoundedOp", $"DynamicCode.{i}", "failure");
+        }
+
+        // Repeating one of the first 8 codes still emits its exact code
+        metrics.TrackFailure("BoundedOp", "DynamicCode.0", "failure");
+
+        // Oversized tag (>128 chars) is truncated safely
+        var hugeOp = new string('X', 300);
+        metrics.TrackSuccess(hugeOp);
+
+        var distinctCodes = _measurements
+            .SelectMany(m => m.Tags.ToArray())
+            .Where(t => t.Key == "ericksonlopez.result.error.code")
+            .Select(t => (string)t.Value!)
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+
+        Assert.Equal(9, distinctCodes.Count); // 8 bounded codes + "__other__"
+        Assert.Contains(ResultMetrics.OverflowTagValue, distinctCodes);
+
+        var lastOpTag = (string)_measurements.Last().Tags.ToArray().Single(t => t.Key == "ericksonlopez.result.operation.name").Value!;
+        Assert.Equal(ResultMetrics.MaxTagValueLength, lastOpTag.Length);
     }
 }
 

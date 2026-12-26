@@ -12,14 +12,13 @@ Dapr (Distributed Application Runtime) is a cloud-native distributed application
 ## Decision
 We created `EricksonLopez.Result.Dapr`:
 1. **State Store Result Extensions**:
-   - `GetStateWithResultAsync<T>`: Retrieves state entries, converting missing keys to `Error.NotFound(DaprErrorCodes.StateNotFound, ...)` without throwing.
-   - `SaveStateWithResultAsync<T>`: Saves state with ETag optimistic concurrency enforcement, capturing `DaprException` and mapping ETag mismatches to `Error.Conflict(DaprErrorCodes.EtagMismatch, ...)`.
-   - `ExecuteStateTransactionWithResultAsync` and `GetBulkStateWithResultAsync`: Wrap transactional and batch operations in structured `Result` envelopes.
+   - `GetStateWithResultAsync<T>` and `GetStateAndETagWithResultAsync<T>`: Retrieve state entries and ETags via `GetStateEntryAsync`, converting missing keys (even for non-nullable value types such as `int` or `bool` when ETag is empty) to `Error.NotFound(DaprErrorCodes.StateNotFound, ...)` without throwing.
+   - `SaveStateWithResultAsync<T>` and `DeleteStateWithResultAsync`: Save or delete state with ETag optimistic concurrency enforcement (`TrySaveStateAsync` / `TryDeleteStateAsync`), mapping ETag mismatches (`false` return or `RpcException` `Aborted`/`FailedPrecondition`) to `Error.Conflict(DaprErrorCodes.EtagMismatch, ...)` with `ErrorRetryability.Transient`.
 2. **Pub/Sub Topic Result Mapping**:
-   - `ToDaprTopicResult(this Result)` and `ToDaprTopicResult<T>(this Result<T>)`: Translates `Result` outcomes into HTTP `IResult` responses matching Dapr runtime semantics:
-     - `IsSuccess == true`: HTTP `200 OK` (`ACK`, message committed).
-     - `IsFailure == true` and `Retryability == Transient`: HTTP `503 Service Unavailable` (`RETRY`, triggers backoff redelivery).
-     - `IsFailure == true` and `Retryability == Permanent`: HTTP `422 Unprocessable Entity` with `DaprErrorResponse("DROP", ...)` (`DROP`, moves message to dead-letter queue).
+   - `ToDaprTopicResult(this Result)` and `ToDaprTopicResult<T>(this Result<T>)`: Translates `Result` outcomes into HTTP `IResult` responses matching the Dapr HTTP Pub/Sub specification:
+     - `IsSuccess == true`: HTTP `200 OK` with `{"status":"SUCCESS"}` (`ACK`, message committed).
+     - `IsFailure == true` and `Retryability == Transient`: HTTP `503 Service Unavailable` with `DaprErrorResponse("RETRY", ...)` (`RETRY`, triggers backoff redelivery).
+     - `IsFailure == true` and `Retryability != Transient`: HTTP `200 OK` with `DaprErrorResponse("DROP", ...)` (`DROP`, instructs Dapr sidecar to drop or route to dead-letter topic rather than treating a `4xx` status as `RETRY`).
 3. **Canonical Error Codes**: Standardized constants in `DaprErrorCodes` (`StateNotFound`, `EtagMismatch`, `SidecarUnavailable`, `OperationFailed`).
 
 ## Consequences

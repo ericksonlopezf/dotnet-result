@@ -67,7 +67,7 @@ public class ResultActivityExtensionsTests : IDisposable
 
         result.TraceOutcome("Op1", activity, metrics);
 
-        Assert.Equal(ActivityStatusCode.Ok, activity.Status);
+        Assert.Equal(ActivityStatusCode.Unset, activity.Status);
         Assert.Equal("Op1", activity.GetTagItem("ericksonlopez.result.operation.name"));
         Assert.Equal("success", activity.GetTagItem("ericksonlopez.result.outcome"));
 
@@ -85,10 +85,11 @@ public class ResultActivityExtensionsTests : IDisposable
         result.TraceOutcome("Op2", activity, metrics);
 
         Assert.Equal(ActivityStatusCode.Error, activity.Status);
-        Assert.Equal("Desc", activity.StatusDescription);
+        Assert.Equal("F", activity.StatusDescription);
         Assert.Equal("failure", activity.GetTagItem("error.type"));
         Assert.Equal("F", activity.GetTagItem("ericksonlopez.result.error.code"));
         Assert.Equal("error", activity.GetTagItem("ericksonlopez.result.error.severity"));
+        Assert.Equal("not_applicable", activity.GetTagItem("ericksonlopez.result.error.retryability"));
         Assert.Equal("Op2", activity.GetTagItem("ericksonlopez.result.operation.name"));
         Assert.Equal("failure", activity.GetTagItem("ericksonlopez.result.outcome"));
 
@@ -104,7 +105,7 @@ public class ResultActivityExtensionsTests : IDisposable
 
         result.TraceOutcome("Op1", activity); // metrics = null
 
-        Assert.Equal(ActivityStatusCode.Ok, activity.Status);
+        Assert.Equal(ActivityStatusCode.Unset, activity.Status);
         Assert.Equal("Op1", activity.GetTagItem("ericksonlopez.result.operation.name"));
         Assert.Equal("success", activity.GetTagItem("ericksonlopez.result.outcome"));
 
@@ -147,10 +148,11 @@ public class ResultActivityExtensionsTests : IDisposable
 
         result.TraceOnFailure("Op4", activity, metrics);
 
-        Assert.Equal(ActivityStatusCode.Error, activity.Status);
+        // 4xx NotFound leaves server/internal span status Unset per OTel SemConv while recording tags & metrics
+        Assert.Equal(ActivityStatusCode.Unset, activity.Status);
         Assert.Equal("failure", activity.GetTagItem("ericksonlopez.result.outcome"));
         Assert.Equal("not_found", activity.GetTagItem("error.type"));
-        Assert.Equal("N", activity.GetTagItem("ericksonlopez.result.error.code"));
+        Assert.Equal("N.NotFound", activity.GetTagItem("ericksonlopez.result.error.code"));
         Assert.Equal("warning", activity.GetTagItem("ericksonlopez.result.error.severity"));
         Assert.Equal("Op4", activity.GetTagItem("ericksonlopez.result.operation.name"));
 
@@ -166,7 +168,7 @@ public class ResultActivityExtensionsTests : IDisposable
 
         result.TraceOnFailure("Op4", activity); // null metrics
 
-        Assert.Equal(ActivityStatusCode.Error, activity.Status);
+        Assert.Equal(ActivityStatusCode.Unset, activity.Status);
         Assert.Equal("failure", activity.GetTagItem("ericksonlopez.result.outcome"));
         Assert.Empty(_measurements);
     }
@@ -194,7 +196,7 @@ public class ResultActivityExtensionsTests : IDisposable
 
         result.TraceOnSuccess("Op6", activity, metrics);
 
-        Assert.Equal(ActivityStatusCode.Ok, activity.Status);
+        Assert.Equal(ActivityStatusCode.Unset, activity.Status);
         Assert.Equal("success", activity.GetTagItem("ericksonlopez.result.outcome"));
         Assert.Equal("Op6", activity.GetTagItem("ericksonlopez.result.operation.name"));
 
@@ -210,13 +212,12 @@ public class ResultActivityExtensionsTests : IDisposable
 
         result.TraceOnSuccess("Op6", activity);
 
-        Assert.Equal(ActivityStatusCode.Ok, activity.Status);
+        Assert.Equal(ActivityStatusCode.Unset, activity.Status);
         Assert.Equal("success", activity.GetTagItem("ericksonlopez.result.outcome"));
         Assert.Empty(_measurements);
     }
 
 
-    // ---------------------- Result<T> tests ------------------------
 
     [Fact]
     public void TraceOutcome_ResultT_Success_SetsActivityStatusToOk_AndRecordsMetrics()
@@ -227,7 +228,7 @@ public class ResultActivityExtensionsTests : IDisposable
 
         result.TraceOutcome("Op7", activity, metrics);
 
-        Assert.Equal(ActivityStatusCode.Ok, activity.Status);
+        Assert.Equal(ActivityStatusCode.Unset, activity.Status);
         Assert.Equal("Op7", activity.GetTagItem("ericksonlopez.result.operation.name"));
         Assert.Equal("success", activity.GetTagItem("ericksonlopez.result.outcome"));
 
@@ -244,8 +245,9 @@ public class ResultActivityExtensionsTests : IDisposable
 
         result.TraceOutcome("Op8", activity, metrics);
 
-        Assert.Equal(ActivityStatusCode.Error, activity.Status);
-        Assert.Equal("Desc", activity.StatusDescription);
+        // Conflict (409 Warning) leaves server/internal span status Unset while recording tags & metrics
+        Assert.Equal(ActivityStatusCode.Unset, activity.Status);
+        Assert.Null(activity.StatusDescription);
         Assert.Equal("conflict", activity.GetTagItem("error.type"));
         Assert.Equal("C", activity.GetTagItem("ericksonlopez.result.error.code"));
         Assert.Equal("warning", activity.GetTagItem("ericksonlopez.result.error.severity"));
@@ -264,7 +266,7 @@ public class ResultActivityExtensionsTests : IDisposable
 
         result.TraceOutcome("Op7", activity); // metrics = null
 
-        Assert.Equal(ActivityStatusCode.Ok, activity.Status);
+        Assert.Equal(ActivityStatusCode.Unset, activity.Status);
         Assert.Equal("Op7", activity.GetTagItem("ericksonlopez.result.operation.name"));
         Assert.Equal("success", activity.GetTagItem("ericksonlopez.result.outcome"));
 
@@ -279,7 +281,7 @@ public class ResultActivityExtensionsTests : IDisposable
 
         result.TraceOutcome("Op8", activity); // metrics = null
 
-        Assert.Equal(ActivityStatusCode.Error, activity.Status);
+        Assert.Equal(ActivityStatusCode.Unset, activity.Status);
         Assert.Equal("conflict", activity.GetTagItem("error.type"));
         Assert.Empty(_measurements);
     }
@@ -359,7 +361,7 @@ public class ResultActivityExtensionsTests : IDisposable
 
         result.TraceOnSuccess("Op12", activity, metrics);
 
-        Assert.Equal(ActivityStatusCode.Ok, activity.Status);
+        Assert.Equal(ActivityStatusCode.Unset, activity.Status);
         Assert.Equal("Op12", activity.GetTagItem("ericksonlopez.result.operation.name"));
         Assert.Equal("success", activity.GetTagItem("ericksonlopez.result.outcome"));
 
@@ -375,7 +377,7 @@ public class ResultActivityExtensionsTests : IDisposable
 
         result.TraceOnSuccess("Op12", activity);
 
-        Assert.Equal(ActivityStatusCode.Ok, activity.Status);
+        Assert.Equal(ActivityStatusCode.Unset, activity.Status);
         Assert.Equal("Op12", activity.GetTagItem("ericksonlopez.result.operation.name"));
         Assert.Equal("success", activity.GetTagItem("ericksonlopez.result.outcome"));
         Assert.Empty(_measurements);
@@ -515,8 +517,8 @@ public class ResultActivityExtensionsTests : IDisposable
             Activity.Current = previous;
         }
 
-        Assert.Equal(ActivityStatusCode.Ok, targetAct.Status);
-        Assert.Equal(ActivityStatusCode.Unset, currentAct.Status);
+        Assert.Equal("success", targetAct.GetTagItem("ericksonlopez.result.outcome"));
+        Assert.Null(currentAct.GetTagItem("ericksonlopez.result.outcome"));
     }
 
     [Fact]
@@ -549,7 +551,7 @@ public class ResultActivityExtensionsTests : IDisposable
         Activity.Current = currentAct;
         try { Result.Success().TraceOnSuccess("Fallback", targetActivity: null); }
         finally { Activity.Current = previous; }
-        Assert.NotEqual(ActivityStatusCode.Unset, currentAct.Status);
+        Assert.Equal("success", currentAct.GetTagItem("ericksonlopez.result.outcome"));
     }
 
     [Fact]
@@ -582,7 +584,7 @@ public class ResultActivityExtensionsTests : IDisposable
         Activity.Current = currentAct;
         try { Result.Success(1).TraceOnSuccess("Fallback", targetActivity: null); }
         finally { Activity.Current = previous; }
-        Assert.NotEqual(ActivityStatusCode.Unset, currentAct.Status);
+        Assert.Equal("success", currentAct.GetTagItem("ericksonlopez.result.outcome"));
     }
 
     [Fact]
@@ -613,6 +615,32 @@ public class ResultActivityExtensionsTests : IDisposable
         Assert.Equal("Result is uninitialized", act.StatusDescription);
         Assert.Equal("UninitOpT", act.GetTagItem("ericksonlopez.result.operation.name"));
         Assert.Equal("uninitialized", act.GetTagItem("ericksonlopez.result.outcome"));
+    }
+
+    [Fact]
+    public void TraceOutcome_Respects_ResultTraceOptions_And_Records_Uninitialized_FailureMetric()
+    {
+        using var act = CreateTestActivity();
+        var metrics = new ResultMetrics(new Meter(ResultMetrics.MeterName, "1.0"));
+        var opts = new ResultTraceOptions
+        {
+            IncludeErrorDescriptionInStatus = true,
+            RecordClientErrorsAsActivityError = true,
+            SetOkStatusOnSuccess = true
+        };
+
+        Result.Failure(Error.NotFound("User.Missing", "Explicit opted-in desc")).TraceOutcome("GetUser", act, metrics, opts);
+        Assert.Equal(ActivityStatusCode.Error, act.Status);
+        Assert.Equal("Explicit opted-in desc", act.StatusDescription);
+
+        using var okAct = CreateTestActivity();
+        Result.Success().TraceOutcome("OkOp", okAct, metrics, opts);
+        Assert.Equal(ActivityStatusCode.Ok, okAct.Status);
+
+        _measurements.Clear();
+        default(Result).TraceOutcome("UninitMetricOp", null, metrics);
+        var m = Assert.Single(_measurements);
+        Assert.Contains(m.Tags.ToArray(), t => t.Key == "ericksonlopez.result.error.code" && (string)t.Value! == "Result.Uninitialized");
     }
 }
 

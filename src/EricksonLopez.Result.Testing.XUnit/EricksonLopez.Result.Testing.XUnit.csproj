@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Copyright © Erickson Lopez. MIT License. -->
   <PropertyGroup>
-    <TargetFrameworks>net8.0;net9.0;net10.0</TargetFrameworks>
-    <LangVersion>latest</LangVersion>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>14.0</LangVersion>
     <AssemblyName>EricksonLopez.Result.Testing.XUnit</AssemblyName>
     <RootNamespace>EricksonLopez.Result.Testing.XUnit</RootNamespace>
     <IsPackable>true</IsPackable>
@@ -20,15 +20,16 @@
     <RepositoryType>git</RepositoryType>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <Nullable>enable</Nullable>
+    <!-- EX-AOT-PARTIAL: xUnit assertion framework relies on runtime reflection for test adapters (not Native AOT compatible) -->
     <IsAotCompatible>false</IsAotCompatible>
-    <!-- xUnit.core is not AOT-compatible; test packages are never deployed in AOT production code -->
+    <IsTrimmable>false</IsTrimmable>
+    <EnableTrimAnalyzer>false</EnableTrimAnalyzer>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <PackageTags>$(CommonPackageTags);result;xunit;unit-testing;assertions;test-adapter</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- xunit.v3.assert ships XunitException in Xunit.Sdk; compatible with xUnit 3.x test projects. -->
-    <PackageReference Include="xunit.v3.assert" />
+    <PackageReference Include="xunit.assert" />
   </ItemGroup>
 
   <ItemGroup>
@@ -36,8 +37,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Include="build\EricksonLopez.Result.Testing.XUnit.targets" Pack="true" PackagePath="build\EricksonLopez.Result.Testing.XUnit.targets" />
+    <None Include="build\EricksonLopez.Result.Testing.XUnit.targets" Pack="true" PackagePath="buildTransitive\EricksonLopez.Result.Testing.XUnit.targets" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="EricksonLopez.Result.Testing.XUnit.Tests" Key="$(PublicKey)" />
   </ItemGroup>
 </Project>
-
-

@@ -1,4 +1,5 @@
 // Copyright © Erickson Lopez. MIT License.
+using System;
 using System.Threading.Tasks;
 using AwesomeAssertions;
 using MassTransit;
@@ -145,5 +146,119 @@ public class MassTransitResultTests
         configurator.UseResultFilter(onFault);
 
         configurator.Received(1).AddPipeSpecification(Arg.Any<IPipeSpecification<ConsumeContext<TestMessage>>>());
+    }
+
+    [Fact]
+    public async Task ResultConsumeFilter_PublishesResultFault_OnPermanentFailure_And_ThrowsTransientFault_OnTransientFailure()
+    {
+        var filter = new ResultConsumeFilter<TestMessage>();
+
+        // 1. Permanent domain failure -> publishes ResultFault and does not throw
+        var (permContext, getPermFault) = CreateTestConsumeContext(new TestMessage());
+        var permPipe = Substitute.For<IPipe<ConsumeContext<TestMessage>>>();
+        permPipe.Send(permContext).Returns(async _ =>
+        {
+            var consumer = new StubResultConsumer(Result.Failure(
+                Error.Validation("Order.Invalid", "Invalid quantity").WithRetryability(ErrorRetryability.Permanent)));
+            await consumer.Consume(permContext);
+        });
+
+        await filter.Send(permContext, permPipe);
+        var publishedFault = getPermFault();
+        publishedFault.Should().NotBeNull();
+        publishedFault!.Code.Should().Be("Order.Invalid");
+
+        // 2. Transient infrastructure failure -> throws ResultTransientFaultException to trigger MassTransit retry
+        var (transContext, getTransFault) = CreateTestConsumeContext(new TestMessage());
+        var transPipe = Substitute.For<IPipe<ConsumeContext<TestMessage>>>();
+        transPipe.Send(transContext).Returns(async _ =>
+        {
+            var consumer = new StubResultConsumer(Result.Failure(
+                Error.Unavailable("Db.Timeout", "Database busy")));
+            await consumer.Consume(transContext);
+        });
+
+        var transientEx = await Assert.ThrowsAsync<ResultTransientFaultException>(() => filter.Send(transContext, transPipe));
+        transientEx.Error.Code.Should().Be("Db.Timeout");
+        getTransFault().Should().BeNull();
+
+        // 3. Uninitialized default(Result) -> throws InvalidOperationException
+        var (uninitContext, _) = CreateTestConsumeContext(new TestMessage());
+        var uninitPipe = Substitute.For<IPipe<ConsumeContext<TestMessage>>>();
+        uninitPipe.Send(uninitContext).Returns(async _ =>
+        {
+            var consumer = new StubResultConsumer(default);
+            await consumer.Consume(uninitContext);
+        });
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => filter.Send(uninitContext, uninitPipe));
+    }
+
+    private static (ConsumeContext<TestMessage> Context, Func<ResultFault?> GetPublishedFault) CreateTestConsumeContext(TestMessage message)
+    {
+        var payloads = new System.Collections.Generic.Dictionary<Type, object>();
+        ResultFault? publishedFault = null;
+
+        var ctx = Substitute.For<ConsumeContext<TestMessage>>();
+        ctx.Message.Returns(message);
+        ctx.CancellationToken.Returns(System.Threading.CancellationToken.None);
+
+        ctx.AddOrUpdatePayload(
+                Arg.Any<PayloadFactory<ResultConsumeFilter<TestMessage>>>(),
+                Arg.Any<UpdatePayloadFactory<ResultConsumeFilter<TestMessage>>>())
+            .Returns(call =>
+            {
+                var val = payloads.TryGetValue(typeof(ResultConsumeFilter<TestMessage>), out var existing)
+                    ? call.ArgAt<UpdatePayloadFactory<ResultConsumeFilter<TestMessage>>>(1)((ResultConsumeFilter<TestMessage>)existing)
+                    : call.ArgAt<PayloadFactory<ResultConsumeFilter<TestMessage>>>(0)();
+                payloads[typeof(ResultConsumeFilter<TestMessage>)] = val;
+                return val;
+            });
+
+        ctx.AddOrUpdatePayload(
+                Arg.Any<PayloadFactory<IResultOutcome>>(),
+                Arg.Any<UpdatePayloadFactory<IResultOutcome>>())
+            .Returns(call =>
+            {
+                var val = payloads.TryGetValue(typeof(IResultOutcome), out var existing)
+                    ? call.ArgAt<UpdatePayloadFactory<IResultOutcome>>(1)((IResultOutcome)existing)
+                    : call.ArgAt<PayloadFactory<IResultOutcome>>(0)();
+                payloads[typeof(IResultOutcome)] = val;
+                return val;
+            });
+
+        ctx.TryGetPayload(out Arg.Any<ResultConsumeFilter<TestMessage>?>())
+            .Returns(call =>
+            {
+                if (payloads.TryGetValue(typeof(ResultConsumeFilter<TestMessage>), out var val))
+                {
+                    call[0] = (ResultConsumeFilter<TestMessage>)val;
+                    return true;
+                }
+                call[0] = null;
+                return false;
+            });
+
+        ctx.TryGetPayload(out Arg.Any<IResultOutcome?>())
+            .Returns(call =>
+            {
+                if (payloads.TryGetValue(typeof(IResultOutcome), out var val))
+                {
+                    call[0] = (IResultOutcome)val;
+                    return true;
+                }
+                call[0] = null;
+                return false;
+            });
+
+        ctx.Publish(Arg.Do<ResultFault>(f => publishedFault = f), Arg.Any<System.Threading.CancellationToken>())
+            .Returns(Task.CompletedTask);
+
+        return (ctx, () => publishedFault);
+    }
+
+    private sealed class StubResultConsumer(Result outcome) : ResultConsumer<TestMessage>
+    {
+        protected override Task<Result> ConsumeResult(ConsumeContext<TestMessage> context) => Task.FromResult(outcome);
     }
 }

@@ -18,12 +18,10 @@ public static class GrpcResultExtensions
     /// <typeparam name="TResponse">The gRPC response message type.</typeparam>
     /// <param name="call">The async unary call task.</param>
     /// <returns>A result containing the response or the mapped error.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="call"/> is <see langword="null"/>.</exception>
     public static async Task<Result<TResponse>> ToResultAsync<TResponse>(this AsyncUnaryCall<TResponse> call)
     {
-        if (call is null)
-        {
-            throw new ArgumentNullException(nameof(call));
-        }
+        ArgumentNullException.ThrowIfNull(call);
 
         try
         {
@@ -43,12 +41,10 @@ public static class GrpcResultExtensions
     /// <typeparam name="TResponse">The gRPC response message type.</typeparam>
     /// <param name="responseTask">The async response task.</param>
     /// <returns>A result containing the response or the mapped error.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="responseTask"/> is <see langword="null"/>.</exception>
     public static async Task<Result<TResponse>> ToResultAsync<TResponse>(this Task<TResponse> responseTask)
     {
-        if (responseTask is null)
-        {
-            throw new ArgumentNullException(nameof(responseTask));
-        }
+        ArgumentNullException.ThrowIfNull(responseTask);
 
         try
         {

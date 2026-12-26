@@ -36,7 +36,7 @@ public class IncludeDescriptionSecurityAnalyzerTests
             "database connection strings, and PII. " +
             "Use IncludeDescriptionInDevelopment(env) to safely restrict exposure to development only.",
             rule.Description.ToString());
-        Assert.Equal("https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/analyzers.md#RESULT009", rule.HelpLinkUri);
+        Assert.Equal("https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/analyzers.md#result009", rule.HelpLinkUri);
     }
 
     [Fact]
@@ -159,6 +159,37 @@ public class TestClass
     {
         bool local = false;
         local = true;
+    }
+}";
+        var diagnostics = await AnalyzerTestHelper.GetDiagnosticsAsync<IncludeDescriptionSecurityAnalyzer>(source);
+        Assert.Empty(diagnostics);
+    }
+
+    [Fact]
+    public async Task RESULT009_DoesNotTrigger_When_GuardedBy_IsDevelopment_Or_IsEnvironmentDevelopment()
+    {
+        const string source = @"
+using EricksonLopez.Result.AspNetCore;
+
+public interface IFakeEnv
+{
+    bool IsDevelopment();
+    bool IsEnvironment(string name);
+}
+
+public class StartupConfig
+{
+    public void Configure(ResultHttpOptions options, IFakeEnv env)
+    {
+        if (env.IsDevelopment())
+        {
+            options.IncludeDescription = true;
+        }
+
+        if (env.IsEnvironment(""Development""))
+        {
+            var devOpts = new ResultHttpOptions { IncludeDescription = true };
+        }
     }
 }";
         var diagnostics = await AnalyzerTestHelper.GetDiagnosticsAsync<IncludeDescriptionSecurityAnalyzer>(source);

@@ -446,16 +446,16 @@ public class ResultCombineTests
 
         Assert.Throws<InvalidOperationException>(() => Result.Combine(uninit, s2));
         Assert.Throws<InvalidOperationException>(() => Result.Combine(s1, uninitString));
-        
+
         Assert.Throws<InvalidOperationException>(() => Result.Combine(uninit, s2, s3));
         Assert.Throws<InvalidOperationException>(() => Result.Combine(s1, uninitString, s3));
         Assert.Throws<InvalidOperationException>(() => Result.Combine(s1, s2, uninit));
-        
+
         Assert.Throws<InvalidOperationException>(() => Result.Combine(uninit, s2, s3, s4));
         Assert.Throws<InvalidOperationException>(() => Result.Combine(s1, uninitString, s3, s4));
         Assert.Throws<InvalidOperationException>(() => Result.Combine(s1, s2, uninit, s4));
         Assert.Throws<InvalidOperationException>(() => Result.Combine(s1, s2, s3, uninitString));
-        
+
         Assert.Throws<InvalidOperationException>(() => Result.Combine(uninit, s2, s3, s4, s1));
         Assert.Throws<InvalidOperationException>(() => Result.Combine(s1, uninitString, s3, s4, s1));
         Assert.Throws<InvalidOperationException>(() => Result.Combine(s1, s2, uninit, s4, s1));

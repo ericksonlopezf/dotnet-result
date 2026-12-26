@@ -11,7 +11,6 @@ namespace EricksonLopez.Result.Tests.Core.Common;
 /// </summary>
 public class GetHashCodeContractTests
 {
-    // ─── Result (non-generic) ────────────────────────────────────────────────
 
     [Fact]
     public void GetHashCode_TwoSuccessResults_HaveSameHashCode()
@@ -84,7 +83,6 @@ public class GetHashCodeContractTests
         Assert.Equal("value", v);
     }
 
-    // ─── Result<T> (generic) ─────────────────────────────────────────────────
 
     [Fact]
     public void ResultOfT_GetHashCode_TwoSuccessWithSameValue_HaveSameHashCode()

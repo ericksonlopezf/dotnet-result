@@ -409,4 +409,29 @@ public class ResultGenericTests
         Assert.Throws<InvalidOperationException>(() => def.Match(x => x.ToString(), e => e.Reason));
         Assert.Throws<InvalidOperationException>(() => def.ToResult(e => Error.Unexpected("Code", e.Reason)));
     }
+
+    [Fact]
+    public void StateOverloads_Ensure_Recover_Tap_And_Fallbacks_BehaveCorrectly()
+    {
+        var err = new CustomDomainError("Invalid", 400);
+        var ok = Result<int, CustomDomainError>.Success(10);
+        var fail = Result<int, CustomDomainError>.Failure(err);
+
+        Assert.Equal(30, ok.Map(20, static (s, v) => s + v).Value);
+        Assert.Equal(10, ok.GetValueOrDefault(0));
+        Assert.Equal(99, fail.GetValueOrDefault(99));
+        Assert.Equal(405, fail.GetValueOrFallback(5, static (s, e) => e.ErrorCode + s));
+
+        var ensuredFail = ok.Ensure(15, static (min, v) => v >= min, static (min, v) => new CustomDomainError($"Below {min}: {v}", 422));
+        Assert.True(ensuredFail.IsFailure);
+        Assert.Contains("Below 15", ensuredFail.Error.Reason);
+
+        var recovered = ensuredFail.Recover(100, static (fallback, _) => Result<int, CustomDomainError>.Success(fallback));
+        Assert.True(recovered.IsSuccess);
+        Assert.Equal(100, recovered.Value);
+
+        int tappedVal = 0;
+        recovered.TapOnSuccess(5, (s, v) => tappedVal = s + v);
+        Assert.Equal(105, tappedVal);
+    }
 }

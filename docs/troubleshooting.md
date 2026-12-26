@@ -70,8 +70,13 @@ Choose one mode per application:
 | **`RESULT010`** | Warning | `Exception.Message` used in `ResultExceptionBehavior` error factory | Use fixed error code or sanitize exception details |
 | **`RESULT012`** | Warning | Method returns uninitialized `default(Result)` or `default(Result<T>)` | Return `Result.Success(...)` or `Result.Failure(...)` |
 | **`RESULT013`** | Warning | Implicit bool conversion of `Result` in condition context | Replace with explicit `.IsSuccess` or `.IsFailure` |
+| **`RESULT014`** | Warning | Potentially uninitialized `default(Result)` evaluated in boolean condition | Initialize `Result` explicitly and inspect `.IsSuccess` / `.IsFailure` / `.IsUninitialized` |
 | **`RESULT_OTEL_001`** | Info | `TraceOutcome()` called without `ResultMetrics` registered | Pass DI `ResultMetrics` instance or configure instrumentation |
 | **`RESULT_GEN_001`** | Warning | `[JsonSerializable(typeof(Result))]` on serializer context | Annotate generic `Result<T>` instead of non-generic `Result` |
+| **`RESULT_DOM_001`** | Warning | Invalid C# identifier, parameter type, or placeholder in `*.errors.json` | Fix identifier/type/placeholder in domain error JSON file |
+| **`RESULT_DOM_002`** | Warning | Duplicate domain error factory method in `*.errors.json` | Deduplicate method name in domain error JSON file |
+| **`RESULT_DOM_003`** | Warning | Malformed, deeply nested, or oversized JSON in `*.errors.json` | Validate JSON syntax and keep depth `<= 32`, size `<= 1 MB` |
+| **`RESULT_DOM_004`** | Warning | Unrecognized `type`, `severity`, or `retryability` value in `*.errors.json` | Use valid `ErrorType`, `ErrorSeverity`, and `ErrorRetryability` enum names |
 
 ---
 

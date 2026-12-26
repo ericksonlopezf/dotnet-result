@@ -30,7 +30,7 @@ public class EndpointFilterOpenApiAnalyzerTests
         Assert.Equal(
             "ResultEndpointFilter returns typed data at runtime but returns object? for its API Explorer schema. You must explicitly declare your types using Produces<T> to prevent schema degradation.",
             rule.Description.ToString());
-        Assert.Equal("https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/analyzers.md#RESULT008", rule.HelpLinkUri);
+        Assert.Equal("https://github.com/ericksonlopezf/dotnet-result/blob/main/docs/analyzers.md#result008", rule.HelpLinkUri);
     }
 
     [Fact]
@@ -369,6 +369,25 @@ public class TestClass
 }";
         var diagnostics = await AnalyzerTestHelper.GetDiagnosticsAsync<EndpointFilterOpenApiAnalyzer>(source);
         Assert.Equal(2, diagnostics.Length);
+    }
+
+    [Fact]
+    public async Task RESULT008_DoesNotTrigger_On_RouteGroupBuilder()
+    {
+        const string source = @"
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Routing;
+using EricksonLopez.Result.AspNetCore;
+
+public static class GroupSetup
+{
+    public static void Map(IEndpointRouteBuilder app)
+    {
+        var group = app.MapGroup(""/api/orders"").AddResultEndpointFilter();
+    }
+}";
+        var diagnostics = await AnalyzerTestHelper.GetDiagnosticsAsync<EndpointFilterOpenApiAnalyzer>(source);
+        Assert.DoesNotContain(diagnostics, d => d.Id == "RESULT008");
     }
 }
 

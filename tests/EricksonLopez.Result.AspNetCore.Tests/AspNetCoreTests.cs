@@ -28,7 +28,8 @@ public class AspNetCoreTests
     {
         var failure = Result.Failure(Error.NotFound("Item.NotFound", "Item was not found"));
         var httpResult = failure.ToHttpResult();
-        Assert.NotNull(httpResult);
+        var problem = Assert.IsType<Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult>(httpResult);
+        Assert.Equal(StatusCodes.Status404NotFound, problem.StatusCode);
     }
 
     [Fact]
@@ -41,7 +42,8 @@ public class AspNetCoreTests
         var result = Result.Failure(validationError);
 
         var httpResult = result.ToHttpResult(options);
-        Assert.NotNull(httpResult);
+        var problem = Assert.IsType<Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult>(httpResult);
+        Assert.Equal(StatusCodes.Status422UnprocessableEntity, problem.StatusCode);
     }
 
     [Fact]

@@ -17,7 +17,7 @@ public class ResultValidateAllCoverageTests
             () => Result.Success(),
             () => uninit
         ));
-        
+
     }
 
     [Fact]
@@ -43,7 +43,7 @@ public class ResultValidateAllCoverageTests
             v => Result.Success(),
             v => uninit
         ));
-        
+
     }
 
     [Fact]
@@ -138,7 +138,150 @@ public class ResultValidateAllCoverageTests
             (_, _) => ValueTask.FromResult(default(Result))
         ]));
     }
+
+    [Fact]
+    public void ValidateAll_MultipleFailures_ReturnsAndClearsArrayPoolBuffer()
+    {
+        var seeded = System.Buffers.ArrayPool<Error>.Shared.Rent(4);
+        System.Buffers.ArrayPool<Error>.Shared.Return(seeded, clearArray: true);
+
+        var result = Result.ValidateAll(
+            () => Result.Failure(Error.Validation("V1", "First")),
+            () => Result.Failure(Error.Validation("V2", "Second")),
+            () => Result.Failure(Error.Validation("V3", "Third")),
+            () => Result.Failure(Error.Validation("V4", "Fourth")));
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(4, result.Error.InnerErrors.Length);
+        Assert.Null(seeded[0]);
+        Assert.Null(seeded[1]);
+
+        var reRented = System.Buffers.ArrayPool<Error>.Shared.Rent(4);
+        try
+        {
+            Assert.Same(seeded, reRented);
+            Assert.Null(reRented[0]);
+        }
+        finally
+        {
+            System.Buffers.ArrayPool<Error>.Shared.Return(reRented, clearArray: true);
+        }
+    }
+
+    [Fact]
+    public async Task ValidateAll_AllOverloads_WhenValidatorElementIsNull_ThrowArgumentNullException()
+    {
+        Assert.Throws<ArgumentNullException>(() => Result.ValidateAll(() => Result.Success(), null!));
+        Assert.Throws<ArgumentNullException>(() => Result.ValidateAll("val", _ => Result.Success(), null!));
+
+        await Assert.ThrowsAsync<ArgumentNullException>(() => Result.ValidateAllAsync(
+            new Func<CancellationToken, Task<Result>>[] { _ => Task.FromResult(Result.Success()), null! }));
+        await Assert.ThrowsAsync<ArgumentNullException>(() => Result.ValidateAllAsync(
+            "val",
+            new Func<string, CancellationToken, Task<Result>>[] { (_, _) => Task.FromResult(Result.Success()), null! }));
+
+        await Assert.ThrowsAsync<ArgumentNullException>(async () => await Result.ValidateAllAsync(
+            new Func<CancellationToken, ValueTask<Result>>[] { _ => ValueTask.FromResult(Result.Success()), null! }));
+        await Assert.ThrowsAsync<ArgumentNullException>(async () => await Result.ValidateAllAsync(
+            "val",
+            new Func<string, CancellationToken, ValueTask<Result>>[] { (_, _) => ValueTask.FromResult(Result.Success()), null! }));
+
+        await Assert.ThrowsAsync<ArgumentNullException>(() => Result.ValidateAllParallelAsync(
+            new Func<CancellationToken, Task<Result>>[] { _ => Task.FromResult(Result.Success()), null! }));
+        await Assert.ThrowsAsync<ArgumentNullException>(() => Result.ValidateAllParallelAsync(
+            "val",
+            new Func<string, CancellationToken, Task<Result>>[] { (_, _) => Task.FromResult(Result.Success()), null! }));
+
+        using var cts = new CancellationTokenSource();
+        await cts.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Result.ValidateAllParallelAsync(
+            Array.Empty<Func<CancellationToken, Task<Result>>>(), cts.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Result.ValidateAllParallelAsync(
+            "val", Array.Empty<Func<string, CancellationToken, Task<Result>>>(), cts.Token));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Result.ValidateAllParallelAsync(
+            "val",
+            new Func<string, CancellationToken, Task<Result>>[] { (_, _) => Task.FromResult<Result>(default) }));
+    }
+
+    [Fact]
+    public async Task ValidateAllParallelAsync_BothOverloads_WhenLaterValidatorThrowsOrReturnsNull_ObservesAlreadyLaunchedFaults()
+    {
+        var unobserved = new System.Collections.Concurrent.ConcurrentBag<Exception>();
+        void Handler(object? sender, UnobservedTaskExceptionEventArgs e)
+        {
+            if (e.Exception.InnerException?.Message?.StartsWith("ParallelLaunchFault_", StringComparison.Ordinal) == true)
+            {
+                unobserved.Add(e.Exception);
+                e.SetObserved();
+            }
+        }
+
+        TaskScheduler.UnobservedTaskException += Handler;
+        try
+        {
+            await TriggerAbortedParallelLaunchesAsync();
+
+            for (int i = 0; i < 3; i++)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                GC.Collect();
+            }
+
+            Assert.Empty(unobserved);
+        }
+        finally
+        {
+            TaskScheduler.UnobservedTaskException -= Handler;
+        }
+
+        static async Task TriggerAbortedParallelLaunchesAsync()
+        {
+            var tcs1 = new TaskCompletionSource<Result>();
+            await Assert.ThrowsAsync<InvalidOperationException>(() => Result.ValidateAllParallelAsync(
+                new Func<CancellationToken, Task<Result>>[]
+                {
+                    _ => tcs1.Task,
+                    _ => Task.FromException<Result>(new InvalidOperationException("ParallelLaunchFault_Sync1")),
+                    _ => throw new InvalidOperationException("SyncValidatorThrow1")
+                }));
+            tcs1.SetException(new InvalidOperationException("ParallelLaunchFault_Late1"));
+
+            var tcs2 = new TaskCompletionSource<Result>();
+            await Assert.ThrowsAsync<ArgumentNullException>(() => Result.ValidateAllParallelAsync(
+                new Func<CancellationToken, Task<Result>>[]
+                {
+                    _ => tcs2.Task,
+                    _ => null!
+                }));
+            tcs2.SetException(new InvalidOperationException("ParallelLaunchFault_Late2"));
+
+            var tcs3 = new TaskCompletionSource<Result>();
+            await Assert.ThrowsAsync<InvalidOperationException>(() => Result.ValidateAllParallelAsync(
+                "payload",
+                new Func<string, CancellationToken, Task<Result>>[]
+                {
+                    (_, _) => tcs3.Task,
+                    (_, _) => Task.FromException<Result>(new InvalidOperationException("ParallelLaunchFault_Sync3")),
+                    (_, _) => throw new InvalidOperationException("SyncValidatorThrow3")
+                }));
+            tcs3.SetException(new InvalidOperationException("ParallelLaunchFault_Late3"));
+
+            var tcs4 = new TaskCompletionSource<Result>();
+            await Assert.ThrowsAsync<ArgumentNullException>(() => Result.ValidateAllParallelAsync(
+                "payload",
+                new Func<string, CancellationToken, Task<Result>>[]
+                {
+                    (_, _) => tcs4.Task,
+                    (_, _) => null!
+                }));
+            tcs4.SetException(new InvalidOperationException("ParallelLaunchFault_Late4"));
+        }
+    }
 }
+
 
 
 
