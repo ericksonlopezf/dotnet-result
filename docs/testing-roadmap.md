@@ -93,7 +93,7 @@ graph TD
 | [`EricksonLopez.Result.Testing`](../src/EricksonLopez.Result.Testing) | Core Testing | Framework-agnostic fluent assertions (`ShouldBeSuccess`, `ShouldBeFailure`) and assertion exception types. |
 | [`EricksonLopez.Result.Testing.NUnit`](../src/EricksonLopez.Result.Testing.NUnit) | Test Adapter | Testing assertion integration adapted for NUnit (`AssertionException`). |
 | [`EricksonLopez.Result.Testing.XUnit`](../src/EricksonLopez.Result.Testing.XUnit) | Test Adapter | Testing assertion integration adapted for xUnit (`XunitException`). |
-| [`EricksonLopez.Result.Dapr`](../src/EricksonLopez.Result.Dapr) | Cloud / Distributed | Dapr distributed state store and pub/sub extensions (`GetStateWithResultAsync`, `GetStateAndETagWithResultAsync`, `SaveStateWithResultAsync`, `DeleteStateWithResultAsync`, `PublishEventWithResultAsync`, `ToDaprTopicResult`). |
+| [`EricksonLopez.Result.Dapr`](../src/EricksonLopez.Result.Dapr) | Cloud / Distributed | Dapr distributed state store and pub/sub extensions (`GetStateWithResultAsync`, `GetStateAndETagWithResultAsync`, `SaveStateWithResultAsync`, `DeleteStateWithResultAsync`, `ToDaprTopicResult`). |
 | [`EricksonLopez.Result.Grpc`](../src/EricksonLopez.Result.Grpc) | Protocol Bridge | gRPC server interceptor (`ResultServerInterceptor`), status mapping (`ToStatusCode`), and client call extensions. |
 
 ---
@@ -142,11 +142,11 @@ All framework features are verified with unit and integration tests:
 
 | Component | Source File(s) | Test Project | Status | Coverage |
 |---|---|---|:---:|:---:|
-| Core Result Monad | `Result.cs`, `Result{T}.cs` | `EricksonLopez.Result.Tests` | `DONE` | 100% |
+| Core Result Monad | `Result.cs`, `ResultOfT.cs` | `EricksonLopez.Result.Tests` | `DONE` | 100% |
 | Error Model & Builder | `Error.cs`, `ErrorBuilder.cs`, `WellKnownErrors.cs` | `EricksonLopez.Result.Tests` | `DONE` | 100% |
 | Sync Operators | `ResultSyncExtensions.cs` | `EricksonLopez.Result.Tests` | `DONE` | 100% |
 | Async Task Operators | `ResultExtensions.cs` | `EricksonLopez.Result.Tests` | `DONE` | 100% |
-| Async ValueTask Operators | `ResultExtensions.ValueTask.cs` | `EricksonLopez.Result.Tests` | `DONE` | 100% |
+| Async ValueTask Operators | `ResultExtensions.cs` | `EricksonLopez.Result.Tests` | `DONE` | 100% |
 | LINQ Operators | `ResultLinqExtensions.cs` | `EricksonLopez.Result.Tests` | `DONE` | 100% |
 | Combinators & Validation | `Result.Combine.cs`, `Result.ValidateAll.cs` | `EricksonLopez.Result.Tests` | `DONE` | 100% |
 | Exception Safety (Try) | `Result.Try.cs` | `EricksonLopez.Result.Tests` | `DONE` | 100% |

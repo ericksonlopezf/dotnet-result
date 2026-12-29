@@ -13,7 +13,7 @@
 | **Target Frameworks** | `net10.0` (Runtime & Testing), `netstandard2.0` (Roslyn Analyzers & Source Generators) |
 | **Source Projects** | 20 production assemblies (Core, Generic, Maybe, AspNetCore, OpenApi, FluentValidation, MediatR, OpenTelemetry, Serialization, Serialization.Generators, Analyzers, Testing, Testing.XUnit, Testing.NUnit, EntityFrameworkCore, Polly, MassTransit, Dapr, Grpc, DomainErrors.Generators) |
 | **Test Projects** | 21 test suites (Unit, Integration, Compiler Analyzers, Source Generators, Native AOT Smoke Tests) |
-| **Test Cases** | 2,400+ automated `[Fact]` and `[Theory]` tests |
+| **Test Cases** | 2,692 test methods (`2,598` `[Fact]`/`[Test]`, `86` `[Theory]`/`[TestCase]`, `8` `[Property]`) plus `AotSmokeTest` |
 | **Coverage Metrics** | **100.00% Line Coverage**, **100.00% Method Coverage**, **98.50%+ Branch Coverage** |
 | **Mutation Testing** | Stryker.NET certified with **98.80%+ Global Mutation Score** (100% on 19/20 assemblies) |
 

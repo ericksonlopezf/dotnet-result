@@ -56,6 +56,6 @@
 
 ### Q10: How do I integrate `Result<T>` across distributed microservices using Dapr and gRPC?
 **A:**
-- **Dapr**: Use `EricksonLopez.Result.Dapr` extension methods such as `InvokeMethodGrpcResultAsync`, `GetStateResultAsync`, and `ExecuteTransactionResultAsync` on `DaprClient`. Unsuccessful invocations and state conflict errors are mapped to structured domain `Error` instances.
+- **Dapr**: Use `EricksonLopez.Result.Dapr` extension methods `GetStateWithResultAsync`, `GetStateAndETagWithResultAsync`, `SaveStateWithResultAsync`, and `DeleteStateWithResultAsync` on `DaprClient`, plus `ToDaprTopicResult()` for Pub/Sub HTTP callbacks. Unsuccessful state operations and ETag concurrency conflicts are mapped to structured domain `Error` instances.
 - **gRPC**: Use `EricksonLopez.Result.Grpc` to convert unary gRPC responses via `.ExecuteResultAsync(call)` or map between `Result<T>` and `RpcException` / `Status` via `error.ToRpcException()` and `rpcEx.ToResult<T>()`.
 

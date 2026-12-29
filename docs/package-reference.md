@@ -81,16 +81,16 @@ graph TD
     AspNetCore -.->|FrameworkReference| AspNetApp["Microsoft.AspNetCore.App"]
     OpenApi -.->|FrameworkReference| AspNetApp
     Dapr -.->|FrameworkReference| AspNetApp
-    OTel -.->|PackageReference| DIAbstractions["Microsoft.Extensions.DependencyInjection.Abstractions (10.0.x)"]
+    OTel -.->|PackageReference| DIAbstractions["Microsoft.Extensions.DependencyInjection.Abstractions 11.0.1"]
     FluentVal -.->|PackageReference| FV["FluentValidation 12.2.0"]
-    MediatR -.->|PackageReference| MR["MediatR 14.2.0"]
-    EFCore -.->|PackageReference| EFPkg["Microsoft.EntityFrameworkCore (10.0.12)"]
+    MediatR -.->|PackageReference| MR["MediatR 15.0.0"]
+    EFCore -.->|PackageReference| EFPkg["Microsoft.EntityFrameworkCore 10.0.16"]
     Polly -.->|PackageReference| PollyPkg["Polly.Core 8.9.1"]
-    MassTransit -.->|PackageReference| MTPkg["MassTransit.Abstractions 9.3.0"]
+    MassTransit -.->|PackageReference| MTPkg["MassTransit.Abstractions 9.3.1"]
     Dapr -.->|PackageReference| DClient["Dapr.Client 1.19.1"]
     Grpc -.->|PackageReference| GrpcApi["Grpc.Core.Api 2.85.0"]
     TestingXUnit -.->|PackageReference| XUAssert["xunit.assert 2.9.3"]
-    TestingNUnit -.->|PackageReference| NU["NUnit 4.6.1"]
+    TestingNUnit -.->|PackageReference| NU["NUnit 5.0.0"]
     Analyzers -.->|PackageReference| Roslyn["Microsoft.CodeAnalysis.CSharp 5.9.0"]
     Generators -.->|PackageReference| Roslyn
     DomainErrors -.->|PackageReference| Roslyn

@@ -1,6 +1,6 @@
 ﻿# EricksonLopez.Result Comprehensive Technical Audit
 
-> **Target Baseline:** `EricksonLopez.Result 4.0.0` (`3.0.0` published NuGet baseline) | **Status:** Enterprise Production Ready | **Language:** English
+> **Target Baseline:** `EricksonLopez.Result 4.0.0` (`4.0.0` published NuGet baseline across all 20 packages) | **Status:** Enterprise Production Ready | **Language:** English
 
 ---
 
@@ -128,7 +128,7 @@ graph TD
 - **Fault Management**: Immutable, transport-safe `ResultFault` message contract for error propagation across message broker networks.
 
 ### 3.11 `EricksonLopez.Result.Dapr`
-- **Dapr Client Extensions**: `InvokeMethodGrpcResultAsync`, `GetStateResultAsync`, `GetStateAndETagResultAsync`, `SaveStateResultAsync`, `DeleteStateResultAsync`, and `ExecuteTransactionResultAsync` mapping Dapr exceptions and HTTP status codes to standardized domain `Error` instances.
+- **Dapr Client Extensions**: `GetStateWithResultAsync`, `GetStateAndETagWithResultAsync`, `SaveStateWithResultAsync`, `DeleteStateWithResultAsync`, and `ToDaprTopicResult` mapping Dapr state store ETag concurrency, sidecar exceptions, and Pub/Sub callbacks to standardized domain `Error` instances.
 
 ### 3.12 `EricksonLopez.Result.Grpc`
 - **gRPC Status Mapping**: Bidirectional status code conversion between `StatusCode` and `ErrorType`.

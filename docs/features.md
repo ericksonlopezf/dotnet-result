@@ -191,7 +191,7 @@ Error error = result.ShouldBeFailure().ShouldHaveErrorCode("User.NotFound");
 ## 15. Dapr Distributed State & Pub/Sub (`EricksonLopez.Result.Dapr`)
 
 - **State Store Integration**:
-  - `GetStateWithResultAsync`, `SaveStateWithResultAsync`, `DeleteStateWithResultAsync`, and `ExecuteStateTransactionWithResultAsync`.
+  - `GetStateWithResultAsync`, `GetStateAndETagWithResultAsync`, `SaveStateWithResultAsync`, and `DeleteStateWithResultAsync`.
   - Maps ETag concurrency conflicts directly to `Error.Conflict`, missing state keys to `Error.NotFound`, and network/sidecar issues to `Error.Unavailable(Transient)`.
 - **Pub/Sub Integration**:
   - `ToDaprTopicResult()` translates domain `Result` outcomes into canonical Dapr `TopicEventResponse` (`Success`, `Drop`, `Retry`), preventing poison-message loops on permanent failures while automatically retrying transient errors.
